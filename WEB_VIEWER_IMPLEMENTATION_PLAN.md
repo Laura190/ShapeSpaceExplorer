@@ -1,0 +1,281 @@
+# ShapeSpaceExplorer web viewer: implementation plan
+
+- **Companion to:** [WEB_VIEWER_PLAN.md](WEB_VIEWER_PLAN.md) (architecture v4). That document says *what* we build and *why*; this one says *how*, *in what order*, *who*, and *how we know it is done*.
+- **Author:** Claude (Opus 5.5, `claude-opus-5-5`), acting as technical lead.
+- **Date:** 2026-12-18. **Status:** draft for team review. Nothing is implemented yet.
+- **Scope:** Phase 0 (spike) and Phase 1 (Release 1) of the architecture plan. Phases 2-3 are sketched only at the end.
+
+---
+
+## 1. Summary
+
+Release 1 is a static web app plus a Python converter. It shows three views (Shape-space Explorer with lasso and average shape, Space Slicer, Cell Track Viewer) and feature colouring. It opens converted bundles either from a CDN or from the user's own disk, and it runs on Experiment 3 (37,818 shapes).
+
+- **Effort:** about 80 developer-days of tickets, about 96 with 20% contingency.
+- **Calendar:** about 12 weeks with the team in section 4. The spike ends at week 3 with a go/no-go review.
+- **Where the work happens:** all development and test deployments are in the fork `Laura190/ShapeSpaceExplorer`. The canonical repo `cmcb-warwick/ShapeSpaceExplorer` receives the viewer by one upstream PR when it is production ready (ticket P6).
+- **Critical path:** bundle format spec → converter → fixture bundle → averaging engine → Explorer and Slicer views → Experiment 3 acceptance.
+- **Things that can block us but that we do not control** (section 9): the client running the MATLAB reference script (needed by week 2), and the owner of the hosting account (week 9).
+- **Browsers:** current desktop Chrome, Edge, Firefox and Safari (agreed 2026-12-18). Section 3 lists what that means for the build.
+
+## 2. What reading the MATLAB code changed
+
+Before planning tickets I checked the architecture plan against the MATLAB tools it ports and against this machine. Eight findings change the work. Each needs a small edit to the architecture plan (listed in 10.1).
+
+| # | Finding | Evidence | Consequence for implementation |
+|---|---|---|---|
+| G1 | **The Track Viewer draws raw image-space contours and a centre-of-mass path, not the normalised 512-point outlines.** It plots `track.Contours{i}` in pixel coordinates and computes each frame's centre of mass by rasterising the contour (`poly2mask`, then the mean pixel position). | `3-ShapeFeatures/CellTrackViewer.m:151-170`, `:223-244` | The `tracks` layer must carry the raw contours (variable point count, stored as Int16 pixels) and a precomputed centre of mass per frame. The normalised outlines in `shapes` cannot draw this view. |
+| G2 | **Each view picks its averaging reference shape differently**, and the average depends on that reference. The Explorer uses the selected point with the smallest sum of Euclidean distances to the others in SCORE(:,1:2) (a medoid, O(n²)). The Slicer uses the shape closest to the slicing axis (`min normproj_d`). Group averages use the medoid. | `InteractiveShapeSlicer.m:366-380`, `SpaceSlicer.m:254-270`, `:465-483`, `:165-168` | Port each rule exactly, as named functions with tests. The medoid is O(n²): about 1.4 billion distance evaluations for a full Experiment 3 selection, so it runs in a worker with progress. |
+| G3 | **The Slicer applies display normalisation after averaging**: PCA rotation to the main axis, a sign flip, a 45° rotation and scaling to the slice width. | `SpaceSlicer.m:273-277`, `:484-489` | Part of the port. Validate the normalised shape as well as the raw mean. |
+| G4 | **Averaging can stream.** `shapemean` is a running sum against a fixed reference, and every reference rule above needs only the point table, which is always loaded. So an exact average over *all* shapes can be computed by streaming chunks through the workers and dropping each chunk after use. Working memory stays flat. | `shapemean.m:12-24` | The binding limit for averages is **download size**, not browser RAM. The RAM budget (architecture 3.5) applies to outlines kept for drawing. The "exact average cap 10,000" becomes a download-size warning. Exact Slicer averages over all shapes are possible in one streaming pass that feeds every slice's accumulator at once. |
+| G5 | **The BAM FFT fields can be recomputed in the browser.** `sum_curve`, `fft_conj` and `fft_flip` come from `coords_comp` with three one-line formulas. Experiment 3's slim file does not contain them. | `BAM/BAM_DM_frame.m:11-15` | Drop them from the bundle for both experiments (as the architecture plan intends). Recompute per shape in the worker: one 512-point FFT pair, negligible cost. |
+| G6 | **Slice binning has exact edge semantics**: `bounds = linspace(min, max, n+1)` over the projection, and a shape goes to bin *i* when `proj > bounds(i)`. The minimum falls in bin 1. | `SpaceSlicer.m:501-513` | Port exactly. Golden-test the bin membership, not only the averages. |
+| G7 | **Groups come from a `groups.mat` file** (named lists of stacks) made by a MATLAB GUI. It is not in the Zenodo data. | `SpaceSlicer.m:97-130`, `Run_SpaceSlicer.m:33-40` | Groups become a bundle layer (`groups.json`), set by a converter option or edited in the app. Experiment 1 defaults: siKif1C = stacks 1-45, siControl = stacks 46-88. |
+| G8 | **This machine's environment does not match the plan's assumptions.** There is no Node.js and no `h5py` installed. Free disk is **5.2 GB** (architecture plan §5 says about 0.5 GB, §2 says about 5 GB). The Experiment 3 zip is no longer on disk; only the four extracted files remain (`CellShapeData_slim.mat` 5.7 GB, `Morphframe.mat` 1.7 GB and the two small index files). | `df`, `ls ../sse_example_data` on 2026-12-18 | Ticket F1 sets up the toolchain. The converter must stream its output and never stage intermediate files. Experiment 3 features are feasible now, because `Morphframe.mat` is already extracted. |
+
+Two smaller points:
+
+- The MATLAB Explorer finds selected shapes by exact equality of SCORE values (`InteractiveShapeSlicer.m:345-360`), so two shapes with identical coordinates would be confused. The web version uses indices. This is a deliberate improvement; record it as a known difference.
+- `Run_SpaceSlicer` loads `CellShapeData_med.mat`. Check in the spike that `_med` and `_slim` have identical `coords_comp` and `SCORE`, so that the golden outputs and the bundle come from the same numbers.
+
+## 3. Technical decisions to fix now
+
+These turn the architecture plan's open choices into defaults. Each can be revisited at the spike review (week 3), and not after that without a reason written into the architecture plan.
+
+| Area | Default | Why |
+|---|---|---|
+| Repo layout | `web/converter` (Python), `web/viewer` (TypeScript), `web/schema` (format spec), `web/validation` (MATLAB golden scripts and harness), `web/fixtures` (small test bundle) | One repo, so the format spec, converter and viewer change in the same PR |
+| Python | 3.10+, `numpy`, `h5py`, `scipy`, `pytest`, `ruff`; packaged with `pyproject.toml` | Matches architecture D2; 3.10 is what this machine has |
+| Front-end build | Node 20 LTS, npm, Vite, TypeScript `strict` | Architecture 3.3 |
+| UI framework | **Preact + signals** (about 4 KB) | Small, React-like and familiar, with fine-grained updates for shared selection state. Rejected: React (heavier for what we need), no framework (four linked views need a state model) |
+| Scatter | **regl-scatterplot** (MIT), with **deck.gl** (MIT) as the bake-off alternative | regl-scatterplot has a built-in lasso and handles about a million points. Decide in V1 |
+| Other charts | D3 (ISC) and SVG | Architecture D7 |
+| FFT (in the browser) | A small TypeScript radix-2 FFT for N = 512 (about 60 lines), tested against numpy. numpy remains the FFT in the converter and the reference in tests. Equally acceptable: `fft.js` (MIT); settle in E4 | The FFT has to run in the browser at selection time, where numpy does not exist: every shape aligned to a newly chosen reference needs an inverse FFT. Precomputing `fft_conj`/`fft_flip` with numpy in the converter cannot remove that step and would triple the outline download. Running numpy in the browser (Pyodide) costs a download of over 10 MB for one function |
+| Tests | Vitest (unit), Playwright (end-to-end), pytest (converter) | |
+| Point table precision | **SCORE stored as Float64**; positions normalised to Float32 [0, 1] only for the GPU | Experiment 1 scores are about 1e-6. Float64 makes medoid and slicer reference choices identical to MATLAB's double precision. Cost: 37,818 × 5 × 8 B = 1.5 MB, still small (R1) |
+| Outline precision | Float32, 512 points (full fidelity). Int16 only if the spike shows download size hurts *and* validation passes | Architecture D3 |
+| Browsers | Current and previous major desktop versions of **Chrome, Edge, Firefox and Safari** (the version window is an assumption to confirm at X0). Folder opening uses `showDirectoryPicker` in Chrome and Edge, and `<input webkitdirectory>` plus drag-and-drop in Firefox and Safari. `navigator.deviceMemory` exists only in Chromium, so Firefox and Safari get the default outline budget. `PerformanceObserver` `longtask` is Chromium-only, so Firefox and Safari rely on the frame-time monitor. WebGL2 is available in all four | Agreed with the client 2026-12-18. Real Safari can only be tested on a Mac, so R4 needs one |
+| Licence check | The repo is **GPL v2 or later** (confirmed 2026-12-18). Prefer MIT, BSD or ISC dependencies. Apache-2.0 is allowed, but a release that bundles it is distributed under GPL v3 terms, so record it. Not allowed: anything GPL-incompatible (non-commercial, proprietary, SSPL). CI runs a licence report for npm and pip dependencies and fails on a licence not on the allow-list; bundled licences are listed in `web/THIRD_PARTY_LICENSES.md` | Architecture risk "Licence" |
+| Pages deployment | One GitHub Actions workflow builds the existing Jekyll docs (`docs/`) **and** the viewer into one Pages artifact, with the viewer at `/ShapeSpaceExplorer/viewer/`. Until production it runs **only in the fork**, publishing to `laura190.github.io/ShapeSpaceExplorer/` (the workflow overrides Jekyll's `url`, which points at `cmcb-warwick.github.io`). The upstream site is untouched until P6 | A repo has one Pages site, and `docs/` already uses it (`docs/_config.yml`, baseurl `/ShapeSpaceExplorer`). The base path is the same in fork and upstream, so moving to production changes no viewer code |
+| Repositories | Develop in `Laura190/ShapeSpaceExplorer` (feature branches, PRs to the fork's `master`). `cmcb-warwick/ShapeSpaceExplorer` is canonical and gets the viewer in one upstream PR at release (P6). Keep the fork's `master` rebased on upstream so that PR stays clean | Agreed 2026-12-18 |
+| Data in git | Never. Add `*.mat` and `bundles/` to `.gitignore`; CI fails any committed file over 5 MB except the fixture | Architecture D12 |
+
+## 4. Team and roles
+
+Assumed team; adjust the calendar if it differs.
+
+| Role | Who | Load | Owns |
+|---|---|---|---|
+| Tech lead / front-end | **A** | 1.0 FTE | Architecture, data layer, engine, Explorer view, reviews, spike decisions |
+| Front-end developer | **B** | 1.0 FTE | Slicer, Track Viewer, features, robustness layer, end-to-end tests |
+| Data / Python developer | **C** | 0.5 FTE | Converter, fixtures, packaging, hosting set-up |
+| MATLAB reference runs | **S** (the client) | about 1-2 days total | Runs the golden-output script on Experiment 1 (and a few Experiment 3 cases) and returns the output file. A supports by call |
+| Scientist / client | **S** | about 1 hour a week, plus acceptance | Answers data questions, checks results visually, signs off |
+
+Working rules: all work happens in the fork `Laura190/ShapeSpaceExplorer`, on feature branches with a PR to the fork's `master`; nothing goes to `cmcb-warwick` before P6. One reviewer per PR, and CI must be green. The format spec (`web/schema/BUNDLE_FORMAT.md`) changes only by a PR that bumps its version. Decisions taken in tickets go back into the architecture plan as a D-entry.
+
+## 5. Bundle format v1 (the contract both halves code against)
+
+Ticket F4 writes this out in full as `web/schema/BUNDLE_FORMAT.md` plus a JSON Schema for the manifest. The essentials are pinned here so the converter and viewer work can start in parallel.
+
+- All binary files are **little-endian**, with no headers. Dtype and length are given in the manifest.
+- **Shape index** `i` (0-based) is the shape's position in `CellShapeData`, which is the same order as `BigCellArray` and `Morphframe` (architecture 2.2). Every per-shape array uses this order. Chunks reorder shapes physically but always carry the shape index.
+
+```
+<bundle>/
+  manifest.json            format "sse-bundle", version 1, dataset id, title, source DOI, licence,
+                           counts, converter version and options, a layer list with files, dtypes,
+                           byte sizes and sha256
+  points/score.f64         N x 5  diffusion coordinates (row-major)
+  points/stack.u16         N      stack label as in the files
+  points/track.u32         N      track id (from cell_indices)
+  points/frame.u16         N      frame index within the track (0-based)
+  points/chunk.u16         N      chunk id holding this shape's outline
+  points/slot.u16          N      position within that chunk
+  shapes/chunk-0000.f32    K x 512 x 2  outlines (re, im interleaved), Hilbert order over score x,y
+  shapes/chunk-0000.idx.u32 K     shape index of each slot
+  tracks/index.json        [{track, stack, cell, first_shape, n_frames}]
+  tracks/raw-0000.bin      raw contours for a block of about 100 tracks: per frame, u16 point count
+                           then i16 x,y pairs; plus a centre of mass per frame (f32 x,y)
+  features/index.json      [{name, unit, dtype, min, max}]
+  features/<name>.f32      N      one scalar region property per file
+  groups.json              [{name, stacks: [..], colour}]   (optional)
+```
+
+- Default chunk size is 1,024 shapes (4 MB at Float32). The spike tunes it from 512 to 2,048.
+- The sha256 values in the manifest serve integrity checks and cache-busting. Hosted bundles live under `<dataset>/<version>/`, served with `Cache-Control: immutable`.
+- The centre of mass is computed in the converter by rasterising the polygon (scikit-image `polygon`, or our own scanline fill matching `poly2mask`), then golden-tested against MATLAB.
+
+## 6. Work breakdown
+
+Estimates are in developer-days (d) and do not include contingency. "Done when" is the acceptance test for the ticket.
+
+### M0. Foundations (week 1)
+
+| ID | Ticket | Owner | Est. | Depends on | Done when |
+|---|---|---|---|---|---|
+| F1 | Toolchain: Node 20 LTS, a Python venv with `h5py`, `scipy`, `numpy`, `scikit-image`; documented in `web/README.md` | C | 0.5 | | Fresh clone to running tests by following the README |
+| F2 | Scaffold `web/converter` (pyproject, ruff, pytest) and `web/viewer` (Vite, TS strict, ESLint, Vitest, Playwright) | A | 1 | F1 | `npm test` and `pytest` run, with placeholder tests |
+| F3 | CI on GitHub Actions: lint and test both halves, the large-file guard and the dependency licence report (allow-list in section 3); no real data in CI | A | 1.5 | F2 | Red/green shown on a PR; a test dependency with a disallowed licence fails the build |
+| F4 | Bundle format v1 spec and manifest JSON Schema (section 5 in full) | A + C | 1.5 | | Reviewed and merged; versioned |
+| F5 | MATLAB golden-output script `web/validation/matlab/export_golden.m`. On Experiment 1 it writes: 5 fixed index sets with their medoid reference and mean; slicer 5×5 bounds, bin membership and normalised averages (x and y); group counts (expect 5,009 / 2,836); centre of mass for 3 tracks; FFT fields for 10 shapes. Because the **client runs it**, it must be one call (`export_golden('<analysis folder>', '<out file>')`) with a one-page run guide. It checks for the toolboxes it needs up front (Statistics for `pca`, Image Processing for `poly2mask`), records the MATLAB version and toolbox list in the output, and runs in under 30 minutes | A writes, S runs | 2 + S | | `golden_exp1.json` is in the shared drive (not git) with its checksum recorded |
+| F6 | Fixture bundle: a 200-shape subset of Experiment 1 (CC BY 4.0, attributed) committed under `web/fixtures/`, plus a synthetic generator for edge cases | C | 1 | C3 | Smaller than 1 MB; used by Vitest and Playwright |
+
+### M1. Spike / Phase 0 (weeks 1-3); ends in a go/no-go review
+
+| ID | Ticket | Owner | Est. | Depends on | Done when |
+|---|---|---|---|---|---|
+| C1 | Readers: `h5py` for v7.3 files (dereferencing `point.SCORE` and `point.coords_comp`), `scipy.io.loadmat` for MATLAB 5 files, format autodetected per file | C | 2 | F1 | Reads all four files of both experiments; peak RAM under 2 GB on Experiment 3 |
+| C2 | Model build: shape → stack, track and frame mapping (architecture 2.1-2.2); drop placeholder entries; assert contour equality across files; check `_med` against `_slim` | C | 2 | C1 | Logs 17 dropped placeholders (Experiment 1) and 0 (Experiment 3); group counts 5,009 / 2,836 |
+| C3 | Writer for every layer in section 5, including Hilbert chunking, raw track contours plus centre of mass, scalar features and the manifest with hashes | C | 3 | C2, F4 | Output validates against the schema; round-trip test on the fixture |
+| C4 | Size and time report for Experiments 1 and 3 | C | 1 | C3 | Table of bytes per layer and conversion time, fed back into architecture 2.3 |
+| V1 | Viewer skeleton: load manifest and points from a URL; WebGL scatter of 37,818 points; bake-off of regl-scatterplot against deck.gl (lasso, pan/zoom, recolouring, frame rate on an integrated GPU) | A | 4 | F2, C3 | Bake-off note with measured frame rates; library chosen |
+| H1 | Hosting proof: temporary R2 bucket with CORS (allowed origins: `laura190.github.io`, `cmcb-warwick.github.io`, `localhost`), ranges and cache headers; Pages enabled on the fork (source: GitHub Actions) and the skeleton deployed to `laura190.github.io/ShapeSpaceExplorer/viewer/` next to the Jekyll docs; Zenodo tested from a browser `fetch` (CORS, range, rate limit) | C + A | 2 | V1 | Experiment 3 points load from R2 in the deployed app; Zenodo verdict written down |
+| L1 | Local-folder proof: `showDirectoryPicker` in Chrome and Edge; `webkitdirectory` plus drag-and-drop in Firefox and Safari; lazy `File.slice` reads | B | 1.5 | F2 (V1 for the final check) | Experiment 3 bundle opened from disk in all four browsers (Chrome, Edge, Firefox, Safari), with no network requests (checked in DevTools) |
+| X0 | **Spike review** (half a day, whole team and S) | All | 0.5 | all of M1 | Decisions recorded: scatter library, chunk size, Int16 or not, Zenodo role, browser version window, go/no-go |
+
+### M2. Engine (weeks 3-5)
+
+| ID | Ticket | Owner | Est. | Depends on | Done when |
+|---|---|---|---|---|---|
+| E1 | `DataSource` interface with `HttpSource` (fetch plus ranges) and `LocalDirSource`; `AbortSignal` throughout; a Node `FsSource` for the validation harness | A | 1.5 | L1, H1 | Same test suite passes on all three sources |
+| E2 | Outline cache: LRU by bytes, configurable budget, deduplication of in-flight requests, cancellation; *display* cache only (G4) | A | 2 | E1 | Unit tests for eviction order, budget and cancellation |
+| E3 | Worker pool: `hardwareConcurrency − 1` workers (cap 8), transferable buffers, progress events, cancel | B | 2 | F2 | Cancelling a running job frees its workers within 100 ms |
+| E4 | BAM and `shapemean` port with an exact MATLAB-semantics checklist: 1-based `R` turned into a cyclic shift, `atan2`, `max` picking the first index on ties, `flipud`, `ifft` scaling. Our own FFT | A | 3 | F2 | Matches the numpy reference to 1e-12 (Float64 input) and golden F5 within the tolerance in 7.2 |
+| E5 | Streaming reducer: given a reference and an index set, stream the needed chunks through workers into one or many accumulators (all slices in one pass), dropping chunks after use; exact and fixed-seed sampled modes | A | 2 | E2, E3, E4 | Exact all-shape average on Experiment 3 with flat memory (heap profile attached to the PR) |
+| E6 | Reference and display rules: medoid (Float64, first minimum on ties, in a worker with progress), slicer axis-distance rule, slicer display normalisation (PCA, sign, 45°, scale) | B | 2 | E3 | Golden F5 references are picked identically |
+| E7 | Validation harness `npm run validate -- --bundle <dir> --golden <json>`: runs every golden case through the real engine with `FsSource` and prints per-case maximum error | A | 2 | E1, E4-E6, F5 | Experiment 1 passes; the report is attached to the M2 sign-off |
+
+### M3. Views (weeks 5-9)
+
+| ID | Ticket | Owner | Est. | Depends on | Done when |
+|---|---|---|---|---|---|
+| U1 | App shell: dataset picker (catalogue, URL, local folder), tabs, shared store (selection, filters, groups, colour-by), shareable view state in the URL hash (view settings only, never data) | A | 3 | E1 | Reloading a URL restores the same view; switching tabs keeps the selection |
+| U2 | **Explorer** (InteractiveShapeSlicer): scatter, lasso and brush, average-shape panel with its reference shape, overlay of selected outlines (capped at 1,000 drawn), SVG/PNG export, CSV export of selected shape indices, stacks and tracks | A | 4 | U1, E5, E6 | S checks against MATLAB on 3 selections; E7 covers the numbers |
+| U3 | **Space Slicer**: x and y slice counts, bound lines, per-slice average strips (blue x, green y, as in MATLAB), grid-square counts and histograms, group colouring with legend and "no group", CSV matching MATLAB `Square_Histograms` | B | 6 | U1, E5, E6, U6 | 5×5 on Experiment 1 matches golden bins and averages; CSV diffs clean against MATLAB output |
+| U4 | **Cell Track Viewer**: pick a track by stack and cell; scatter with the track path and current frame; raw contours with the centre-of-mass path; slider, play/pause and arrow-key stepping | B | 4 | U1, C3 | Same 3 tracks as F5 match golden centres of mass; S confirms the behaviour |
+| U5 | Feature colouring: colour by any scalar feature, legend, quantile clamp, missing-value colour; fetches one column on demand | A | 2 | U2 | All Morphframe scalars selectable on Experiment 3 |
+| U6 | Groups: read `groups.json`; in-app editor (name plus stack ranges such as `1-45`); Experiment 1 defaults; saved in `localStorage`; JSON export/import | B | 2 | U1 | The group shape counts match F5 |
+
+### M4. Robustness (weeks 8-10)
+
+| ID | Ticket | Owner | Est. | Depends on | Done when |
+|---|---|---|---|---|---|
+| R1 | Limits and warnings (architecture 3.5, revised by G4): a dialog stating download MB and memory MB, a fixed-seed sampling option, "approximate (N of M)" labels | B | 2 | E5, U2 | Selecting all of Experiment 3 on a throttled network shows the dialog with correct figures |
+| R2 | Status strip, frame-time monitor, `longtask` observer, capability check on load, `webglcontextlost` recovery | A | 2 | U1 | Forced context loss recovers without a reload |
+| R3 | Error paths: fetch retry with backoff, wrong bundle version, missing optional layers (tab disabled with a reason), a corrupt chunk caught by sha256 | A | 1.5 | E1 | Each path has a Playwright test using the fixture |
+| R4 | Device and browser matrix: Chrome, Edge, Firefox and Safari (real Safari on a Mac, not only WebKit in Playwright), on one integrated-GPU laptop and one 4 GB-RAM machine; tune thresholds; write the documented minimum spec | B | 3 | U2-U5 | Minimum spec published in the user guide |
+| R5 | Accessibility basics: keyboard operation of tabs, sliders and dialogs; colour-blind-safe group palette option | B | 1 | U3, U4 | axe-core shows no critical issues |
+
+### M5. Release 1 (weeks 10-12)
+
+| ID | Ticket | Owner | Est. | Depends on | Done when |
+|---|---|---|---|---|---|
+| P1 | Converter packaging: `pipx install` from the repo; one-file executables for Windows, macOS and Linux built by Actions; CLI `sse-convert <analysis-folder> <out-dir> [--groups groups.yaml]` | C | 2 | C3 | A non-developer converts Experiment 1 on Windows following only the guide |
+| P2 | Publish Experiment 1 and 3 bundles to the production bucket; catalogue entries with the Zenodo DOI, citation and licence | C | 1 | H1, hosting owner (Q3) | Both open from the deployed app |
+| P3 | User guide pages in the Jekyll docs (open hosted, open local, convert your own data, limits) and the published format spec | A + C | 2 | R4 | Reviewed by S |
+| P4 | **Experiment 3 acceptance and client UAT**, plus a bug-fix buffer | All | 5 | everything | Section 8 checklist all green; S signs off |
+| P5 | Tag `viewer-v1.0.0` in the fork, changelog, update architecture plan status | A | 0.5 | P4 | Tag pushed |
+| P6 | **Upstream to `cmcb-warwick`**: rebase the fork's `master` on upstream; open one PR with the viewer, converter and Pages workflow; after merge, switch the upstream repo's Pages source to GitHub Actions; check that the docs site at `cmcb-warwick.github.io/ShapeSpaceExplorer/` still builds and that `/viewer/` loads; point the catalogue and user guide at the upstream URL | A | 1 | P5, upstream maintainers' review | The viewer runs from the upstream site and the docs site is unchanged |
+
+**Totals:** M0 7.5 d, M1 16 d, M2 14.5 d, M3 21 d, M4 9.5 d, M5 11.5 d: **80 d**, about **96 d** with 20% contingency.
+
+## 7. Testing and validation
+
+### 7.1 Test layers
+
+| Layer | Tool | Runs | Covers |
+|---|---|---|---|
+| Converter unit tests | pytest on synthetic `.mat` files (MATLAB 5 written by scipy; HDF5 shaped like v7.3 written by h5py) | Every PR | Readers, mapping rules, placeholder dropping, writer round trip |
+| Engine unit tests | Vitest | Every PR | FFT against numpy vectors, BAM, reference rules, bin edges, LRU, sampling seed |
+| End-to-end | Playwright on the fixture bundle (Chromium, Firefox and WebKit in CI; Edge is Chromium, real Safari is checked manually in R4) | Every PR | Load, lasso, average, slicer, track viewer, local-folder fallback, error paths |
+| Golden validation | E7 harness against `golden_exp1.json` | On demand and before each milestone sign-off (data is not in CI) | Numerical agreement with MATLAB |
+| Scale and performance | Scripted Experiment 3 run, recording load time, frame rate and average time | Weekly from M3 | Regressions; feeds R4 |
+
+### 7.2 Fidelity tolerance
+
+Outlines are stored as Float32 while MATLAB averages in double precision. The gate is: **for each golden average, max pointwise |web − MATLAB| ≤ 1e-5 × max|MATLAB shape|**, and **reference shapes and bin memberships identical**. If Int16 outlines are adopted (X0), the gate is re-agreed with S using overlays of the shapes, not only numbers.
+
+## 8. Release 1 acceptance checklist
+
+Each line traces to a client decision in architecture §0.
+
+- [ ] Experiment 3 (37,818 shapes) opens from the hosted bundle and from a local folder; the point table loads whole (R1).
+- [ ] Lasso and brush selection with an average shape; exact over all selected shapes, with a size warning when the download is large (G4).
+- [ ] Space Slicer with configurable slices, per-slice averages, square histograms and group colouring; matches MATLAB on Experiment 1.
+- [ ] Cell Track Viewer with a time slider, shape-space path and raw contours; Experiment 3 stack labels 1-114 shown as in the files.
+- [ ] Colouring by any scalar shape feature.
+- [ ] Outline memory never exceeds the configured budget (heap profile on Experiment 3) (R2); every warning names its unit (R3).
+- [ ] With a local bundle, no request carries data off the machine (DevTools network log reviewed) (R4).
+- [ ] Golden validation passes (7.2).
+- [ ] Works in current desktop Chrome, Edge, Firefox and Safari, and on the documented minimum spec.
+- [ ] A non-developer converts Experiment 1 with the packaged converter and opens it.
+
+## 9. Schedule, dependencies and risks
+
+### 9.1 Week plan (A, B full-time; C half-time)
+
+| Week | A | B | C |
+|---|---|---|---|
+| 1 | F2, F3, F4, F5 | (joins week 2) | F1, F4, C1 |
+| 2 | V1 | L1, E3 | C1, C2 |
+| 3 | V1, H1, **X0 review** | E3 | C3, C4, F6 |
+| 4 | E1, E2, E4 | E6 | C3 fixes, H1 |
+| 5 | E4, E5, E7 (**M2 sign-off**) | E6, U6 | P1 started |
+| 6 | U1, U2 | U6, U3 | P1 |
+| 7 | U2, U5 | U3 | (light) |
+| 8 | U5, R2 | U3, U4 | (light) |
+| 9 | R3, review | U4, R1 | Hosting set-up (needs Q3) |
+| 10 | Experiment 3 performance pass | R4, R5 | P2 |
+| 11 | P3, P4 | P4 | P3, P4 |
+| 12 | P4, P5, P6 (contingency) | P4 (contingency) | P4 |
+
+### 9.2 External dependencies (blocking questions)
+
+| # | Question | Ask | Needed by | Blocks |
+|---|---|---|---|---|
+| Q1 | ~~Is frame order within a track chronological?~~ **Resolved 2026-12-18: yes.** Frames within a track are in time order, so array order is used directly | | | Nothing |
+| Q2 | ~~Who runs `export_golden.m`?~~ **Resolved 2026-12-18: the client (S).** Still open: the run date | S | Week 2 | E7, M2 sign-off |
+| Q3 | Who owns and pays for the hosting account (R2 or an institutional host)? | Client / PI | Week 9 | P2 only; local mode works without it |
+| Q4 | ~~Which browsers?~~ **Resolved 2026-12-18:** Chrome, Edge, Firefox and Safari. Still open: the version window (assumed current and previous major desktop versions) and access to a Mac for Safari testing | S / team | Week 3 (X0) | R4 |
+| Q5 | Are some future datasets restricted? | Client | Before Phase 2 | Access control (architecture D13) |
+| Q6 | ~~Which repo is canonical?~~ **Resolved 2026-12-18:** `cmcb-warwick/ShapeSpaceExplorer` is canonical; all web work is done in the fork `Laura190/ShapeSpaceExplorer` until production ready, then upstreamed (P6) | | | Nothing; P6 needs upstream maintainers' review time |
+| Q7 | ~~GPL "v2 only" or "v2 or later"?~~ **Resolved 2026-12-18: v2 or later.** Apache-2.0 dependencies are allowed (section 3) | | | Nothing |
+
+### 9.3 Implementation risks
+
+| Risk | Likelihood | Impact | Mitigation |
+|---|---|---|---|
+| Golden outputs come late (the client runs them around their own work) | Medium | Fidelity can't be signed off | Agree the run date with S in week 1; make F5 one call with a run guide and a toolbox check; send it on day 4; meanwhile validate against a numpy port written straight from the `.m` files (reviewed line by line), and swap in MATLAB when available |
+| The O(n²) medoid is too slow on large selections | Medium | Explorer feels stuck | Worker with progress; beyond about 20k points use a sampled medoid labelled approximate, confirmed with S; or a grid-accelerated exact medoid |
+| Converter memory or disk on the 7 GB / 5.2 GB machine | Medium | Can't build the Experiment 3 bundle | Stream per chunk; never hold all outlines; output (about 160 MB) fits; external drive as fallback |
+| Scatter library falls short on lasso or recolour performance | Low | Re-work in U2 | Decided by measurement in V1 before views are built |
+| Pages shared with Jekyll breaks the docs site | Low | Docs outage | Build both in one workflow; preview deploy on a branch first |
+| Local-folder support differs across browsers | High (certain for Firefox and Safari) | Folder opening is less convenient in Firefox and Safari | `webkitdirectory` plus drag-and-drop tested in L1; the user guide recommends Chrome or Edge for large local bundles |
+| Safari-specific bugs (WebGL, workers, memory limits) found late | Medium | Rework late in M4 | WebKit runs in CI from F3; a Mac is available to the team from M3 for manual checks |
+| Scope creep into Phase 2 views | Medium | Release 1 slips | Phase 2 requests go to a backlog; X0 and M2 reviews re-check scope |
+
+## 10. Follow-through
+
+### 10.1 Edits to make to the architecture plan (v5)
+
+1. §2 and §5: correct free disk to about 5.2 GB, and record that the Experiment 3 zip has been removed (extracted files only).
+2. §3.1 `tracks`: raw image-space contours plus a precomputed centre of mass (G1).
+3. §3.2: reference-shape rules per view, and slicer display normalisation (G2, G3).
+4. §3.5: separate *streamed compute* (download-limited) from the *display cache* (RAM-limited); replace the exact-average cap with a download warning (G4).
+5. §3.1: SCORE as Float64 in the point table; groups as a bundle layer (G7).
+6. §3.4: Pages shared with the Jekyll docs, with the viewer at `/viewer/`; developed and test-deployed from the fork, upstreamed to `cmcb-warwick` at release.
+7. D-entries for the framework (Preact), the browser FFT and the scatter library (after V1).
+
+### 10.2 First five working days
+
+1. **Day 1:** F1 toolchain; ask S for a date to run F5, and for the Mac available for Safari testing; open the epic and tickets.
+2. **Day 2:** F2 scaffold and F3 CI; C1 starts on the Experiment 1 readers.
+3. **Day 3:** F4 format spec drafted and reviewed by A and C; F5 MATLAB script written.
+4. **Day 4:** F5 and its run guide sent to S; C1 on the Experiment 3 MATLAB 5 readers; V1 scatter prototype on a points file.
+5. **Day 5:** F4 merged; first Experiment 1 points rendered in the browser; week-1 check-in with S.
+
+### 10.3 After Release 1 (outline only)
+
+- **Phase 2:** cluster colouring and exemplars, dendrogram, group analysis, dynamics and rose plots. These need cluster and dynamics files from MATLAB first, or a port. Add `clusters`, `dynamics` and a richer `groups` layer to the format at v2.
+- **Phase 3:** port pipeline stages to Python behind the same bundle contract; prototype in-browser conversion (`h5wasm` plus a streaming unzip) as architecture 3.6 describes.

@@ -79,7 +79,7 @@ Checked on Experiment 3 (and consistent with Experiment 1).
 - **Shape order is consistent across files.** Concatenating the `Contours` of all `BigCellDataStruct` entries in order reproduces `BigCellArray` exactly: all 37,818 contours are identical in the same positions. So shape *i* in `CellShapeData`, `Morphframe` and the contours is the same shape.
 - **Stack per shape** comes from `BigCellDataStruct`: walk the entries in order and give each shape the `Stack_number` of the entry that owns it (cumulative frame counts). This is exactly what the MATLAB code does in `Utilities/getIndicesForGroup.m`, so it reproduces MATLAB's group selection.
 - **Track per shape** comes from `cell_indices`. In Experiment 3 it has **880** distinct values while `BigCellDataStruct` has **842** entries (6 of them with no frames). The two files were saved on different dates (April and July 2015). Every `BigCellDataStruct` entry boundary is also a `cell_indices` boundary, but `cell_indices` splits some entries further (44 extra boundaries), so each `cell_indices` track lies inside one stack. The converter therefore treats `cell_indices` as the track id and takes the stack from the owning `BigCellDataStruct` entry. For Experiment 1 the counts per `cell_indices` value match the frame counts of the 169 non-empty entries one to one.
-- **Frame order within a track** is the order of shapes in the arrays (`cell_indices` is non-decreasing). Whether this is chronological order is still to be confirmed with the client or against image metadata; the MATLAB track viewer relies on it.
+- **Frame order within a track** is the order of shapes in the arrays (`cell_indices` is non-decreasing). This is chronological order (confirmed by the project team, 2026-12-18), which is what the MATLAB track viewer relies on.
 
 ### 2.3 Sizes at Experiment 3 scale (37,818 shapes)
 
@@ -207,16 +207,16 @@ So the supported route for raw Zenodo data is **download, convert on the user's 
 - **Data confidentiality:** a public bucket is readable by anyone with the URL. Local mode (R4) mitigates this for sensitive data.
 - **Fidelity:** the average-shape port must match MATLAB, and especially so if outlines are quantised or reduced.
 - **Weak hardware:** mitigated by 3.5, but thresholds are unmeasured.
-- **Browser support** for the File System Access API differs; the fallback has less convenient folder handling.
+- **Browser support:** Chrome, Edge, Firefox and Safari are required (agreed 2026-12-18). The File System Access API is only in Chrome and Edge; Firefox and Safari use the `webkitdirectory` and drag-and-drop fallback, which is less convenient for folders.
 - **Data variants** (`CellShapeData` vs `_med`/`_slim`, old vs new group files): pin one canonical input set.
-- **Licence:** repo is GPL v2; chosen JS libraries must be compatible.
+- **Licence:** the repo is GPL v2 or later (confirmed 2026-12-18). Libraries must be GPL-compatible; MIT, BSD and ISC are preferred, and Apache-2.0 is allowed (a release that bundles it is distributed under GPL v3 terms).
 
 ## 6. Open questions
 
 - Are future datasets always public, or are some restricted (D13)?
 - Who owns and pays for the data hosting account?
-- Is the shape -> frame ordering inside tracks as assumed? (to confirm in Phase 0)
-- Which browsers must be supported (matters for local-folder access)?
+- ~~Is the shape -> frame ordering inside tracks as assumed?~~ Resolved 2026-12-18: yes, frames within a track are in time order.
+- ~~Which browsers must be supported?~~ Resolved 2026-12-18: Chrome, Edge, Firefox and Safari.
 
 ## 7. Decision rationale
 
