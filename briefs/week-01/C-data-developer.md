@@ -59,14 +59,14 @@ Write `web/schema/BUNDLE_FORMAT.md` together, from implementation plan §5. Your
 - **`Morphframe.mat`:** list its fields, and mark which are scalar per shape (keep these) and which are images, pixel lists or hulls (skip these).
 - Add `sse-convert inspect <analysis-folder>`. It prints each file's format, every field with its dtype and shape, the counts below, and the peak memory used.
 
-**Counts to check** (already measured; your readers must reproduce them):
+**Counts to check** (already measured; your readers must reproduce them). *Corrected 2026-12-21:* the first version of this table said Experiment 1's empty entries had `Stack_number` 0, `Cell_number` 0 and 2 frames each, giving 7,879 frames. That was v7.3's encoding of an empty array read as data. See the engineering log.
 
 | Check | Experiment 1 | Experiment 3 |
 |---|---|---|
 | Shapes (`set.SCORE` columns, `BigCellArray` length) | 7,845 | 37,818 |
 | `BigCellDataStruct` entries | 186 | 842 |
-| Entries with no shapes (placeholders) | 17 (`Stack_number` 0, `Cell_number` 0, 2 frames each) | 0 placeholders; 6 entries with no frames |
-| Total frames in `Contours` | 7,879 (7,845 plus 34 placeholder frames) | 37,818 |
+| Entries with no shapes | 17, with every field empty (`[]`) | 6, with a `Stack_number` but no frames |
+| Total frames in `Contours` | 7,845 | 37,818 |
 | Distinct `Stack_number` values | 79 (labels 1-88) | 112 (labels 1-114) |
 | Distinct `cell_indices` values | 169 | 880 |
 | Shapes in stacks 1-45 / 46-88 | 5,009 / 2,836 | (no groups) |
