@@ -19,6 +19,7 @@
 | 2026-12-21 | **F2: `.gitignore` unchanged.** C1 had already added `__pycache__/` (and `*.egg-info/`). | C did it | Brief A (day 2) |
 | 2026-12-21 | **F3's viewer job runs `npm run typecheck`, not a bare `tsc --noEmit`.** The viewer has two tsconfig files: browser code (`src/`) and the Node-side config files and Playwright tests, so that Node's types cannot leak into browser code. | A | Brief A (F3 viewer job) |
 | 2026-12-21 | **F3 must settle BlueOak-1.0.0.** Two of the viewer's development tools use this permissive licence, which is not on the allow-list. | Open (A, in F3) | Brief A (F3 licence report) |
+| 2026-12-21 | **`golden_exp1.json` moved out of git.** The client uploaded it to `web/validation/matlab/` on `master` (commit `c36ae67`, "Add files via upload"); the plan puts it in the data folder, not git. Moved to `/home/camdu/Documents/sse_example_data/golden/` with its sha256, removed from git, and ignored by `.gitignore`. | Project owner | Brief A (F5 day 4 status, end-of-week list), `.gitignore` |
 
 ## 2026-12-21 (day 1)
 
@@ -127,3 +128,12 @@
 ### Not done or not checked
 - The macOS and Windows steps of the README are still untested.
 - `npm ci` checked on a clean copy of the committed viewer files (scratch folder, deleted afterwards): installs from the lockfile with 0 vulnerabilities; test, lint, typecheck and build pass.
+
+## 2026-12-21 (day 1, continued): F5 output arrived, F3 started
+
+### Golden output from the client
+- The client ran `export_golden.m` 1.0.0 the same day and uploaded `golden_exp1.json` (3,535,888 bytes) to `web/validation/matlab/` on `master` (`c36ae67`). Environment from its `meta`: MATLAB 24.1 (R2024a) on PCWIN64; analysis folder `experiment1_SSEresults`; total 20.95 s.
+- All five cases report `status: ok`: index sets 3.03 s, slicer 8.48 s, groups 0.83 s, tracks 0.41 s, FFT 0.38 s. So the script ran first time; none of the likely first-run problems listed under F5 happened. The values themselves are checked when the web port reaches them (E4 and later).
+- Moved on branch `f3-ci`, at the project owner's request, to `/home/camdu/Documents/sse_example_data/golden/golden_exp1.json`. Checksum file `golden_exp1.json.sha256`: `c93691baebfcc4cffd923d18c609398fbdea28e5d494b9da7a65d51cfd40d685`. `cmp` confirmed the copy is identical to the file in git before it was removed. The file stays in git history (3.5 MB); rewriting history is not worth it.
+- `.gitignore` gains `golden_*.json`. This does not stop uploads through GitHub's web page, which ignore `.gitignore`.
+- This meets F5's "Done when", so the commit closes #7.

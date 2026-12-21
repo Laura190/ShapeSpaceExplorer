@@ -74,13 +74,14 @@ Write `web/validation/matlab/export_golden.m` plus `web/validation/matlab/RUN_GU
 - **Budget:** under 30 minutes on a normal laptop. The O(n²) medoid on 7,845 shapes is about 62 million distances, which is fine.
 - **Before sending:** run it against a 200-shape subset (built with C) if you have MATLAB access. Otherwise read it through line by line against the source functions. *Done 2026-12-21 without MATLAB:* `web/validation/matlab/check_copied_functions.py` confirms each copied function matches its source, MISS_HIT's `mh_lint` parses the whole script, and the rest was reviewed by reading.
 - **Day 4:** send the script and `RUN_GUIDE.md` to the client, and agree the date they will run it (week 2).
+- *Status 2026-12-21:* done early. The client ran script 1.0.0 the same day (MATLAB R2024a, Windows, 21 s; all five cases `ok`) and uploaded `golden_exp1.json` to `web/validation/matlab/` on `master`. A moved it to the team's data folder `/home/camdu/Documents/sse_example_data/golden/` with `golden_exp1.json.sha256` next to it, removed it from git and added it to `.gitignore` (it stays in git history). F5 is complete.
 
 ### Day 5: check-in with the client (30 minutes)
 Agenda: F5 run date and any questions about it; who has a Mac for Safari testing; the browser version window (we assume the current and previous major desktop versions); the Experiment 1 group definitions; whether any `groups.mat` files exist for Experiment 3; who to ask about the hosting account (needed in week 9). Write the answers into §9.2 of the implementation plan.
 
 ## End of week 1, you should have
 - [x] Plans on the fork's `master`; M0 and M1 issues created (2026-12-21)
-- [ ] F2 merged; F3 merged (the licence report may follow in week 2)
+- [ ] F2 merged (PR #22, 2026-12-21); F3 merged (the licence report may follow in week 2)
 - [ ] F4 spec merged
-- [ ] F5 script and run guide sent to the client, with a run date agreed
+- [x] F5 script and run guide sent to the client, with a run date agreed (*done early:* the client ran it on 2026-12-21; output in the data folder)
 - [ ] Check-in notes written into the implementation plan
