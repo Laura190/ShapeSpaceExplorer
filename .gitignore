@@ -10,3 +10,5 @@ playwright-report/
 test-results/
 *.egg-info/
 __pycache__/
+# Golden outputs from MATLAB live in the team data folder, not git (implementation plan F5)
+golden_*.json

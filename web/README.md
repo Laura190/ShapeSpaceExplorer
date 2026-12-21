@@ -4,6 +4,8 @@
 - **Updated 2026-12-21** by Claude (Opus 5.5, `claude-opus-5-5`), working as A (ticket F2): the
   converter install now installs the package itself, and the viewer's set-up and tests are added
   (steps 6 and 7).
+- **Updated 2026-12-21** by Claude (Opus 5.5, `claude-opus-5-5`), working as A (ticket F3): the
+  `tools/` folder and the "Continuous integration" section.
 
 Browser viewer and Python converter for ShapeSpaceExplorer results. What we are building and why is in
 [`WEB_VIEWER_PLAN.md`](../WEB_VIEWER_PLAN.md); tickets and schedule are in
@@ -16,6 +18,7 @@ Browser viewer and Python converter for ShapeSpaceExplorer results. What we are 
 | `schema/` | Bundle format spec (ticket F4) |
 | `validation/` | MATLAB golden-output script and harness |
 | `fixtures/` | Small test bundle (ticket F6) |
+| `tools/` | Repository checks run by CI: the large-file guard and the dependency licence report |
 
 ## Set-up
 
@@ -128,3 +131,21 @@ The browser tests need the browsers once: `npx playwright install chromium firef
 Never commit `.mat` files or bundles; `.gitignore` excludes them. The example datasets are on
 Zenodo, <https://zenodo.org/records/14999396> (CC BY 4.0). The implementation plan says where the
 team's copies are.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every pull request and on each push to `master`. Its jobs, and
+how to run the same checks locally (from the repository root):
+
+| Job | What it checks | Locally |
+|---|---|---|
+| Converter and tools | ruff, then pytest for `converter/` and `tools/` | `cd web/converter`, then `.venv/bin/ruff check . ../tools`, `.venv/bin/pytest` and `.venv/bin/pytest ../tools` |
+| Viewer | ESLint, TypeScript, Vitest, build | steps 6 and 7 above |
+| Viewer in chromium / firefox / webkit | Playwright, one job per browser | `npm run test:e2e -- --project=webkit` in `web/viewer` |
+| Large-file guard | No committed file over 5 MB, except under `web/fixtures/` and the exemptions listed in the script | `web/converter/.venv/bin/python web/tools/check_file_sizes.py` |
+| Licence report | Every Python and npm dependency, development tools included, has an allowed licence | `web/converter/.venv/bin/python web/tools/check_licences.py python`, and the same with `npm web/viewer` |
+
+The licence allow-list, and the few per-package exceptions with their reasons, are in
+`web/tools/licence_policy.toml`. When a new dependency fails the report, change the dependency, or
+add a reviewed entry there with its reason. The report also appears on the run's summary page on
+GitHub.
