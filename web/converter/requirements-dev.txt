@@ -1,7 +1,10 @@
 # Converter development environment, Python 3.12.
 # Author: Claude (Opus 5.5, claude-opus-5-5), 2026-12-21.
 # Exact versions installed on the CAMDU development machine on 2026-12-21 (ticket F1).
-# A moves the direct dependencies into pyproject.toml in F2.
+# Updated 2026-12-21 by Claude (Opus 5.5, claude-opus-5-5), working as A (ticket F2): pyproject.toml
+# now declares the dependencies (as minimums); this file stays the exact, tested set that
+# developers and CI install. The last line installs the converter itself in editable mode, so
+# `sse-convert` and `import sse_convert` work. Run it from web/converter.
 #
 # Direct dependencies
 h5py==3.16.0
@@ -21,3 +24,6 @@ pillow==13.0.0
 pluggy==1.7.0
 pygments==2.21.0
 tifffile==2026.12.12
+#
+# The converter itself
+-e .

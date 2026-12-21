@@ -1,6 +1,8 @@
-# Minimal packaging for the converter, so `sse-convert` can run before the F2 scaffold lands.
+# Packaging, dependencies and tool settings for the converter.
 # Author: Claude (Opus 5.5, claude-opus-5-5), working as developer C, 2026-12-21 (ticket C1).
-# A's F2 replaces this file (dependencies move here from requirements-dev.txt).
+# Updated 2026-12-21 by Claude (Opus 5.5, claude-opus-5-5), working as A (ticket F2): dependency
+# minimums, a `dev` extra, and the pytest and ruff settings. The exact tested versions stay in
+# requirements-dev.txt, which is what developers and CI install.
 
 [build-system]
 requires = ["setuptools>=69"]
@@ -12,7 +14,19 @@ version = "0.0.1"
 description = "Convert ShapeSpaceExplorer MATLAB results into web viewer bundles"
 license = "GPL-2.0-or-later"
 requires-python = ">=3.12"
-dependencies = ["numpy", "h5py", "scipy"]
+# Minimums are the versions tested in F1. Exact versions are pinned in requirements-dev.txt.
+dependencies = [
+    "h5py>=3.16",
+    "numpy>=2.5",
+    "scikit-image>=0.26",
+    "scipy>=1.18",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=9.2",
+    "ruff>=0.17",
+]
 
 [project.scripts]
 sse-convert = "sse_convert.cli:main"
@@ -21,11 +35,15 @@ sse-convert = "sse_convert.cli:main"
 where = ["src"]
 
 [tool.pytest.ini_options]
+minversion = "9.0"
 testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers", "--strict-config"]
+xfail_strict = true
+filterwarnings = ["error"]
 
 [tool.ruff]
 line-length = 100
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP"]
+select = ["E", "F", "W", "I", "B", "UP", "NPY", "RUF"]

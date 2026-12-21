@@ -1,6 +1,9 @@
 # ShapeSpaceExplorer web viewer
 
 - **Author:** Claude (Opus 5.5, `claude-opus-5-5`), acting as developer C. **Date:** 2026-12-21 (ticket F1).
+- **Updated 2026-12-21** by Claude (Opus 5.5, `claude-opus-5-5`), working as A (ticket F2): the
+  converter install now installs the package itself, and the viewer's set-up and tests are added
+  (steps 6 and 7).
 
 Browser viewer and Python converter for ShapeSpaceExplorer results. What we are building and why is in
 [`WEB_VIEWER_PLAN.md`](../WEB_VIEWER_PLAN.md); tickets and schedule are in
@@ -9,7 +12,7 @@ Browser viewer and Python converter for ShapeSpaceExplorer results. What we are 
 | Folder | Contents |
 |---|---|
 | `converter/` | Python package `sse_convert` (CLI `sse-convert`): reads MATLAB `.mat` results, writes bundles |
-| `viewer/` | TypeScript web app (added in ticket F2) |
+| `viewer/` | TypeScript web app: Vite, Vitest unit tests, Playwright browser tests |
 | `schema/` | Bundle format spec (ticket F4) |
 | `validation/` | MATLAB golden-output script and harness |
 | `fixtures/` | Small test bundle (ticket F6) |
@@ -72,10 +75,12 @@ uv venv --python 3.12 .venv
 uv pip install --python .venv -r requirements-dev.txt
 ```
 
-`requirements-dev.txt` pins exact versions. On a nearly full disk, add `--no-cache` to both `uv`
-commands so uv keeps no download cache.
+`requirements-dev.txt` pins exact versions, and its last line installs the converter itself in
+editable mode, so the `sse-convert` command works and code changes take effect without
+reinstalling. `pyproject.toml` declares the same dependencies as minimum versions. On a nearly
+full disk, add `--no-cache` to both `uv` commands so uv keeps no download cache.
 
-### 5. Run the tests
+### 5. Run the converter tests
 
 From `web/converter`:
 
@@ -87,8 +92,36 @@ From `web/converter`:
 Or activate the environment first (`source .venv/bin/activate` on Linux and macOS,
 `.venv\Scripts\Activate.ps1` on Windows), then run `pytest` and `ruff check .`.
 
-All tests should pass. The viewer's `npm install` and `npm test` steps will be added here with its
-scaffold (ticket F2).
+All tests should pass.
+
+### 6. Install the viewer's tools
+
+```bash
+cd web/viewer
+npm ci
+```
+
+`npm ci` installs the exact versions in `package-lock.json` into `node_modules/` (about 115 MB).
+Use `npm install <package>` only when adding or upgrading a dependency, and commit the changed
+`package-lock.json`.
+
+### 7. Run the viewer's checks
+
+From `web/viewer`:
+
+| Command | What it does |
+|---|---|
+| `npm test` | Unit tests (Vitest) |
+| `npm run lint` | ESLint, with type-aware rules |
+| `npm run typecheck` | TypeScript strict check of `src/` and of the Node-side files |
+| `npm run build` | Production build into `dist/` |
+| `npm run dev` | Development server with live reload; open the address it prints |
+| `npm run test:e2e` | Browser tests (Playwright) in Chromium, Firefox and WebKit, against the production build |
+
+The browser tests need the browsers once: `npx playwright install chromium firefox webkit`
+(about 1.4 GB, in `~/.cache/ms-playwright` on Linux). WebKit on Linux also needs system libraries;
+`npx playwright install-deps webkit` lists them and installs them with `sudo`. To run one browser:
+`npm run test:e2e -- --project=chromium`.
 
 ### Data
 

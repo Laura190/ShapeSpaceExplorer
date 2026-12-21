@@ -10,7 +10,7 @@ Tickets: **F2**, **F3**, **F4** (with C), **F5**. These are defined in `WEB_VIEW
 
 | What | Location |
 |---|---|
-| Repo (all development happens here) | `https://github.com/Laura190/ShapeSpaceExplorer`, branch `web-viewer-plan` |
+| Repo (all development happens here) | `https://github.com/Laura190/ShapeSpaceExplorer`, branch `master` (the plans were merged from `web-viewer-plan` on day 1; one feature branch per ticket) |
 | Architecture plan (what and why) | `WEB_VIEWER_PLAN.md` at the repo root |
 | Implementation plan (tickets, schedule) | `WEB_VIEWER_IMPLEMENTATION_PLAN.md` at the repo root; bundle format in §5, technical defaults in §3 |
 | Existing Jekyll docs site (shares Pages with the viewer later) | `docs/`, config in `docs/_config.yml` (baseurl `/ShapeSpaceExplorer`) |
@@ -44,15 +44,16 @@ web/
   validation/matlab/        (F5 lands here)
   fixtures/                 (F6, later)
 ```
-- ~~Add to `.gitignore`: `*.mat`, `bundles/`, `node_modules/`, `.venv/`, `web/viewer/dist/`, `playwright-report/`, `test-results/`.~~ Done in F1 by C (2026-12-21). F2 adds only `__pycache__/`.
+- ~~Add to `.gitignore`: `*.mat`, `bundles/`, `node_modules/`, `.venv/`, `web/viewer/dist/`, `playwright-report/`, `test-results/`.~~ Done in F1 by C (2026-12-21). F2 adds only `__pycache__/`. *(C1 then added `__pycache__/` and `*.egg-info/`, so F2 changes nothing in `.gitignore`.)*
 - **Done when:** `npm test` (in `web/viewer`) and `pytest` (in `web/converter`) both run, each with one placeholder test.
+- *Status 2026-12-21:* done on branch `f2-scaffold`. `pytest`: 42 passed (C1's tests plus a new package check). `npm test`, `npm run lint`, `npm run typecheck` and `npm run build` pass. The Playwright smoke test passes in Chromium and Firefox; WebKit could not start on the development machine (missing system library `libavif13`, needs `sudo`), so it is first checked in CI (F3). **Changed:** C1 had already added `pyproject.toml` and `src/sse_convert/`, so F2 extends them. The exact versions stay in `requirements-dev.txt` (what developers and CI install, now including the converter itself); `pyproject.toml` declares the dependencies as minimums. Details in [A-engineering-log.md](A-engineering-log.md).
 
 ### Day 3: F3 CI, and F4 with C
 - `.github/workflows/ci.yml`, triggered on PRs and on pushes to `master`, with four jobs:
-  - **converter:** ruff and pytest on Python 3.12 (changed from 3.10 on 2026-12-21). Install the pinned versions from `web/converter/requirements-dev.txt` until F2 moves them into `pyproject.toml`.
-  - **viewer:** eslint, `tsc --noEmit`, Vitest, and Playwright on Chromium, Firefox and WebKit.
+  - **converter:** ruff and pytest on Python 3.12 (changed from 3.10 on 2026-12-21). Install the pinned versions from `web/converter/requirements-dev.txt` (*updated after F2:* it stays the install file and also installs the converter).
+  - **viewer:** eslint, `tsc --noEmit`, Vitest, and Playwright on Chromium, Firefox and WebKit. *After F2:* `npm ci`, then `npm run lint`, `npm run typecheck` (runs `tsc --noEmit` on both tsconfig files), `npm test`, and `npx playwright install --with-deps` before `npm run test:e2e`.
   - **large-file guard:** fails if any tracked file is over 5 MB, except under `web/fixtures/`.
-  - **licence report:** for example `license-checker` for npm and `pip-licenses` for Python. Allow-list: MIT, BSD-2-Clause, BSD-3-Clause, ISC, 0BSD, Apache-2.0, Python-2.0 / PSF, MPL-2.0. Anything else fails the job. This can move to week 2.
+  - **licence report:** for example `license-checker` for npm and `pip-licenses` for Python. Allow-list: MIT, BSD-2-Clause, BSD-3-Clause, ISC, 0BSD, Apache-2.0, Python-2.0 / PSF, MPL-2.0. Anything else fails the job. This can move to week 2. *Found in F2:* two of the viewer's development tools (`minimatch` and `@isaacs/nonrecursive-glob-match`) are BlueOak-1.0.0, a permissive licence not on the allow-list. Decide in F3 whether to add it, or to check only what ships (the viewer has no runtime dependencies yet).
 - No real data in CI, ever.
 - **F4, with C (about half a day together):** write `web/schema/BUNDLE_FORMAT.md` from implementation plan §5, plus `web/schema/manifest.schema.json`. Decide together: field names, how the dtype and shape of each file are described, the chunk index format, and the version rule (any breaking change bumps `version`). C's readers (C1) show what the source data really contains, so check that each field in the spec has a source.
 - **Done when (F3):** a PR shows red and green checks. **Done when (F4):** the spec is reviewed by C and merged.

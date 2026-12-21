@@ -15,6 +15,10 @@
 | 2026-12-21 | **F5 adds the 5×5 grid-square averages** (`writeAvgShape`) and each group's medoid reference and mean (`plotAverageShapePerGroup`), and exports stored and recomputed FFT fields side by side. | Project owner (squares); A (groups, FFT) | Brief A (F5 cases), implementation plan F5 |
 | 2026-12-21 | **Issues turned on in the fork** (GitHub leaves them off on forks) so the M0/M1 issues could be created (#3-#16). | Project owner | This log; `A-issues-M0-M1.md` |
 | 2026-12-21 | **F5 adds the 5×5 grid-square averages** (`writeAvgShape`, `SpaceSlicer.m:248-290`) and **does not compare `_med` with `_slim`**. | Project owner | Recorded here; brief A, F5 and implementation plan F5 are edited when F5 is written |
+| 2026-12-21 | **F2: the exact dependency versions stay in `requirements-dev.txt`; `pyproject.toml` gets minimums.** The plan said F2 "moves the pins" into `pyproject.toml`. Exact pins in package metadata stop the converter installing next to anything else, and developers and CI still need one exact, tested set. `requirements-dev.txt` now also installs the converter (`-e .`), which the F1 README step had left out (C1's tests import `sse_convert`). | A | Brief A (day 2 status, F3 converter job), `web/README.md` step 4, the header comments of both files |
+| 2026-12-21 | **F2: `.gitignore` unchanged.** C1 had already added `__pycache__/` (and `*.egg-info/`). | C did it | Brief A (day 2) |
+| 2026-12-21 | **F3's viewer job runs `npm run typecheck`, not a bare `tsc --noEmit`.** The viewer has two tsconfig files: browser code (`src/`) and the Node-side config files and Playwright tests, so that Node's types cannot leak into browser code. | A | Brief A (F3 viewer job) |
+| 2026-12-21 | **F3 must settle BlueOak-1.0.0.** Two of the viewer's development tools use this permissive licence, which is not on the allow-list. | Open (A, in F3) | Brief A (F3 licence report) |
 
 ## 2026-12-21 (day 1)
 
@@ -91,3 +95,35 @@
 
 ### Merge with C's work
 - C's `c1-readers` (not merged) also edits brief A's F5 "Self-contained" bullet, G5, C2 and architecture §2 and §2.1. This branch leaves those lines alone and edits only the F5 interface and case lines, so the two should merge without conflicts.
+
+## 2026-12-21 (day 1, continued): F2 scaffold
+
+### Branch and starting point
+- `f2-scaffold`, from `origin/master` at `548620e`, after C's `c1-readers` was merged (PR #20). C1 had already added `pyproject.toml` (marked "A's F2 replaces this file"), `src/sse_convert/` and 40 tests, so F2 extends C's files rather than creating them.
+- Before starting, the merged branches were deleted with the project owner's OK: locally `f1-toolchain`, `f5-golden-script` and `web-viewer-plan`; on the fork `add_newd_checks`, `add_nn_option` and `remove_unnecessary_files` (each checked to be an ancestor of `origin/master` first). The main folder moved from `f1-toolchain` to `master`.
+
+### Converter (`web/converter`)
+- `pyproject.toml`: dependencies as minimums (the F1-tested versions: h5py 3.16, numpy 2.5, scikit-image 0.26, scipy 1.18); a `dev` extra (pytest, ruff); pytest with `--strict-markers --strict-config`, `xfail_strict` and warnings as errors (C's tests pass with that); ruff adds the `NPY` and `RUF` rules. I tried `SIM`: its only hits were `for k in group.keys()` on h5py groups in C's code, idiomatic for h5py, so I dropped the rule. I also tried ruff's `src` setting: it would reorder C's test imports, so I left it out.
+- `requirements-dev.txt`: unchanged versions, plus `-e .` at the end (see the change table).
+- `.python-version` (`3.12`), which uv reads.
+- `tests/test_package.py`: the installed version matches `sse_convert.__version__`, and the `sse-convert` entry point is registered.
+- **Check:** a fresh `.venv` in my worktree, built by following README step 4 (with `--no-cache`, because the sandbox makes uv's cache read-only): 272 MB; `pytest` 42 passed; `ruff check` and `ruff format --check` clean; `sse-convert --help` works.
+
+### Viewer (`web/viewer`)
+- Installed with `npm install -D` at the current versions: Vite 8.4.5, TypeScript 6.0.3, Vitest 5.1.2, ESLint 10.17.0, typescript-eslint 8.76.0, Playwright 1.66.1 and `@types/node` 24. `package-lock.json` is committed; `node_modules` is 114 MB (132 packages, `npm audit` 0 vulnerabilities).
+- `package.json` scripts: `dev`, `build`, `preview`, `typecheck`, `lint`, `test` (Vitest), `test:watch`, `test:e2e` (Playwright). `engines.node >= 24`, plus `.nvmrc` (`24`) for nvm and for `actions/setup-node` in F3. No runtime dependencies yet.
+- TypeScript is strict, plus no unused locals or parameters, no implicit returns or overrides, and `verbatimModuleSyntax`. I did not turn on `noUncheckedIndexedAccess`: it makes every typed-array read `number | undefined`, which would clutter the numeric code (E4, the scatter plot). Reconsider if it proves useful.
+- `vite.config.ts`: `base: './'`, so one build works both under the Pages sub-path (H1) and from a local folder (L1). The build's `index.html` references `./assets/…`.
+- ESLint: the recommended rules plus typescript-eslint's `recommendedTypeChecked`, using both tsconfig files.
+- `src/app.ts` (placeholder heading), `src/main.ts`, `src/app.test.ts` (the placeholder unit test), and `e2e/smoke.spec.ts`: the production build loads in each browser with the right heading and no page or console errors.
+- **Checks:** `npm test` passes (1 test). `npm run lint`, `npm run typecheck` and `npm run build` pass. A deliberately bad file in `src/` and in `e2e/` made both lint (exit 1) and typecheck (exit 2) fail; the files were then deleted.
+- **Playwright:** the browsers were downloaded into the scratch folder, 1.4 GB in all (Chromium, its headless shell, Firefox, WebKit and ffmpeg), and deleted afterwards. Chromium and Firefox pass. WebKit cannot start here: it is missing `libavif13`, which `sudo apt-get install libavif13` would add; that is for the project owner to decide. CI installs it with `--with-deps`.
+- **Licences (all 132 npm packages, from `package-lock.json`):** MIT 114, Apache-2.0 18, MPL-2.0 12, ISC 6, BSD-2-Clause 5, BSD-3-Clause 2, BlueOak-1.0.0 2 (`minimatch`, `@isaacs/nonrecursive-glob-match`; development only). Every entry is counted once per installed copy.
+
+### Docs
+- `web/README.md`: step 4 explains the editable install; new step 6 (`npm ci`) and step 7 (a table of the viewer commands and the Playwright browser install).
+- `web/fixtures/README.md`: what goes there (F6) and that it is the only folder where files over 5 MB are allowed.
+
+### Not done or not checked
+- WebKit on this machine (see above). The macOS and Windows steps of the README are still untested.
+- `npm ci` checked on a clean copy of the committed viewer files (scratch folder, deleted afterwards): installs from the lockfile with 0 vulnerabilities; test, lint, typecheck and build pass.
