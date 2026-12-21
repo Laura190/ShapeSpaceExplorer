@@ -1,0 +1,143 @@
+# Continuous integration for the web viewer (ticket F3).
+# Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-21.
+#
+# Jobs: the converter and the repository tools (Python); the viewer (lint, types, unit tests,
+# build); the viewer in each browser (Playwright); the large-file guard; the licence report.
+# No real data is used: tests build their own small inputs. Actions are pinned to full commit SHAs,
+# with the release in a comment; update both together.
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  python:
+    name: Converter and tools (Python)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web/converter
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: web/converter/.python-version
+          cache: pip
+          cache-dependency-path: web/converter/requirements-dev.txt
+      - name: Install the pinned environment and the converter
+        run: python -m pip install -r requirements-dev.txt
+      - name: Lint (ruff)
+        run: |
+          ruff check . ../tools
+          ruff format --check . ../tools
+      - name: Converter tests
+        run: pytest
+      - name: Tools tests (large-file guard, licence report)
+        run: pytest ../tools
+
+  viewer:
+    name: Viewer (lint, types, unit tests, build)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web/viewer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/viewer/.nvmrc
+          cache: npm
+          cache-dependency-path: web/viewer/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  browsers:
+    name: Viewer in ${{ matrix.browser }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    defaults:
+      run:
+        working-directory: web/viewer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/viewer/.nvmrc
+          cache: npm
+          cache-dependency-path: web/viewer/package-lock.json
+      - run: npm ci
+      - name: Install ${{ matrix.browser }} and its system libraries
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Browser tests
+        run: npm run test:e2e -- --project=${{ matrix.browser }}
+      - name: Keep the Playwright report if the tests failed
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-${{ matrix.browser }}
+          path: web/viewer/playwright-report/
+          retention-days: 7
+
+  large-files:
+    name: Large-file guard (5 MB)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: web/converter/.python-version
+      - run: python web/tools/check_file_sizes.py
+
+  licences:
+    name: Licence report
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: web/converter/.python-version
+          cache: pip
+          cache-dependency-path: web/converter/requirements-dev.txt
+      - name: Install the converter's environment (its metadata is what gets checked)
+        working-directory: web/converter
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -r requirements-dev.txt
+      - name: Python packages
+        if: success() || failure()
+        run: web/converter/.venv/bin/python web/tools/check_licences.py python
+      - name: npm packages (from package-lock.json, development tools included)
+        if: success() || failure()
+        run: python web/tools/check_licences.py npm web/viewer

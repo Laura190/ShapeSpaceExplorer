@@ -19,6 +19,11 @@
 | 2026-12-21 | **F2: `.gitignore` unchanged.** C1 had already added `__pycache__/` (and `*.egg-info/`). | C did it | Brief A (day 2) |
 | 2026-12-21 | **F3's viewer job runs `npm run typecheck`, not a bare `tsc --noEmit`.** The viewer has two tsconfig files: browser code (`src/`) and the Node-side config files and Playwright tests, so that Node's types cannot leak into browser code. | A | Brief A (F3 viewer job) |
 | 2026-12-21 | **F3 must settle BlueOak-1.0.0.** Two of the viewer's development tools use this permissive licence, which is not on the allow-list. | Open (A, in F3) | Brief A (F3 licence report) |
+| 2026-12-21 | **`golden_exp1.json` moved out of git.** The client uploaded it to `web/validation/matlab/` on `master` (commit `c36ae67`, "Add files via upload"); the plan puts it in the data folder, not git. Moved to `/home/camdu/Documents/sse_example_data/golden/` with its sha256, removed from git, and ignored by `.gitignore`. | Project owner | Brief A (F5 day 4 status, end-of-week list), `.gitignore` |
+| 2026-12-21 | **BlueOak settled, and three more licences found (F3).** The allow-list stays as in the brief. `web/tools/licence_policy.toml` adds per-package exceptions, each with its reason: numpy (Zlib, CC0-1.0), pillow (MIT-CMU), minimatch and `@isaacs/nonrecursive-glob-match` (BlueOak-1.0.0, development only). scipy and scikit-image only say "BSD License" in their metadata, so they get corrections taken from their licence files. Per package rather than widening the list, so the next unusual licence is still reviewed. | A; accepted by the project owner on 2026-12-21 | Brief A (F3 status), implementation plan §3 licence row and header |
+| 2026-12-21 | **The large-file guard exempts `Utilities/imreadBF/loci_tools.jar` by name** (9.7 MB, the original MATLAB tool's Bio-Formats reader), which would otherwise fail on every PR. The limit is 5,000,000 bytes. | A | Brief A (F3 status) |
+| 2026-12-21 | **Browser tests run as one CI job per browser** (a matrix), so each browser shows its own red or green and installs only its own engine. | A | Brief A (F3 status) |
+| 2026-12-21 | **Open client questions added to plan §9.2 as Q9-Q12** after the check-in: the temporary R2 bucket for H1, Mac timing for L1, a MATLAB `Square_Histograms` CSV for U3, and items to confirm at X0 (the fidelity gate, an approximate medoid for large selections, dates for X0 and M2). Q2 is closed. | A | Implementation plan §9.2 and header, brief A end-of-week list |
 
 ## 2026-12-21 (day 1)
 
@@ -127,3 +132,75 @@
 ### Not done or not checked
 - The macOS and Windows steps of the README are still untested.
 - `npm ci` checked on a clean copy of the committed viewer files (scratch folder, deleted afterwards): installs from the lockfile with 0 vulnerabilities; test, lint, typecheck and build pass.
+
+## 2026-12-21 (day 1, continued): F5 output arrived, F3 started
+
+### Golden output from the client
+- The client ran `export_golden.m` 1.0.0 the same day and uploaded `golden_exp1.json` (3,535,888 bytes) to `web/validation/matlab/` on `master` (`c36ae67`). Environment from its `meta`: MATLAB 24.1 (R2024a) on PCWIN64; analysis folder `experiment1_SSEresults`; total 20.95 s.
+- All five cases report `status: ok`: index sets 3.03 s, slicer 8.48 s, groups 0.83 s, tracks 0.41 s, FFT 0.38 s. So the script ran first time; none of the likely first-run problems listed under F5 happened. The values themselves are checked when the web port reaches them (E4 and later).
+- Moved on branch `f3-ci`, at the project owner's request, to `/home/camdu/Documents/sse_example_data/golden/golden_exp1.json`. Checksum file `golden_exp1.json.sha256`: `c93691baebfcc4cffd923d18c609398fbdea28e5d494b9da7a65d51cfd40d685`. `cmp` confirmed the copy is identical to the file in git before it was removed. The file stays in git history (3.5 MB); rewriting history is not worth it.
+- `.gitignore` gains `golden_*.json`. This does not stop uploads through GitHub's web page, which ignore `.gitignore`.
+- This meets F5's "Done when", so the commit closes #7.
+
+### F3: CI (branch `f3-ci`)
+- **Workflow** `.github/workflows/ci.yml`: runs on pull requests, on pushes to `master`, and by hand. Read-only token; in-progress runs of a PR are cancelled when it is pushed again; every action is pinned to a full commit SHA with its release in a comment (checkout v7.0.1, setup-python v7.1.0, setup-node v7.2.0, upload-artifact v7.0.2; looked up with `gh api` on 2026-12-21). Runners `ubuntu-24.04`, each job with a time limit.
+- **Jobs:**
+  - *Converter and tools:* pip installs `requirements-dev.txt`, then ruff (check and format) on `converter/` and `tools/`, then pytest for each.
+  - *Viewer:* `npm ci`, lint, typecheck, unit tests, build.
+  - *Viewer in chromium / firefox / webkit:* one job each; `playwright install --with-deps <browser>`; on failure the Playwright report is kept for 7 days.
+  - *Large-file guard:* `web/tools/check_file_sizes.py`.
+  - *Licence report:* `web/tools/check_licences.py`, once for the converter's environment (a clean venv, so only its packages are checked) and once for `package-lock.json`. Both steps run even if the first fails. The report also goes to the run's summary page.
+- **`web/tools/check_file_sizes.py`** (standard library only): reads the sizes git stores (`git ls-tree -r -l`, works on git 2.34), so only committed content counts. The limit is 5,000,000 bytes; `web/fixtures/` and one listed file are exempt.
+- **`web/tools/check_licences.py`** (standard library, Python 3.11 or later for `tomllib`):
+  - Evaluates SPDX expressions (`AND` binds before `OR`; `WITH` must be allowed whole; anything malformed fails).
+  - Python licences come from `License-Expression`, then exact classifiers, then a one-word `License` field.
+  - npm licences come from the lockfile, which has a licence for all 159 entries, including 29 builds for other platforms, so the result is the same on any machine and needs no `npm ci`.
+  - Warns about policy entries that match nothing.
+- **Licence findings, from the metadata and the wheels' licence files:**
+  - numpy: `BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0`.
+  - pillow: `MIT-CMU`.
+  - scipy: "BSD License" classifier only. Its code is BSD-3-Clause, but the Linux wheel bundles the GCC Fortran runtime (GPL-3.0-or-later WITH GCC-exception-3.1), libquadmath (LGPL-2.1-or-later) and OpenBLAS (BSD-3-Clause-Open-MPI). Recorded in the policy; we do not redistribute SciPy.
+  - scikit-image: "BSD License" classifier only; its licence file lists BSD-3-Clause, BSD-2-Clause and MIT.
+  - tifffile gives `BSD-3-Clause` in its `License` field; pluggy gives only an MIT classifier.
+  - Current result: Python 15 packages and npm 159, all allowed (the exceptions listed above apply). A plain venv's pip is MIT.
+- **Checks run:**
+  - Converter tests: 57 passed (C2's model tests reached `master` with F2). Tools tests: 37 passed, including a development-only npm package under GPL-3.0-only making the report fail, which is the plan's "Done when" for the licence part.
+  - ruff check and format: clean.
+  - actionlint (via `actionlint-py`, run once through uv, nothing installed): 0 errors. shellcheck was not available, so the shell lines were not checked by it; they are one-line commands.
+  - Every job's commands were run locally: converter, tools, viewer (unchanged since F2), guard, and both licence reports.
+  - The guard was shown failing on real input: `origin/master` with a 3 MB limit names `golden_exp1.json`.
+- **On GitHub (2026-12-21):** PR #24 run 50830946952: all 7 jobs green (python 30 s, guard 7 s, licences 27 s, viewer 19 s, chromium 42 s, firefox 39 s, webkit 41 s). Red demo PR #26 (base `f3-ci`) run 50831145468: converter (1 failed, 57 passed), viewer typecheck (TS2322 in `red_demo.ts`), guard (`web/red-demo-large.bin`, 6,000,000 bytes) and licence (npm step: `@types/node 24.19.5: GPL-3.0-only`) red, the Python licence step and the three browser jobs green. F3's "Done when" is met, including "a test dependency with a disallowed licence fails the build".
+- **Mistake:** my first licence run used the system `python3`, which is 3.10, so `tomllib` was missing. The scripts' usage notes now name the converter's 3.12 environment, and CI sets up 3.12.
+- **PR #24 conflicts (2026-12-21):** C's PR #23 (the client's check-in answers) reached `master` after F3 was pushed. It touched two places next to F3's edits in the implementation plan: the header's update note and §3's Browsers row, next to the Licence row. GitHub runs no `pull_request` checks while a PR has conflicts, so `gh pr checks 24` reported none. I merged `master` into `f3-ci` instead of rebasing, so no force-push was needed, and kept both sides: C's header note plus F3's, C's Browsers row and F3's Licence row. Afterwards all local checks passed again (converter 57, tools 37, guard, both licence reports, viewer lint, typecheck, test and build).
+- **Red demo branch `f3-ci-red-demo`** (`23dbe68`, on top of `f3-ci`; never to be merged). Each of four jobs is broken in one way: a converter test asserting `1 + 1 == 3`; a type error in `web/viewer/src/red_demo.ts`; a 6,000,000-byte file of zeros, `web/red-demo-large.bin`, which compresses to a few KB; and `package-lock.json` marking the development-only `@types/node` as GPL-3.0-only. All four were confirmed failing locally. Lint stays green, and so should the three browser jobs. Meant to be opened as a draft PR against `f3-ci` and closed after the checks are seen.
+
+## 2026-12-21 (day 1, continued): F4 review and check-in follow-up
+
+### F3 merged
+- PR #24 merged (`00d694e`). The red demo PR #26 was closed by the project owner. Local `f3-ci` deleted.
+
+### Review of C's F4 draft (PR #25)
+- Full review: [A-review-F4.md](A-review-F4.md). Verdict: approve after six small changes. All ten of C's choices accepted, with notes on 4, 7 and 9.
+- Requested changes:
+  - make the Hilbert ordering rule exact (curve variant, quantisation formula, the `max == min` case) or drop the "any writer gives the same chunks" claim;
+  - six more cross-file checks in §11;
+  - EulerNumber is a count, not a ratio;
+  - state in §5 that the Explorer's `point.SCORE` and the Slicer's `set.SCORE` are identical in Experiment 1, and check Experiment 3;
+  - a note that the example's placeholder hashes don't validate;
+  - merge `master` and push, so CI runs.
+- **Checks:**
+  - ajv 6.15 (the copy in the viewer's `node_modules`) on the example and 7 variants. Unknown keys are accepted, as the version rule requires. A shapes layer without `points.chunk` is rejected. Feature kind `count` is rejected (today's enum). Mismatched `score_dims`, `counts.chunks` and outline shape all pass, so they belong in §11.
+  - The golden file: `score_explorer_vs_slicer_max_abs_diff` = 0.
+  - `CellTrackViewer.m:151-170`: the running max includes the current frame, so the mask never clips.
+  - The example's byte sizes and the raw-record alignment are right.
+- The PR has no CI checks, because it was opened before F3 merged, and it is one merge behind `master`.
+- Posted to PR #25 as a comment, at the project owner's request (2026-12-21): https://github.com/Laura190/ShapeSpaceExplorer/pull/25#issuecomment-7917331902. It is a comment, not a formal review, because GitHub does not let an account approve or request changes on its own PR, and C's PRs come from the same account.
+
+### Check-in follow-up
+- The client answered the agenda in writing; C recorded the answers in plan §9.2 and brief S (PR #23). All six agenda items are answered.
+- "Min/max ratio" is settled by the code: `Dist_ratio = Dist_min / Dist_max` (`Morph_Props.m:30`), so the plan no longer calls it "our reading".
+- Still open, checked against what weeks 2-6 need (added as Q9-Q12):
+  - **H1 in week 3 needs a temporary R2 bucket.** Q3 only covers the production account in week 9.
+  - **L1 needs real Safari in weeks 2-3.** The plan assumed the Mac from M3.
+  - **U3 needs MATLAB's `Square_Histograms` CSV**, which F5 does not produce.
+  - **To agree with S:** the fidelity gate (§7.2), the approximate medoid for large selections (§9.3), and dates for X0 and M2.
