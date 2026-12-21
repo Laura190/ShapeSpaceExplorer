@@ -193,7 +193,7 @@ Source: `WEB_VIEWER_IMPLEMENTATION_PLAN.md` §6, ticket V1.
 
 ## H1: Hosting proof: R2 bucket, Pages on the fork, Zenodo test ([#14](https://github.com/Laura190/ShapeSpaceExplorer/issues/14))
 
-*Rescoped 2026-12-21 (local data only): H1 is now the Pages deployment of the app; the R2 bucket and Zenodo test move to Phase 2b. See implementation plan H1. Issue #14 on GitHub still has the text below and needs editing to match.*
+*Rescoped 2026-12-21 (local data only): H1 is now the Pages deployment of the app; the R2 bucket and Zenodo test move to Phase 2b. See implementation plan H1. Issue #14 on GitHub was updated to match on 2026-12-21; the text below is the original.*
 
 Label: `M1 Spike`
 
