@@ -67,7 +67,7 @@ Write `web/schema/BUNDLE_FORMAT.md` together, from implementation plan §5. Your
 | `BigCellDataStruct` entries | 186 | 842 |
 | Entries with no shapes | 17, with every field empty (`[]`) | 6, with a `Stack_number` but no frames |
 | Total frames in `Contours` | 7,845 | 37,818 |
-| Distinct `Stack_number` values | 79 (labels 1-88) | 112 (labels 1-114) |
+| Distinct `Stack_number` values | 78 (labels 1-88; corrected from 79 on 2026-12-21) | 112 (labels 1-114) |
 | Distinct `cell_indices` values | 169 | 880 |
 | Shapes in stacks 1-45 / 46-88 | 5,009 / 2,836 | (no groups) |
 | `Morphframe` fields | 30 | 29 |

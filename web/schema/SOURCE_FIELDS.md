@@ -60,7 +60,7 @@
 
 ## Gaps for the spec
 
-1. **`cell` must be a list.** `Cell_number` is a vector when cell ids were merged in `Inspect_Shapes.m`: 63 of 186 entries in Experiment 1 and 165 of 842 in Experiment 3. MATLAB's Track Viewer matches a cell with `any(Cell_number == id)` (`CellTrackViewer.m:143`). Proposal: `cells: [int]` plus `entry` (the 0-based `BigCellDataStruct` index).
+1. **`cell` must be a list.** `Cell_number` is a vector when cell ids were merged in `Inspect_Shapes.m`: 46 of 186 entries in Experiment 1 and 165 of 842 in Experiment 3. MATLAB's Track Viewer matches a cell with `any(Cell_number == id)` (`CellTrackViewer.m:143`). Proposal: `cells: [int]` plus `entry` (the 0-based `BigCellDataStruct` index).
 2. **In Experiment 3, a track does not map to one cell id.** 145 entries hold a different number of distinct `cell_indices` values than they have `Cell_number` ids. For example, entry 41 (0-based; 42 in MATLAB) has cells `[2 6 8 10 12]` but tracks `43, 44, 45`. Proposal: each track carries its entry's full `cells` list. The Track Viewer picks by stack, then by entry, and shows the tracks inside it. To confirm with S.
 3. **Empty entries differ between the experiments.** Experiment 1's 17 empty entries have empty `Stack_number`, `Cell_number`, `Contours` and `BadFrames`. Experiment 3's 6 empty entries have a `Stack_number` (52, 62, 63, 79, 79, 101) but no contours. Both kinds own no shapes, and the converter drops both and logs them.
 4. **Units for features** are not recorded anywhere in the data.

@@ -68,9 +68,9 @@ Not in the dataset: cluster, dendrogram, dynamics and group files. Those layers 
 
 Stack labels are used **as they are in the files**: 1-88 in Experiment 1 and 1-114 in Experiment 3 (112 distinct values; the viewer must not assume 88). No offset or remapping is applied. Checked on `BigCellDataStruct.mat`. Experiment 3 has no placeholder entries (842 entries, 37,818 frames, which equals its 37,818 shapes). For Experiment 1:
 
-- 169 of the 186 track entries carry `Stack_number` 1-88 (79 distinct values; ten numbers such as 15, 18 and 22 simply have no tracks).
+- 169 of the 186 track entries carry `Stack_number` 1-88 (78 distinct values; ten numbers such as 15, 18 and 22 simply have no tracks. *Corrected 2026-12-21* from 79, which counted the misread "0" of the empty entries).
 - The other 17 entries are **empty placeholders**: their `Stack_number`, `Cell_number`, `Contours` and `BadFrames` are all empty (`[]`), and none of the 7,845 shapes belongs to them. The 169 non-empty entries hold all 7,845 frames. The converter drops entries with no shapes and counts them in its log. *Corrected 2026-12-21:* earlier versions said these entries had `Stack_number` 0, `Cell_number` 0 and 2 frames each (7,879 frames in total). That came from reading v7.3's encoding of an empty array (a `[0 0]` dimension vector flagged `MATLAB_empty`) as data.
-- *Added 2026-12-21:* `Cell_number` is a **list** when cell ids were merged during inspection (`Inspect_Shapes.m`): 63 of 186 entries in Experiment 1 and 165 of 842 in Experiment 3. Experiment 3's 6 entries with no frames have a `Stack_number` but no contours, and are also dropped. Details: `web/schema/SOURCE_FIELDS.md`.
+- *Added 2026-12-21:* `Cell_number` is a **list** when cell ids were merged during inspection (`Inspect_Shapes.m`): 46 of 186 entries in Experiment 1 and 165 of 842 in Experiment 3. Experiment 3's 6 entries with no frames have a `Stack_number` but no contours, and are also dropped. Details: `web/schema/SOURCE_FIELDS.md`.
 - Using the labels unchanged reproduces the published groups: 5,009 shapes in stacks 1-45 (siKif1C) and 2,836 in stacks 46-88 (siControl).
 
 ### 2.2 Mapping shapes to stacks and tracks

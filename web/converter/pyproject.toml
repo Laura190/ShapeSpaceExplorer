@@ -1,0 +1,31 @@
+# Minimal packaging for the converter, so `sse-convert` can run before the F2 scaffold lands.
+# Author: Claude (Opus 5.5, claude-opus-5-5), working as developer C, 2026-12-21 (ticket C1).
+# A's F2 replaces this file (dependencies move here from requirements-dev.txt).
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sse-convert"
+version = "0.0.1"
+description = "Convert ShapeSpaceExplorer MATLAB results into web viewer bundles"
+license = "GPL-2.0-or-later"
+requires-python = ">=3.12"
+dependencies = ["numpy", "h5py", "scipy"]
+
+[project.scripts]
+sse-convert = "sse_convert.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
