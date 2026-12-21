@@ -24,6 +24,8 @@
 | 2026-12-21 | **The large-file guard exempts `Utilities/imreadBF/loci_tools.jar` by name** (9.7 MB, the original MATLAB tool's Bio-Formats reader), which would otherwise fail on every PR. The limit is 5,000,000 bytes. | A | Brief A (F3 status) |
 | 2026-12-21 | **Browser tests run as one CI job per browser** (a matrix), so each browser shows its own red or green and installs only its own engine. | A | Brief A (F3 status) |
 | 2026-12-21 | **Open client questions added to plan §9.2 as Q9-Q12** after the check-in: the temporary R2 bucket for H1, Mac timing for L1, a MATLAB `Square_Histograms` CSV for U3, and items to confirm at X0 (the fidelity gate, an approximate medoid for large selections, dates for X0 and M2). Q2 is closed. | A | Implementation plan §9.2 and header, brief A end-of-week list |
+| 2026-12-21 | **Q10: no Mac for now; L1 uses WebKit in Playwright for Safari.** Real Safari is checked in R4 (the client offered the Mac for around weeks 6-7). | Project owner | Plan Q10, L1 "Done when", §9.3 Safari risk; brief B (L1) |
+| 2026-12-21 | **Q9: the client creates the temporary R2 bucket for H1.** A drafted the request (`A-message-client-storage-bucket.md`) for the project owner to send. | Project owner | Plan Q9 |
 
 ## 2026-12-21 (day 1)
 
@@ -204,3 +206,9 @@
   - **L1 needs real Safari in weeks 2-3.** The plan assumed the Mac from M3.
   - **U3 needs MATLAB's `Square_Histograms` CSV**, which F5 does not produce.
   - **To agree with S:** the fidelity gate (§7.2), the approximate medoid for large selections (§9.3), and dates for X0 and M2.
+
+### F4 merged; Q9 and Q10 decided; tidy-up
+- **F4:** C made all six requested changes (`6ef9f28`) and merged `master` (`46ee6ec`); PR #25 passed all 7 CI checks and was merged (`f3dd61f`), closing #6. I ran the spec's Hilbert pseudocode exactly as written: it reproduces C's `bits` = 2 test vector, is a true Hilbert curve (every cell used once; consecutive cells are neighbours on an 8 × 8 grid), and its largest index at `bits` = 16 is 2^32 − 1, as the spec says. **All of brief A's tickets are now done.**
+- **Q10 (project owner):** no Mac access for now. L1's Safari column comes from WebKit in Playwright, labelled as such; real Safari stays in R4. Recorded in plan Q10, L1 and §9.3, and in brief B's L1 "Done when".
+- **Q9 (project owner):** the client creates the temporary bucket. I drafted `A-message-client-storage-bucket.md` for the project owner to send. It asks for a Cloudflare R2 bucket `sse-viewer-test` with public `r2.dev` read, a CORS policy (the fork's and upstream's Pages origins, plus localhost 5173 and 4173; GET and HEAD; the `Range` header; exposed `Content-Range`, `Accept-Ranges`, `ETag` and `Content-Length`), and an upload token limited to that bucket. The secret is to be shared through a password manager or by phone, never by email. The pricing claims in it are hedged: the client is asked to check Cloudflare's current pricing page.
+- **Tidy-up:** I deleted my local branches `a-week1-close`, `f2-scaffold` and `f3-ci-red-demo`, all merged or closed. My worktree is on `a-week1-decisions`. I left `f4-bundle-spec`, which C's worktree has checked out, and the main folder's `master`, which is at `548620e` and is not mine to move.
