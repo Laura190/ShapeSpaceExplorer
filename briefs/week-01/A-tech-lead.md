@@ -57,7 +57,7 @@ web/
 - No real data in CI, ever.
 - **F4, with C (about half a day together):** write `web/schema/BUNDLE_FORMAT.md` from implementation plan §5, plus `web/schema/manifest.schema.json`. Decide together: field names, how the dtype and shape of each file are described, the chunk index format, and the version rule (any breaking change bumps `version`). C's readers (C1) show what the source data really contains, so check that each field in the spec has a source.
 - **Done when (F3):** a PR shows red and green checks. **Done when (F4):** the spec is reviewed by C and merged.
-- *F3 status 2026-12-21:* written on branch `f3-ci`, all four checks included (the licence report did not slip). Every job's commands pass locally; the guard's and licence report's failure paths are covered by tests and were also shown on real input. Not yet run on GitHub. **Changed:** the guard exempts one existing file, `Utilities/imreadBF/loci_tools.jar` (9.7 MB, the original tool's Bio-Formats reader), by name; the browser tests run as one job per browser; the licence allow-list is unchanged, but `web/tools/licence_policy.toml` holds per-package exceptions with reasons (numpy: Zlib and CC0-1.0; pillow: MIT-CMU; minimatch and one helper: BlueOak-1.0.0) and corrections where metadata only says "BSD License" (scipy, scikit-image). The project owner accepted the exceptions on 2026-12-21. Details in [A-engineering-log.md](A-engineering-log.md).
+- *F3 status 2026-12-21:* written on branch `f3-ci`, all four checks included (the licence report did not slip). Every job's commands pass locally; the guard's and licence report's failure paths are covered by tests and were also shown on real input. *On GitHub:* PR #24 7/7 green (run 50830946952); the red demo PR #26 (base `f3-ci`, never merged) red in exactly the four broken jobs (converter test, typecheck, large-file guard, npm licence) with the three browser jobs green (run 50831145468). F3's "Done when" is met. **Changed:** the guard exempts one existing file, `Utilities/imreadBF/loci_tools.jar` (9.7 MB, the original tool's Bio-Formats reader), by name; the browser tests run as one job per browser; the licence allow-list is unchanged, but `web/tools/licence_policy.toml` holds per-package exceptions with reasons (numpy: Zlib and CC0-1.0; pillow: MIT-CMU; minimatch and one helper: BlueOak-1.0.0) and corrections where metadata only says "BSD License" (scipy, scikit-image). The project owner accepted the exceptions on 2026-12-21. Details in [A-engineering-log.md](A-engineering-log.md).
 
 ### Days 3-4: F5 MATLAB reference script (the client runs it)
 Write `web/validation/matlab/export_golden.m` plus `web/validation/matlab/RUN_GUIDE.md` (one page, written for a scientist, not a developer).
@@ -82,7 +82,7 @@ Agenda: F5 run date and any questions about it; who has a Mac for Safari testing
 
 ## End of week 1, you should have
 - [x] Plans on the fork's `master`; M0 and M1 issues created (2026-12-21)
-- [ ] F2 merged (PR #22, 2026-12-21); F3 merged (the licence report may follow in week 2)
+- [ ] F2 merged (PR #22, 2026-12-21); F3 merged (PR #24, all four checks, green on GitHub; waiting for merge)
 - [ ] F4 spec merged
 - [x] F5 script and run guide sent to the client, with a run date agreed (*done early:* the client ran it on 2026-12-21; output in the data folder)
 - [ ] Check-in notes written into the implementation plan
