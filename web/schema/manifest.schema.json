@@ -1,0 +1,293 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/Laura190/ShapeSpaceExplorer/web/schema/manifest.schema.json",
+  "title": "ShapeSpaceExplorer bundle manifest, format version 1",
+  "description": "Structure of manifest.json. Cross-file rules are in BUNDLE_FORMAT.md section 11. Author: Claude (Opus 5.5, claude-opus-5-5), working as developer C, 2026-12-21 (ticket F4; reviewed by A 2026-12-21).",
+  "type": "object",
+  "required": ["format", "format_version", "dataset", "created", "converter", "counts", "layers"],
+  "properties": {
+    "format": { "const": "sse-bundle" },
+    "format_version": { "const": 1 },
+    "dataset": {
+      "type": "object",
+      "required": ["id", "revision", "title", "licence"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+        "revision": { "type": "string", "minLength": 1 },
+        "title": { "type": "string", "minLength": 1 },
+        "description": { "type": "string" },
+        "licence": { "type": "string", "minLength": 1, "description": "SPDX licence id, for example CC-BY-4.0" },
+        "source": {
+          "type": "object",
+          "properties": {
+            "doi": { "type": "string", "pattern": "^10\\.[0-9]{4,}/\\S+$" },
+            "url": { "type": "string", "format": "uri" },
+            "citation": { "type": "string" }
+          }
+        }
+      }
+    },
+    "created": { "type": "string", "format": "date-time" },
+    "converter": {
+      "type": "object",
+      "required": ["name", "version", "options", "source_files"],
+      "properties": {
+        "name": { "type": "string" },
+        "version": { "type": "string" },
+        "options": { "type": "object" },
+        "source_files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "bytes"],
+            "properties": {
+              "name": { "type": "string" },
+              "bytes": { "$ref": "#/definitions/count" }
+            }
+          }
+        },
+        "dropped_entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["entry", "stack"],
+            "properties": {
+              "entry": { "$ref": "#/definitions/count" },
+              "stack": { "type": ["integer", "null"], "minimum": 0 }
+            }
+          }
+        }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "required": ["shapes", "stacks"],
+      "properties": {
+        "shapes": { "type": "integer", "minimum": 1 },
+        "stacks": { "type": "integer", "minimum": 1 },
+        "tracks": { "type": "integer", "minimum": 1 },
+        "chunks": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "calibration": {
+      "type": "object",
+      "properties": {
+        "pixel_size_um": { "type": "number", "exclusiveMinimum": 0 },
+        "frame_interval_min": { "type": "number", "exclusiveMinimum": 0 },
+        "image_size_px": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 1 },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      }
+    },
+    "layers": {
+      "type": "object",
+      "required": ["points"],
+      "properties": {
+        "points": { "$ref": "#/definitions/pointsLayer" },
+        "shapes": { "$ref": "#/definitions/shapesLayer" },
+        "tracks": { "$ref": "#/definitions/tracksLayer" },
+        "features": { "$ref": "#/definitions/featuresLayer" },
+        "groups": { "$ref": "#/definitions/groupsLayer" }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "layers": { "required": ["shapes"] } } },
+      "then": {
+        "required": ["counts"],
+        "properties": {
+          "counts": { "required": ["chunks"] },
+          "layers": { "properties": { "points": { "properties": { "files": { "required": ["chunk", "slot"] } } } } }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "layers": { "required": ["tracks"] } } },
+      "then": {
+        "properties": {
+          "counts": { "required": ["tracks"] },
+          "layers": { "properties": { "points": { "properties": { "files": { "required": ["track", "frame"] } } } } }
+        }
+      }
+    }
+  ],
+  "definitions": {
+    "count": { "type": "integer", "minimum": 0 },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "path": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$",
+      "not": { "pattern": "(^|/)\\.\\.?(/|$)" }
+    },
+    "arrayFile": {
+      "type": "object",
+      "required": ["path", "dtype", "shape", "bytes", "sha256"],
+      "properties": {
+        "path": { "$ref": "#/definitions/path" },
+        "dtype": { "enum": ["f64", "f32", "u32", "u16", "i16", "u8"] },
+        "shape": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 0 },
+          "minItems": 1
+        },
+        "bytes": { "$ref": "#/definitions/count" },
+        "sha256": { "$ref": "#/definitions/sha256" }
+      }
+    },
+    "otherFile": {
+      "type": "object",
+      "required": ["path", "dtype", "bytes", "sha256"],
+      "properties": {
+        "path": { "$ref": "#/definitions/path" },
+        "dtype": { "enum": ["json", "bin"] },
+        "bytes": { "$ref": "#/definitions/count" },
+        "sha256": { "$ref": "#/definitions/sha256" }
+      },
+      "not": { "required": ["shape"] }
+    },
+    "jsonFile": {
+      "allOf": [
+        { "$ref": "#/definitions/otherFile" },
+        { "properties": { "dtype": { "const": "json" } } }
+      ]
+    },
+    "binFile": {
+      "allOf": [
+        { "$ref": "#/definitions/otherFile" },
+        { "properties": { "dtype": { "const": "bin" } } }
+      ]
+    },
+    "column": {
+      "description": "A per-shape array: one dimension, N values.",
+      "allOf": [
+        { "$ref": "#/definitions/arrayFile" },
+        { "properties": { "shape": { "maxItems": 1 } } }
+      ]
+    },
+    "pointsLayer": {
+      "type": "object",
+      "required": ["score_dims", "files"],
+      "properties": {
+        "score_dims": { "type": "integer", "minimum": 2 },
+        "files": {
+          "type": "object",
+          "required": ["score", "stack"],
+          "properties": {
+            "score": {
+              "allOf": [
+                { "$ref": "#/definitions/arrayFile" },
+                { "properties": { "dtype": { "const": "f64" }, "shape": { "minItems": 2, "maxItems": 2 } } }
+              ]
+            },
+            "stack": { "allOf": [{ "$ref": "#/definitions/column" }, { "properties": { "dtype": { "const": "u16" } } }] },
+            "track": { "allOf": [{ "$ref": "#/definitions/column" }, { "properties": { "dtype": { "const": "u32" } } }] },
+            "frame": { "allOf": [{ "$ref": "#/definitions/column" }, { "properties": { "dtype": { "const": "u16" } } }] },
+            "piece": { "allOf": [{ "$ref": "#/definitions/column" }, { "properties": { "dtype": { "const": "u32" } } }] },
+            "chunk": { "allOf": [{ "$ref": "#/definitions/column" }, { "properties": { "dtype": { "const": "u16" } } }] },
+            "slot": { "allOf": [{ "$ref": "#/definitions/column" }, { "properties": { "dtype": { "const": "u16" } } }] }
+          }
+        }
+      }
+    },
+    "shapesLayer": {
+      "type": "object",
+      "required": ["points_per_outline", "chunk_size", "ordering", "chunks"],
+      "properties": {
+        "points_per_outline": { "type": "integer", "minimum": 3 },
+        "chunk_size": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "ordering": {
+          "type": "object",
+          "required": ["curve", "bits", "axes"],
+          "properties": {
+            "curve": { "const": "hilbert" },
+            "bits": { "type": "integer", "minimum": 1, "maximum": 31 },
+            "axes": {
+              "type": "array",
+              "items": { "type": "integer", "minimum": 0 },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        },
+        "chunks": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["id", "count", "outlines", "index"],
+            "properties": {
+              "id": { "$ref": "#/definitions/count" },
+              "count": { "type": "integer", "minimum": 1 },
+              "bbox": {
+                "type": "array",
+                "items": { "type": "number" },
+                "minItems": 4,
+                "maxItems": 4
+              },
+              "outlines": {
+                "allOf": [
+                  { "$ref": "#/definitions/arrayFile" },
+                  { "properties": { "dtype": { "const": "f32" }, "shape": { "minItems": 3, "maxItems": 3 } } }
+                ]
+              },
+              "index": { "allOf": [{ "$ref": "#/definitions/column" }, { "properties": { "dtype": { "const": "u32" } } }] }
+            }
+          }
+        }
+      }
+    },
+    "tracksLayer": {
+      "type": "object",
+      "required": ["index", "blocks"],
+      "properties": {
+        "index": { "$ref": "#/definitions/jsonFile" },
+        "blocks": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/definitions/binFile" }
+        }
+      }
+    },
+    "featuresLayer": {
+      "type": "object",
+      "required": ["items"],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "kind", "unit", "min", "max", "missing", "file"],
+            "anyOf": [
+              { "properties": { "kind": { "const": "area" }, "unit": { "const": "px^2" } } },
+              { "properties": { "kind": { "const": "length" }, "unit": { "const": "px" } } },
+              { "properties": { "kind": { "const": "angle" }, "unit": { "const": "deg" } } },
+              { "properties": { "kind": { "const": "ratio" }, "unit": { "const": "" } } },
+              { "properties": { "kind": { "const": "count" }, "unit": { "const": "" } } }
+            ],
+            "properties": {
+              "name": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*$" },
+              "kind": { "enum": ["area", "length", "angle", "ratio", "count"] },
+              "unit": { "enum": ["px^2", "px", "deg", ""] },
+              "period": { "type": "number", "exclusiveMinimum": 0 },
+              "min": { "type": ["number", "null"] },
+              "max": { "type": ["number", "null"] },
+              "missing": { "$ref": "#/definitions/count" },
+              "file": { "allOf": [{ "$ref": "#/definitions/column" }, { "properties": { "dtype": { "const": "f32" } } }] }
+            }
+          }
+        }
+      }
+    },
+    "groupsLayer": {
+      "type": "object",
+      "required": ["file"],
+      "properties": {
+        "file": { "$ref": "#/definitions/jsonFile" }
+      }
+    }
+  }
+}

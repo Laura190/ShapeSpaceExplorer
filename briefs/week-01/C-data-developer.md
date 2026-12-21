@@ -1,6 +1,6 @@
 # Week 1 brief: C, data / Python developer (half-time)
 
-> **Updated 2026-12-21** by Claude (Opus 5.5, `claude-opus-5-5`), working as C: Node 24 LTS and Python 3.12 replace Node 20 and Python 3.10; Experiment 3 now has all six files; free disk is about 9.8 GB. Reasons and the work done so far are in [C-engineering-log.md](C-engineering-log.md).
+> **Updated 2026-12-21** by Claude (Opus 5.5, `claude-opus-5-5`), working as C: Node 24 LTS and Python 3.12 replace Node 20 and Python 3.10; Experiment 3 now has all six files; free disk was about 9.8 GB, and 8.5 GB later the same day. Reasons and the work done so far are in [C-engineering-log.md](C-engineering-log.md).
 
 **Your week in one line:** make the toolchain reproducible, agree the bundle format with A, and get Python reading every input file of both experiments.
 
@@ -12,7 +12,7 @@ Tickets: **F1**, **F4** (with A), and the first half of **C1**. These are define
 |---|---|
 | Repo | `https://github.com/Laura190/ShapeSpaceExplorer`. A merges the plans to the fork's `master` on day 1; work on a feature branch per ticket with a PR to `master` |
 | Plans | `WEB_VIEWER_PLAN.md` §2 (data facts, verified counts) and §3.1; `WEB_VIEWER_IMPLEMENTATION_PLAN.md` §2 (G1-G8), §5 (bundle format), §6 (tickets) |
-| Your code | `web/converter/` (A scaffolds it on day 2: package `sse_convert`, CLI `sse-convert`) |
+| Your code | `web/converter/`: package `sse_convert`, CLI `sse-convert`. C1 added the package; A's F2 scaffold (PR #22) replaced its packaging *(Updated 2026-12-21 by Claude (Opus 5.5, `claude-opus-5-5`), working as C.)* |
 | How MATLAB maps shapes to stacks | `Utilities/getIndicesForGroup.m` (walk `BigCellDataStruct` entries in order, giving each shape its entry's `Stack_number`) |
 | How MATLAB loads the files | `3-ShapeFeatures/CellTrackViewer.m` (`open_ClickedCallback`, line 261 onwards); `3-ShapeFeatures/generateShapeFeature.m` |
 | Experiment 1 (development set) | CAMDU development machine: `/home/camdu/Documents/sse_example_data/experiment1/extracted/` |
@@ -33,9 +33,9 @@ Tickets: **F1**, **F4** (with A), and the first half of **C1**. These are define
 Detect the format from the first bytes of each file: the header text starts with `MATLAB 7.3 MAT-file` or `MATLAB 5.0 MAT-file`. `h5py.is_hdf5()` also works.
 
 ## Constraints on the development machine
-- **Disk:** about 9.8 GB free (2026-12-21). Never extract more of Experiment 3, never write intermediate copies, and install packages without a download cache (`uv ... --no-cache`).
+- **Disk:** about 8.5 GB free (2026-12-21, end of day 1). Never extract more of Experiment 3, never write intermediate copies, and install packages without a download cache (`uv ... --no-cache`).
 - **RAM:** 7 GB. **Never read `set.Long_D`.** It holds 715,081,653 values in Experiment 3 (about 5.7 GB). Open the file lazily with `h5py` and read only the datasets you need. Target peak RSS: under 2 GB on Experiment 3. Measure it with `/usr/bin/time -v` or `tracemalloc`.
-- The machine has system Python 3.10.12 and **no Node.js and no h5py** yet (that is F1). F1 adds Python 3.12 alongside it with `uv`, leaving the system Python untouched.
+- The machine has system Python 3.10.12. F1 added Node 24 and Python 3.12 (with h5py) alongside it with `uv`, leaving the system Python untouched *(Updated 2026-12-21 by Claude (Opus 5.5, `claude-opus-5-5`), working as C.)*.
 
 ## Day by day
 
@@ -51,10 +51,10 @@ Start in a scratch module until A's scaffold lands, then move it into `sse_conve
 - **Read from `CellShapeData_slim.mat`:** `set.SCORE` (5 × N) and `point.coords_comp` (512 complex values per shape). Do not touch `set.Long_D`, and do not read the FFT fields: the browser recomputes them.
 
 ### Day 3 (half day): F4 with A
-Write `web/schema/BUNDLE_FORMAT.md` together, from implementation plan §5. Your job in this session is to say, for each bundle field, which source field it comes from and whether that field exists in both experiments. Raise any gap.
+Write `web/schema/BUNDLE_FORMAT.md` together, from implementation plan §5. *(In practice C wrote a full draft, PR #25, and A reviewed it; updated 2026-12-21.)* Your job in this session is to say, for each bundle field, which source field it comes from and whether that field exists in both experiments. Raise any gap.
 
 ### Days 4-5 (one day): C1 continued
-- **MATLAB 5 readers (Experiment 3 index files):** `scipy.io.loadmat(path, squeeze_me=True, struct_as_record=False)`. Read `BigCellDataStruct` (`Stack_number`, `Cell_number`, `Contours`, `BadFrames`) and `Bigcellarrayandindex` (`BigCellArray`, `cell_indices`).
+- **MATLAB 5 readers (Experiment 3 index files):** `scipy.io.loadmat(path, squeeze_me=True, struct_as_record=False)`. *(C1 uses `squeeze_me=False`, so both file formats return arrays in MATLAB's orientation; see the engineering log.)* Read `BigCellDataStruct` (`Stack_number`, `Cell_number`, `Contours`, `BadFrames`) and `Bigcellarrayandindex` (`BigCellArray`, `cell_indices`).
 - **v7.3 versions of the same files (Experiment 1):** the same fields through `h5py`.
 - **`Morphframe.mat`:** list its fields, and mark which are scalar per shape (keep these) and which are images, pixel lists or hulls (skip these).
 - Add `sse-convert inspect <analysis-folder>`. It prints each file's format, every field with its dtype and shape, the counts below, and the peak memory used.
@@ -77,7 +77,7 @@ Also check (and keep these as converter assertions for C2): concatenating every 
 ## End of week 1, you should have
 *Status updated 2026-12-21 by Claude (Opus 5.5, `claude-opus-5-5`), working as C.*
 - [x] F1 merged: README set-up works from a fresh clone (PR #17; Linux steps tested by A, macOS and Windows not yet)
-- [ ] F4 spec merged, with A (C's source-field map is in `web/schema/SOURCE_FIELDS.md`, merged with PR #20; the spec itself is not started)
+- [ ] F4 spec merged, with A (C's source-field map is in `web/schema/SOURCE_FIELDS.md`, merged with PR #20; a full draft, `web/schema/BUNDLE_FORMAT.md` with three schemas, is PR #25; A reviewed it 2026-12-21 and its six requested changes are made, awaiting merge)
 - [x] `sse-convert inspect` runs on both experiments and matches the counts table, or the differences are explained (PR #20; the differences were errors in this brief, corrected above and explained in the engineering log)
 - [x] Peak memory on Experiment 3 recorded: 340 MB (engineering log; PR #20 has no description)
 - [x] Any surprises in the data written down for A (engineering log, `SOURCE_FIELDS.md`, plans)

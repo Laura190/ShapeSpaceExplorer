@@ -80,6 +80,8 @@ Working rules: all work happens in the fork `Laura190/ShapeSpaceExplorer`, on fe
 
 Ticket F4 writes this out in full as `web/schema/BUNDLE_FORMAT.md` plus a JSON Schema for the manifest. The essentials are pinned here so the converter and viewer work can start in parallel.
 
+*Added 2026-12-21 (Claude, Opus 5.5, as C):* **a full draft is in `web/schema/BUNDLE_FORMAT.md`**, with schemas for the manifest, `tracks/index.json` and `groups.json`, awaiting A's review. Once merged, the spec wins wherever it differs from this sketch. The main differences: the track id is the entry (with `cells` lists and an optional `piece` column), the feature list moves into the manifest, each track's raw record has a byte offset, `groups.json` is an object with a `groups` list, and every file entry carries `dtype`, `shape`, `bytes` and `sha256`. Ten choices for A to confirm are listed at the end of the spec.
+
 - All binary files are **little-endian**, with no headers. Dtype and length are given in the manifest.
 - **Shape index** `i` (0-based) is the shape's position in `CellShapeData`, which is the same order as `BigCellArray` and `Morphframe` (architecture 2.2). Every per-shape array uses this order. Chunks reorder shapes physically but always carry the shape index.
 

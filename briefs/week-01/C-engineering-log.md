@@ -168,3 +168,24 @@ Recorded at the user's request, although the check-in belongs to A. The answers 
 
 - I did not edit `A-tech-lead.md` or `A-engineering-log.md`: A's branch `f3-ci` changes both and is not merged, so editing them here would make A's merge conflict. A's checklist item "check-in notes written into the implementation plan" is A's to tick.
 - Feature priorities affect C3 and C4 only in which features to check by hand first. All 19 features are still converted.
+
+### c-notes merged; F4 draft
+- `c-notes` (the C2 merge record and the client's check-in answers) was merged as **PR #23** (2026-12-21 14:52 UTC). The local branch was deleted.
+- **F4 drafted** on branch `f4-bundle-spec`, at the user's request, for A to review: `web/schema/BUNDLE_FORMAT.md`, `manifest.schema.json`, `tracks-index.schema.json` and `groups.schema.json`. It follows plan §5, the client's answers and `SOURCE_FIELDS.md`. Ten choices for A are listed at the end of the spec.
+- **New facts checked for the spec** (every 50th contour, both experiments, 157 and 757 contours): every contour is **closed** (the last point equals the first), traced pixel by pixel (consecutive points differ by at most 1 in x and y), and whole-pixel between 3 and 1,022. So i16 is lossless, and a chain code could shrink the raw contours a lot (to measure in C4).
+- **Golden file:** `export_golden.m` identifies tracks by 1-based `entry_index`, so the bundle's 0-based entry id is `entry_index − 1`. Shape indices in the golden file are also 1-based.
+- **Schema checks:** draft-07, because the ajv in the viewer's tools is 6.15 (draft-07) and Python's `jsonschema` reads it too. A scratch script loaded that ajv from A's worktree (read only) and checked the spec's three JSON examples plus 15 broken or edge variants: all 18 behaved as expected. C3 should add `jsonschema` (MIT) to the converter's development requirements and turn this into a test.
+- I did not edit A's brief: A's branch `f3-ci` changes it.
+
+### F4: A's review answered
+- A reviewed PR #25 on 2026-12-21: a comment on the PR, also `briefs/week-01/A-review-F4.md` on A's branch `a-week1-close`. Verdict: approve after six small changes; all ten choices accepted.
+- **Changes made** (on `f4-bundle-spec`, not pushed, at the user's request):
+  1. **Exact Hilbert rule (§6):** the Float64 quantisation formula, `q = 0` when `max == min`, the standard iterative `xy2d` with axis 0 as x, and a test vector for `bits` = 2. A scratch script checked that this `xy2d` visits every cell once with unit steps for bits 1-5, and that `d` < 2^32 at 16 bits.
+  2. **Six more cross-file checks (§11):** `score_dims`, `counts.stacks`, `counts.chunks` and chunk ids, chunk file shapes, `counts.tracks`, and dropped entries never reused as track ids.
+  3. **New feature kind `count`** for EulerNumber (§8 and the schema).
+  4. **§5:** `point.SCORE` (Explorer) and `set.SCORE` (Slicer) are identical. This was already checked on **both** experiments: C1's `inspect` compares them exactly, shape by shape ("compare point(i).SCORE with set.SCORE", ok on both). A's golden file agrees for Experiment 1.
+  5. **Note under the example manifest** that its cut hashes do not pass the schema as printed.
+  6. **CI:** `master` merged into the branch so CI runs when it is next pushed.
+- The spec's "For review" list became "Decisions (reviewed by A)", with A's notes on choices 4, 7 and 9 and a C3 note: test the centre of mass against the golden tracks, not scikit-image.
+- Schema checks rerun with two more cases for `count`: all 20 as expected.
+- Brief C's out-of-date lines fixed: disk now 8.5 GB, F2 done, Node and h5py installed, the day-3 session, and `squeeze_me`.
