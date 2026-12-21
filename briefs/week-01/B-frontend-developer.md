@@ -52,7 +52,7 @@ Build it as a small module, `web/viewer/src/data/local-folder.ts`, with a throwa
 - **One interface for both paths:** `listFiles()`, `readFile(path)` and `readRange(path, start, end)`, each taking an `AbortSignal`. A will build `LocalDirSource` (E1) on top of this in week 4.
 - **Test folder:** a script `web/viewer/scripts/make-dummy-bundle.mjs` writes a folder shaped like a bundle (a `manifest.json` plus 40 files of 4 MB of random bytes under `shapes/`). Never commit its output: put it under `bundles/`, which is git-ignored.
 - **Measure in each of the four browsers:** time to list the folder; time to read one 4 MB file; that reading one file does *not* load the others (check memory in the browser's task manager or devtools); and that no network request is made (devtools Network tab).
-- **Done when:** a short capability table (browser, version, method, list time, read time, memory behaviour, quirks) is in the PR description. Safari is in the table if a Mac is available; otherwise mark it "pending Mac".
+- **Done when:** a short capability table (browser, version, method, list time, read time, memory behaviour, quirks) is in the PR description. Safari is in the table if a Mac is available; otherwise mark it "pending Mac". *Decided 2026-12-21 (project owner, plan Q10; recorded by Claude (Opus 5.5, `claude-opus-5-5`), working as A):* there is no Mac for now, so fill the Safari column from WebKit in Playwright, labelled as such, and mark real Safari "pending R4".
 
 ## End of week 1, you should have
 - [ ] Environment working; tests pass in all three Playwright engines
