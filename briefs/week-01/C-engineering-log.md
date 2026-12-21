@@ -146,3 +146,9 @@ Findings (the corrections are also in the table at the top):
 - **C2's "done when" is met:** 17 and 6 empty entries dropped and logged, and group counts of 5,009 / 2,836.
 - **MATLAB's Track Viewer is wrong for Experiment 3.** It finds a track's points in shape space with `find(cell_indices == AbsIdx)` (`CellTrackViewer.m:211`). That assumes `cell_indices` is the 1-based entry index, which holds in Experiment 1 but not in Experiment 3, where 829 of 836 paths would not match the contours shown. Recorded in implementation plan §2 as a known difference. F5 is unaffected because it uses Experiment 1 only. **For A, and possibly the client.**
 - **Duplicate labels:** 5 (stack, cell id) pairs in Experiment 3 belong to two entries. MATLAB always opens the first (`getHandlesStruc`), so the second track cannot be reached there. The web viewer must tell them apart, for example by entry number. **For B (U4).** Recorded in `SOURCE_FIELDS.md`.
+
+### C2 merged
+- `c2-model` was rebased onto `master` after the client's upload of `web/validation/matlab/golden_exp1.json` (no conflicts; 55 tests pass). It was pushed and merged as **PR #21** (2026-12-21 14:21 UTC), which closed **issue #10** automatically. Issue #9 (C1) was closed by hand.
+- Local branches `c2-model` and `c-week1-notes` deleted (the second held only the pre-rebase copy of a commit now in `master`). Notes continue on `c-notes`.
+- **Running the converter from the main folder:** its virtual environment (from F1) has no `sse-convert`, because the package was only installed in this worktree's environment. Install it with `uv pip install --python web/converter/.venv -e web/converter`, or call this worktree's `.venv/bin/sse-convert` by its full path. F2 should cover this in the README.
+- **Next for C:** F4 (the bundle format spec, with A) is still not started and blocks C3, the writer. C4 (size report) also waits on C3.
