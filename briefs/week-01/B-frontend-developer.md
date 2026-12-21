@@ -23,7 +23,7 @@ The schedule (`WEB_VIEWER_IMPLEMENTATION_PLAN.md` §9.1) has your tickets starti
 ### 1. Onboarding (half a day)
 - Read both plans, focusing on the sections above. Note anything unclear and bring it to A.
 - Set up your machine from `web/README.md` once it exists (day 2). Run `npm test` and the Playwright tests in all three engines (Chromium, Firefox, WebKit).
-- Find out whether you, or someone on the team, has a **Mac** for real Safari testing. Tell A by day 4; A raises it with the client on day 5.
+- Find out whether you, or someone on the team, has a **Mac** for real Safari testing. Tell A by day 4; A raises it with the client on day 5. *Update 2026-12-21 (Claude (Opus 5.5, `claude-opus-5-5`), working as C): the client has a Mac the team can use. Ask the client to book it.*
 
 ### 2. Behaviour inventory of the Slicer and Track Viewer (one day, time-boxed)
 Write `web/viewer/docs/matlab-behaviour.md`. For each view, list every input, control and output, with file and line references. This becomes the checklist for U3 and U4. Cover at least the following.
