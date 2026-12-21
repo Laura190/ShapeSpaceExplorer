@@ -1,0 +1,45 @@
+# Engineering log: A, tech lead / front-end, week 1
+
+- **Author:** Claude (Opus 5.5, `claude-opus-5-5`), working as A on [the week-1 brief](A-tech-lead.md).
+- **Started:** 2026-12-21.
+- **What this is:** a running record of what was done, measured and decided. Any change to the brief or the plans is listed under "Changes to the brief and plans", and the documents themselves are edited to match. C's log is [C-engineering-log.md](C-engineering-log.md) (on branch `f1-toolchain` until F1 is merged).
+
+## Changes to the brief and plans
+
+| Date | Change | Decided by | Documents edited |
+|---|---|---|---|
+| 2026-12-21 | **The project owner does all pushing and opens the PRs.** A (Claude) prepares local commits and branches only. | Project owner | This log |
+| 2026-12-21 | **The `.gitignore` additions moved from F2 to F1.** C's F1 added exactly the seven lines the brief gives for F2. F2 adds only `__pycache__/` (see the F1 review). | C did it; A agrees | Brief A (where-things-are table, day 2) |
+| 2026-12-21 | **Day-1 issue creation waits for `gh` login.** The issue texts are ready (`A-issues-M0-M1.md`); creating them needs `gh auth login` by the project owner. | Project owner installed `gh`; login pending | This log |
+| 2026-12-21 | **F5 adds the 5×5 grid-square averages** (`writeAvgShape`, `SpaceSlicer.m:248-290`) and **does not compare `_med` with `_slim`**. | Project owner | Recorded here; brief A, F5 and implementation plan F5 are edited when F5 is written |
+
+## 2026-12-21 (day 1)
+
+### Starting state
+- `master` = `origin/master` = `5a01eef` (no plans yet). `web-viewer-plan` at `9eb90ed` (3 commits ahead). C's `f1-toolchain` at `5c98d06` on top of it.
+- C's Claude session is working in the main checkout (`/home/camdu/Documents/ShapeSpaceExplorer`), which it has switched to its own branch `c1-readers`.
+- Free disk 9.8 GB. `gh` 2.108.0 is installed, not logged in.
+
+### Working copy
+- So as not to switch branches under C's session, A works in a separate git worktree: `.claude/worktrees/a-tech-lead`, branch `a-week1` from `master`. `git worktree add` had to run outside Claude Code's sandbox, which makes `.git/worktrees` read-only. Nothing else ran outside it.
+
+### Merge the plans into `master`
+- `git fetch . web-viewer-plan:master`: a fast-forward of local `master` to `9eb90ed`, without checking it out. **Not pushed**; ready for the project owner to push (`git push origin master`).
+
+### Review of C's F1 (`f1-toolchain`, `5c98d06`)
+- **Acceptance test passes.** On a fresh `git clone --branch f1-toolchain` into a scratch folder, README steps 4-5 (`uv venv --no-cache --python 3.12 .venv`, `uv pip install --no-cache ... -r requirements-dev.txt`) built a 272 MB environment, then `pytest` gave 2 passed and `ruff check .` was clean. Scratch clone deleted afterwards.
+- Node v24.24.0 and npm 11.21.3 run from `~/.local/bin`.
+- The plan and brief edits are consistent with the log's reasons (Node 20 and Python 3.10 end of life).
+- **Comments (none blocking):**
+  1. `.gitignore` has no `__pycache__/`. Python writes `tests/__pycache__/` in a normal terminal, so it would show as untracked. A adds it in F2.
+  2. `requirements-dev.txt` pins versions without hashes. Fine for now; F2 moves the direct dependencies into `pyproject.toml`, and a lock file can come with P1.
+  3. Brief A's "Current `.gitignore`" row was left saying three entries; fixed on this branch.
+- Verdict: approve. The project owner pushes `f1-toolchain` and opens its PR; these comments can go on it.
+
+### GitHub issues for M0 and M1
+- Generated from the ticket tables in implementation plan §6 (the `f1-toolchain` version, with Node 24 and Python 3.12) by a script, so each "Done when" is copied exactly. Fourteen issues: F1-F6 (label `M0 Foundations`) and C1-C4, V1, H1, L1, X0 (label `M1 Spike`). Text in [A-issues-M0-M1.md](A-issues-M0-M1.md).
+- A creation script (labels with `--force`, then the issues, skipping titles that already exist) is ready. A dry run passed. **Blocked:** `gh` is not logged in. Also, GitHub turns Issues off by default on forks; the script checks `has_issues` first and stops with a message if they are off.
+
+### Client check-in (day 5) and shared folder
+- Invitation text and agenda: [A-client-checkin-day5.md](A-client-checkin-day5.md). Booking the call is for the project owner (Claude sends no messages).
+- The shared data folder is also for the project owner to create, on whatever storage the team uses (not git). It needs: access for B, C and the client; a subfolder `golden/` for `golden_exp1.json`, with its sha256 in a text file next to it. That checksum is F5's "Done when".
