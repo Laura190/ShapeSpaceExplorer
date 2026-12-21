@@ -1,7 +1,7 @@
 # ShapeSpaceExplorer web viewer: architecture plan
 
 - **Author:** Claude, model Claude Sonnet 5.5 (`claude-sonnet-5-5`), acting as software architect for the project team.
-- **Date:** first drafted 2026-12-17; this version (v4) 2026-12-18. **Updated 2026-12-21** by Claude (Opus 5.5, `claude-opus-5-5`) as developer C: Experiment 3 files on disk and free disk (§2, §5); later the same day, corrections from opening the files: the empty entries, `Cell_number` lists, and where the FFT fields are (§2, §2.1); then the client's answers on tracks, calibration and frame timing (§2.2). Reasons are in `briefs/week-01/C-engineering-log.md`.
+- **Date:** first drafted 2026-12-17; this version (v4) 2026-12-18. **Updated 2026-12-21** by Claude (Opus 5.5, `claude-opus-5-5`) as developer C: Experiment 3 files on disk and free disk (§2, §5); later the same day, corrections from opening the files: the empty entries, `Cell_number` lists, and where the FFT fields are (§2, §2.1); then the client's answers on tracks, calibration and frame timing (§2.2). Reasons are in `briefs/week-01/C-engineering-log.md`. Also 2026-12-21, by Claude (Opus 5.5, `claude-opus-5-5`), working as C: the client's answers on browsers, groups, hosting and future datasets (§6, D13).
 - **Status:** draft for review. Nothing in this plan has been implemented. Statements about third-party limits (GitHub, Cloudflare, Zenodo, browser APIs) come from general knowledge, not from checking current documentation, and are marked "verify" where it matters.
 
 Goal: let the client explore ShapeSpaceExplorer results in a web browser, shared remotely, without running MATLAB, with the option of using only data on the user's own computer. Longer term: move the whole pipeline out of MATLAB.
@@ -215,8 +215,8 @@ So the supported route for raw Zenodo data is **download, convert on the user's 
 
 ## 6. Open questions
 
-- Are future datasets always public, or are some restricted (D13)?
-- Who owns and pays for the data hosting account?
+- ~~Are future datasets always public, or are some restricted (D13)?~~ Resolved 2026-12-21: some public, some kept on the user's own computer (local mode, D15). No access control is needed.
+- ~~Who owns and pays for the data hosting account?~~ Resolved 2026-12-21: the client.
 - ~~Is the shape -> frame ordering inside tracks as assumed?~~ Resolved 2026-12-18: yes, frames within a track are in time order.
 - ~~Which browsers must be supported?~~ Resolved 2026-12-18: Chrome, Edge, Firefox and Safari.
 
@@ -282,7 +282,7 @@ Re-check limits and prices against current provider pages.
 - **Zenodo:** best for the archival copy and DOI. As a live source for the app it is unproven (our own requests were blocked with 403), so test before relying on it.
 - **R2 (recommended):** S3-compatible, no egress fees, configurable CORS, range and caching support, no server to run, storage-only cost.
 - **Alternatives:** S3 + CloudFront; Backblaze B2 + CDN; an institutional host (check CORS and range support). The bundle format is host-agnostic.
-- **Revisit if:** data must be access-controlled (signed URLs, a login-gated CDN, or institutional auth; possibly a small managed service).
+- **Revisit if:** data must be access-controlled (signed URLs, a login-gated CDN, or institutional auth; possibly a small managed service). *Checked with the client 2026-12-21: not needed. Private datasets stay on the user's computer and use local mode (D15).*
 
 ### D14. Client-side performance monitoring and visible degradation
 - **Why:** computation and rendering run on users' hardware; users cannot tell "working" from "stuck". Browsers expose little hardware detail, so the app measures real frame times, long tasks and job progress, and says what it is doing.

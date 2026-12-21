@@ -152,3 +152,19 @@ Findings (the corrections are also in the table at the top):
 - Local branches `c2-model` and `c-week1-notes` deleted (the second held only the pre-rebase copy of a commit now in `master`). Notes continue on `c-notes`.
 - **Running the converter from the main folder:** its virtual environment (from F1) has no `sse-convert`, because the package was only installed in this worktree's environment. Install it with `uv pip install --python web/converter/.venv -e web/converter`, or call this worktree's `.venv/bin/sse-convert` by its full path. F2 should cover this in the README.
 - **Next for C:** F4 (the bundle format spec, with A) is still not started and blocks C3, the writer. C4 (size report) also waits on C3.
+
+### Client's answers to the S-brief check-in questions (received in writing)
+Recorded at the user's request, although the check-in belongs to A. The answers are in the S-brief (task 4), and in the notes table of `A-client-checkin-day5.md`, which they make mostly unnecessary.
+
+| # | Question | Answer | Plan changes |
+|---|---|---|---|
+| 1 | Mac for Safari testing | Yes, the client has one | Q4 closed; §3 Browsers; B brief (book it for L1 and R4) |
+| 2 | Current and previous major browser versions | Yes | Q4 closed; §3 Browsers; dropped from X0's decision list |
+| 3 | Experiment 1 groups | Names correct; no colour preference | G7. B chooses a colour-blind-safe palette (U6) |
+| 4 | Experiment 3 groups | None | G7: Experiment 3 has no `groups.json`; users define groups in U6. The converter needs no group option for it |
+| 5 | Features to test first | min/max ratio, solidity, eccentricity, orientation | U5. "min/max ratio" read as `Dist_ratio` (`Morph_Props.m`: `Dist_min/Dist_max`, the only stored ratio); the client is asked to correct this if wrong. Orientation (-90° to 90°, an axis angle) needs a cyclic colour map |
+| 6 | Hosting account owner | The client | Q3 closed; contact them before week 9 (P2) |
+| 7 | Future datasets | Some public, some local to the user's computer | Q5 closed; architecture §6 and D13: no access control; private data uses local mode (D15) |
+
+- I did not edit `A-tech-lead.md` or `A-engineering-log.md`: A's branch `f3-ci` changes both and is not merged, so editing them here would make A's merge conflict. A's checklist item "check-in notes written into the implementation plan" is A's to tick.
+- Feature priorities affect C3 and C4 only in which features to check by hand first. All 19 features are still converted.
