@@ -19,6 +19,7 @@ from typing import Any, TextIO
 
 import numpy as np
 
+from .compare import first_difference
 from .matfile import detect_format, open_mat
 from .readers import (
     CELL_ARRAY_FILE,
@@ -80,22 +81,6 @@ def _timed(report: Report, name: str, fn: Callable[[], Any]) -> Any:
     return result
 
 
-def _first_difference(a, b) -> int | None:
-    """Index of the first pair of items that differ (None if all equal and same length)."""
-    sentinel = object()
-    i = -1
-    for i, (x, y) in enumerate(_zip_longest(a, b, sentinel)):
-        if x is sentinel or y is sentinel or np.shape(x) != np.shape(y) or not np.array_equal(x, y):
-            return i
-    return None
-
-
-def _zip_longest(a, b, fill):
-    from itertools import zip_longest
-
-    return zip_longest(a, b, fillvalue=fill)
-
-
 def inspect_folder(
     folder: str | Path, *, compare_med: bool = True, classify_morph: bool = True
 ) -> Report:
@@ -129,7 +114,7 @@ def inspect_folder(
         report.check("set.SCORE has 5 columns", score.shape[1] == 5, f"{score.shape}")
 
         def point_scores_match() -> int | None:
-            return _first_difference((row for row in score), shapes.iter_point_scores())
+            return first_difference((row for row in score), shapes.iter_point_scores())
 
         diff = _timed(report, "compare point(i).SCORE with set.SCORE", point_scores_match)
         report.check(
@@ -145,7 +130,7 @@ def inspect_folder(
         def compare() -> tuple[bool, int | None]:
             with ShapeData(folder / SHAPE_FILE) as slim, ShapeData(med) as other:
                 same_score = np.array_equal(slim.score(), other.score())
-                return same_score, _first_difference(slim.iter_outlines(), other.iter_outlines())
+                return same_score, first_difference(slim.iter_outlines(), other.iter_outlines())
 
         same_score, diff = _timed(report, "compare _med with _slim", compare)
         report.check("_med set.SCORE identical to _slim", same_score)
@@ -221,7 +206,7 @@ def inspect_folder(
                 yield c
 
         with TrackData(folder / TRACK_FILE) as t, CellArrayData(folder / CELL_ARRAY_FILE) as c:
-            diff = _first_difference(with_stats(t.iter_contours()), c.iter_contours())
+            diff = first_difference(with_stats(t.iter_contours()), c.iter_contours())
         stats["points per contour"] = [int(v) for v in stats["points per contour"]]
         return diff, stats
 
