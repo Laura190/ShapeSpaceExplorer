@@ -1,0 +1,82 @@
+# Week 1 brief: A, tech lead / front-end
+
+**Your week in one line:** get the repo ready for everyone to work in (scaffold and CI), agree the bundle format with C, and get the MATLAB reference script to the client by day 4.
+
+Tickets: **F2**, **F3**, **F4** (with C), **F5**. These are defined in `WEB_VIEWER_IMPLEMENTATION_PLAN.md` §6 (M0). That is about 5.25 days of work in a 5-day week, so if anything slips, let the licence-report part of F3 move to week 2. F5 must not slip, because the client needs it on day 4.
+
+## Where things are
+
+| What | Location |
+|---|---|
+| Repo (all development happens here) | `https://github.com/Laura190/ShapeSpaceExplorer`, branch `web-viewer-plan` |
+| Architecture plan (what and why) | `WEB_VIEWER_PLAN.md` at the repo root |
+| Implementation plan (tickets, schedule) | `WEB_VIEWER_IMPLEMENTATION_PLAN.md` at the repo root; bundle format in §5, technical defaults in §3 |
+| Existing Jekyll docs site (shares Pages with the viewer later) | `docs/`, config in `docs/_config.yml` (baseurl `/ShapeSpaceExplorer`) |
+| Current `.gitignore` | `.gitignore` at the repo root (only `*.asv`, `*.dv`, `docs/_site/*`) |
+| MATLAB code F5 reuses | `4-Shape_Averaging/shapemean.m`; `4-Shape_Averaging/InteractiveShapeSlicer.m` (`getCenterCoordinate`, lines 366-380); `4-Shape_Averaging/SpaceSlicer.m` (`slicey_magoo` 457+, `compSliceGrouping` 501-513, `calculateAllHistos` 431-452, display normalisation 484-489); `3-ShapeFeatures/CellTrackViewer.m` (`calculateGravityTrackFrom`, 151-170); `Utilities/getIndicesForGroup.m`; FFT field formulas in `BAM/BAM_DM_frame.m` lines 11-15 |
+| Experiment 1 data (development set, 7,845 shapes) | On the CAMDU development machine: `/home/camdu/Documents/sse_example_data/experiment1/extracted/` (all six `.mat` files, all MATLAB v7.3). Elsewhere: `experiment1_SSEresults.zip` from `https://zenodo.org/records/14999396` (1.9 GB, md5 `fc039a4b47539447d47140d90a62da62`) |
+| Experiment 3 data (scale target, 37,818 shapes) | On the CAMDU development machine: `/home/camdu/Documents/sse_example_data/experiment 3/extracted/` (note the space in `experiment 3`). The zip has been deleted from that machine; elsewhere: `experiment3_SSEresults.zip` from the same Zenodo record (19.2 GB) |
+
+**Disk warning:** the development machine has about 5.9 GB free. Do not extract or copy more data onto it.
+
+## Day by day
+
+### Day 1: get the team set up
+- Merge `web-viewer-plan` into the fork's `master` (or push it, if that hasn't been done), so everyone works from one base and can read both plans. From then on: a feature branch per ticket, with a PR to the fork's `master`. Nothing goes to `cmcb-warwick` before ticket P6.
+- Create the GitHub issues for M0 and M1 (F1-F6, C1-C4, V1, H1, L1, X0) in the fork, with one label per milestone. Paste each ticket's "Done when" into its issue as the acceptance criterion.
+- Check that C has started F1 (toolchain); review it at the end of the day.
+- Book a 30-minute check-in with the client for day 5.
+- Set up a project shared folder (not git) for data the team exchanges, starting with the client's F5 output `golden_exp1.json`. Give access to B, C and the client.
+
+### Day 2: F2 scaffold
+Create:
+```
+web/
+  README.md                 (C writes the set-up part in F1)
+  converter/                pyproject.toml (package `sse_convert`, CLI entry `sse-convert`),
+                            src/sse_convert/__init__.py, tests/, ruff and pytest config
+  viewer/                   Vite + TypeScript strict, ESLint, Vitest, Playwright
+                            (projects: chromium, firefox, webkit), src/main.ts
+  schema/                   (F4 lands here)
+  validation/matlab/        (F5 lands here)
+  fixtures/                 (F6, later)
+```
+- Add to `.gitignore`: `*.mat`, `bundles/`, `node_modules/`, `.venv/`, `web/viewer/dist/`, `playwright-report/`, `test-results/`.
+- **Done when:** `npm test` (in `web/viewer`) and `pytest` (in `web/converter`) both run, each with one placeholder test.
+
+### Day 3: F3 CI, and F4 with C
+- `.github/workflows/ci.yml`, triggered on PRs and on pushes to `master`, with four jobs:
+  - **converter:** ruff and pytest on Python 3.10.
+  - **viewer:** eslint, `tsc --noEmit`, Vitest, and Playwright on Chromium, Firefox and WebKit.
+  - **large-file guard:** fails if any tracked file is over 5 MB, except under `web/fixtures/`.
+  - **licence report:** for example `license-checker` for npm and `pip-licenses` for Python. Allow-list: MIT, BSD-2-Clause, BSD-3-Clause, ISC, 0BSD, Apache-2.0, Python-2.0 / PSF, MPL-2.0. Anything else fails the job. This can move to week 2.
+- No real data in CI, ever.
+- **F4, with C (about half a day together):** write `web/schema/BUNDLE_FORMAT.md` from implementation plan §5, plus `web/schema/manifest.schema.json`. Decide together: field names, how the dtype and shape of each file are described, the chunk index format, and the version rule (any breaking change bumps `version`). C's readers (C1) show what the source data really contains, so check that each field in the spec has a source.
+- **Done when (F3):** a PR shows red and green checks. **Done when (F4):** the spec is reviewed by C and merged.
+
+### Days 3-4: F5 MATLAB reference script (the client runs it)
+Write `web/validation/matlab/export_golden.m` plus `web/validation/matlab/RUN_GUIDE.md` (one page, written for a scientist, not a developer).
+
+- **Interface:** `export_golden('<analysis folder>', '<out file .json>')`. The analysis folder is the Experiment 1 folder containing `CellShapeData_slim.mat`, `BigCellDataStruct.mat` and `Bigcellarrayandindex.mat`.
+- **First, check and record:** `ver`, the MATLAB release, and the presence of the Statistics and Machine Learning Toolbox (`pca`) and the Image Processing Toolbox (`poly2mask`). Stop with a clear message if either is missing.
+- **Self-contained:** `getCenterCoordinate`, `slicey_magoo` and `compSliceGrouping` are *local functions* inside the GUI files and cannot be called from outside. Copy them into the script unchanged, with a comment giving the source file and line numbers. If `point.sum_curve`, `fft_conj` or `fft_flip` are missing, compute them with the formulas in `BAM/BAM_DM_frame.m:11-15`. Experiment 1's slim file has them; Experiment 3's does not.
+- **Cases to export** (all indices 1-based as in MATLAB; record that in the JSON):
+  1. Five fixed index sets: shapes 1-50; all shapes in stack 1; 500 shapes from `rng(42); randperm(N,500)`; all siKif1C shapes (stacks 1-45, expect 5,009); all shapes (7,845). For each: the medoid reference index (`getCenterCoordinate` on SCORE(:,1:2)) and the `shapemean` result.
+  2. Slicer 5 × 5 on all shapes: x and y bounds, per-shape bin membership, each slice's raw `shapemean` and the display-normalised shape (PCA, sign flip, 45°, scale), and the `calculateAllHistos` square counts.
+  3. Group counts using `getIndicesForGroup` with siKif1C = stacks 1-45 and siControl = stacks 46-88. Expect 5,009 and 2,836.
+  4. Centre of mass per frame for 3 tracks (the first, a middle and the last non-empty `BigCellDataStruct` entry), using `calculateGravityTrackFrom`'s exact logic, including the running `xmax` and `ymax`.
+  5. `sum_curve`, `fft_conj` and `fft_flip` for shapes 1-10.
+- **JSON:** `jsonencode` cannot encode complex numbers, so write every complex array as `{re: [...], im: [...]}`. Write doubles at full precision. Include an `md5` of the input files if that is cheap.
+- **Budget:** under 30 minutes on a normal laptop. The O(n²) medoid on 7,845 shapes is about 62 million distances, which is fine.
+- **Before sending:** run it against a 200-shape subset (built with C) if you have MATLAB access. Otherwise read it through line by line against the source functions.
+- **Day 4:** send the script and `RUN_GUIDE.md` to the client, and agree the date they will run it (week 2).
+
+### Day 5: check-in with the client (30 minutes)
+Agenda: F5 run date and any questions about it; who has a Mac for Safari testing; the browser version window (we assume the current and previous major desktop versions); the Experiment 1 group definitions; whether any `groups.mat` files exist for Experiment 3; who to ask about the hosting account (needed in week 9). Write the answers into §9.2 of the implementation plan.
+
+## End of week 1, you should have
+- [ ] Plans on the fork's `master`; M0 and M1 issues created
+- [ ] F2 merged; F3 merged (the licence report may follow in week 2)
+- [ ] F4 spec merged
+- [ ] F5 script and run guide sent to the client, with a run date agreed
+- [ ] Check-in notes written into the implementation plan
