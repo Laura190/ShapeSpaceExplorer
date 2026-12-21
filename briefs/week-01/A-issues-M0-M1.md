@@ -2,8 +2,9 @@
 
 - **Author:** Claude (Opus 5.5, `claude-opus-5-5`), working as A. **Date:** 2026-12-21.
 - Generated from the ticket tables in `WEB_VIEWER_IMPLEMENTATION_PLAN.md` §6 (version on branch `f1-toolchain`, which has C's Node 24 / Python 3.12 update). One label per milestone: `M0 Foundations`, `M1 Spike`. Each issue's acceptance criterion is the ticket's "Done when", copied unchanged.
+- Created in the fork on 2026-12-21 as issues #3-#16 (numbers next to each heading).
 
-## F1: Toolchain: Node 24 LTS and Python 3.12 environment
+## F1: Toolchain: Node 24 LTS and Python 3.12 environment ([#3](https://github.com/Laura190/ShapeSpaceExplorer/issues/3))
 
 Label: `M0 Foundations`
 
@@ -20,7 +21,7 @@ Fresh clone to running tests by following the README
 
 Source: `WEB_VIEWER_IMPLEMENTATION_PLAN.md` §6, ticket F1.
 
-## F2: Scaffold web/converter (Python) and web/viewer (Vite + TypeScript)
+## F2: Scaffold web/converter (Python) and web/viewer (Vite + TypeScript) ([#4](https://github.com/Laura190/ShapeSpaceExplorer/issues/4))
 
 Label: `M0 Foundations`
 
@@ -37,7 +38,7 @@ Scaffold `web/converter` (pyproject, ruff, pytest) and `web/viewer` (Vite, TS st
 
 Source: `WEB_VIEWER_IMPLEMENTATION_PLAN.md` §6, ticket F2.
 
-## F3: CI: lint and tests, large-file guard, licence report
+## F3: CI: lint and tests, large-file guard, licence report ([#5](https://github.com/Laura190/ShapeSpaceExplorer/issues/5))
 
 Label: `M0 Foundations`
 
@@ -54,7 +55,7 @@ Red/green shown on a PR; a test dependency with a disallowed licence fails the b
 
 Source: `WEB_VIEWER_IMPLEMENTATION_PLAN.md` §6, ticket F3.
 
-## F4: Bundle format v1 spec and manifest JSON Schema
+## F4: Bundle format v1 spec and manifest JSON Schema ([#6](https://github.com/Laura190/ShapeSpaceExplorer/issues/6))
 
 Label: `M0 Foundations`
 
@@ -71,7 +72,7 @@ Reviewed and merged; versioned
 
 Source: `WEB_VIEWER_IMPLEMENTATION_PLAN.md` §6, ticket F4.
 
-## F5: MATLAB golden-output script export_golden.m and run guide
+## F5: MATLAB golden-output script export_golden.m and run guide ([#7](https://github.com/Laura190/ShapeSpaceExplorer/issues/7))
 
 Label: `M0 Foundations`
 
@@ -88,7 +89,7 @@ MATLAB golden-output script `web/validation/matlab/export_golden.m`. On Experime
 
 Source: `WEB_VIEWER_IMPLEMENTATION_PLAN.md` §6, ticket F5.
 
-## F6: Fixture bundle: 200-shape Experiment 1 subset and synthetic generator
+## F6: Fixture bundle: 200-shape Experiment 1 subset and synthetic generator ([#8](https://github.com/Laura190/ShapeSpaceExplorer/issues/8))
 
 Label: `M0 Foundations`
 
@@ -105,7 +106,7 @@ Smaller than 1 MB; used by Vitest and Playwright
 
 Source: `WEB_VIEWER_IMPLEMENTATION_PLAN.md` §6, ticket F6.
 
-## C1: Converter readers for v7.3 (h5py) and MATLAB 5 (scipy) files
+## C1: Converter readers for v7.3 (h5py) and MATLAB 5 (scipy) files ([#9](https://github.com/Laura190/ShapeSpaceExplorer/issues/9))
 
 Label: `M1 Spike`
 
@@ -122,7 +123,7 @@ Reads all four files of both experiments; peak RAM under 2 GB on Experiment 3
 
 Source: `WEB_VIEWER_IMPLEMENTATION_PLAN.md` §6, ticket C1.
 
-## C2: Converter model build: shape to stack, track and frame mapping
+## C2: Converter model build: shape to stack, track and frame mapping ([#10](https://github.com/Laura190/ShapeSpaceExplorer/issues/10))
 
 Label: `M1 Spike`
 
@@ -139,7 +140,7 @@ Logs 17 dropped placeholders (Experiment 1) and 0 (Experiment 3); group counts 5
 
 Source: `WEB_VIEWER_IMPLEMENTATION_PLAN.md` §6, ticket C2.
 
-## C3: Converter writer for every bundle layer
+## C3: Converter writer for every bundle layer ([#11](https://github.com/Laura190/ShapeSpaceExplorer/issues/11))
 
 Label: `M1 Spike`
 
@@ -156,7 +157,7 @@ Output validates against the schema; round-trip test on the fixture
 
 Source: `WEB_VIEWER_IMPLEMENTATION_PLAN.md` §6, ticket C3.
 
-## C4: Size and time report for Experiments 1 and 3
+## C4: Size and time report for Experiments 1 and 3 ([#12](https://github.com/Laura190/ShapeSpaceExplorer/issues/12))
 
 Label: `M1 Spike`
 
@@ -173,7 +174,7 @@ Table of bytes per layer and conversion time, fed back into architecture 2.3
 
 Source: `WEB_VIEWER_IMPLEMENTATION_PLAN.md` §6, ticket C4.
 
-## V1: Viewer skeleton and scatter library bake-off
+## V1: Viewer skeleton and scatter library bake-off ([#13](https://github.com/Laura190/ShapeSpaceExplorer/issues/13))
 
 Label: `M1 Spike`
 
@@ -190,7 +191,7 @@ Bake-off note with measured frame rates; library chosen
 
 Source: `WEB_VIEWER_IMPLEMENTATION_PLAN.md` §6, ticket V1.
 
-## H1: Hosting proof: R2 bucket, Pages on the fork, Zenodo test
+## H1: Hosting proof: R2 bucket, Pages on the fork, Zenodo test ([#14](https://github.com/Laura190/ShapeSpaceExplorer/issues/14))
 
 Label: `M1 Spike`
 
@@ -207,7 +208,7 @@ Experiment 3 points load from R2 in the deployed app; Zenodo verdict written dow
 
 Source: `WEB_VIEWER_IMPLEMENTATION_PLAN.md` §6, ticket H1.
 
-## L1: Local-folder proof in Chrome, Edge, Firefox and Safari
+## L1: Local-folder proof in Chrome, Edge, Firefox and Safari ([#15](https://github.com/Laura190/ShapeSpaceExplorer/issues/15))
 
 Label: `M1 Spike`
 
@@ -224,7 +225,7 @@ Experiment 3 bundle opened from disk in all four browsers (Chrome, Edge, Firefox
 
 Source: `WEB_VIEWER_IMPLEMENTATION_PLAN.md` §6, ticket L1.
 
-## X0: Spike review (go/no-go)
+## X0: Spike review (go/no-go) ([#16](https://github.com/Laura190/ShapeSpaceExplorer/issues/16))
 
 Label: `M1 Spike`
 

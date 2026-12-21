@@ -10,7 +10,7 @@
 |---|---|---|---|
 | 2026-12-21 | **The project owner does all pushing and opens the PRs.** A (Claude) prepares local commits and branches only. | Project owner | This log |
 | 2026-12-21 | **The `.gitignore` additions moved from F2 to F1.** C's F1 added exactly the seven lines the brief gives for F2. F2 adds only `__pycache__/` (see the F1 review). | C did it; A agrees | Brief A (where-things-are table, day 2) |
-| 2026-12-21 | **Day-1 issue creation waits for `gh` login.** The issue texts are ready (`A-issues-M0-M1.md`); creating them needs `gh auth login` by the project owner. | Project owner installed `gh`; login pending | This log |
+| 2026-12-21 | **Issues turned on in the fork** (GitHub leaves them off on forks) so the M0/M1 issues could be created (#3-#16). | Project owner | This log; `A-issues-M0-M1.md` |
 | 2026-12-21 | **F5 adds the 5×5 grid-square averages** (`writeAvgShape`, `SpaceSlicer.m:248-290`) and **does not compare `_med` with `_slim`**. | Project owner | Recorded here; brief A, F5 and implementation plan F5 are edited when F5 is written |
 
 ## 2026-12-21 (day 1)
@@ -39,6 +39,7 @@
 ### GitHub issues for M0 and M1
 - Generated from the ticket tables in implementation plan §6 (the `f1-toolchain` version, with Node 24 and Python 3.12) by a script, so each "Done when" is copied exactly. Fourteen issues: F1-F6 (label `M0 Foundations`) and C1-C4, V1, H1, L1, X0 (label `M1 Spike`). Text in [A-issues-M0-M1.md](A-issues-M0-M1.md).
 - A creation script (labels with `--force`, then the issues, skipping titles that already exist) is ready. A dry run passed. **Blocked:** `gh` is not logged in. Also, GitHub turns Issues off by default on forks; the script checks `has_issues` first and stops with a message if they are off.
+- **Later the same day: created.** The project owner logged in to `gh`. Inside Claude Code's sandbox `gh` cannot reach the system keyring where the token is kept (it reports "token invalid"), so the `gh` commands ran outside the sandbox. Issues were off on the fork (`has_issues: false`); with the project owner's OK they were turned on (`gh api -X PATCH repos/Laura190/ShapeSpaceExplorer -F has_issues=true`). Labels `M0 Foundations` and `M1 Spike` created, then issues **#3-#16**: F1 #3, F2 #4, F3 #5, F4 #6, F5 #7, F6 #8, C1 #9, C2 #10, C3 #11, C4 #12, V1 #13, H1 #14, L1 #15, X0 #16. (#1 and #2 are old closed PRs.)
 
 ### Client check-in (day 5) and shared folder
 - Invitation text and agenda: [A-client-checkin-day5.md](A-client-checkin-day5.md). Booking the call is for the project owner (Claude sends no messages).
