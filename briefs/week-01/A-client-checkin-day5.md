@@ -3,7 +3,7 @@
 - **Author:** Claude (Opus 5.5, `claude-opus-5-5`), working as A. **Date:** 2026-12-21.
 - **Meeting:** 30 minutes, video call, on day 5 of week 1. Attendees: client (S), A; B and C optional.
 - Answers go into §9.2 of `WEB_VIEWER_IMPLEMENTATION_PLAN.md` the same day.
-- **Status:** booked by the project owner on 2026-12-21.
+- **Status:** booked by the project owner on 2026-12-21. *Update 2026-12-21 (Claude (Opus 5.5, `claude-opus-5-5`), working as C):* the client answered the questions in writing (S-brief task 4), so the notes below are filled in from that. The call can be short.
 
 ## Invitation text (for A to send)
 
@@ -36,9 +36,10 @@
 
 | # | Answer | Follow-up and owner |
 |---|---|---|
-| 1 | | |
-| 2 | | |
-| 3 | | |
-| 4 | | |
-| 5 | | |
-| 6 | | |
+| 1 | Done early: the client ran the script and sent `golden_exp1.json` (2026-12-21) | A: stored in the data folder (A's branch `f3-ci`) |
+| 2 | The client has a Mac we can use for Safari testing | B: book it for R4 (M3/M4), and for L1's capability table if possible |
+| 3 | Confirmed: current and previous major desktop versions | None (Q4 closed) |
+| 4 | Names confirmed (siKif1C 1-45, siControl 46-88); no colour preference | B: choose a colour-blind-safe palette in U6 |
+| 5 | No groups for Experiment 3 | Experiment 3 ships with no `groups.json`; users make groups in the U6 editor |
+| 6 | The client owns the hosting account | C/A: contact the client before week 9 to set it up (Q3 closed) |
+| Extra | Features to test first: min/max ratio (read as `Dist_ratio`), solidity, eccentricity, orientation. Future datasets: some public, some local only | A: U5 tests these first; orientation needs a cyclic colour map. Q5 closed: no access control |

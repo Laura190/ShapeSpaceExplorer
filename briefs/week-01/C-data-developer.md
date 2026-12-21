@@ -81,3 +81,4 @@ Also check (and keep these as converter assertions for C2): concatenating every 
 - [x] `sse-convert inspect` runs on both experiments and matches the counts table, or the differences are explained (PR #20; the differences were errors in this brief, corrected above and explained in the engineering log)
 - [x] Peak memory on Experiment 3 recorded: 340 MB (engineering log; PR #20 has no description)
 - [x] Any surprises in the data written down for A (engineering log, `SOURCE_FIELDS.md`, plans)
+- [x] Ahead of plan: C1 merged (PR #20, closes #9) and C2, the model build, merged (PR #21, closes #10), both on 2026-12-21. C1 and C2 were planned to run into week 2.

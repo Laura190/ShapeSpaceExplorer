@@ -41,6 +41,18 @@ Please come with your answers to these questions, or tell us who would know:
 6. **Hosting:** to share datasets online, someone needs to own a small cloud storage account (needed around week 9). Who in your institution could own and pay for it? A name is enough for now.
 7. **Future datasets** (no rush): will all future datasets be public, or will some need restricted access?
 
+**Your answers (received in writing 2026-12-21; recorded by Claude (Opus 5.5, `claude-opus-5-5`), working as C).** Thank you. The plans are updated to match.
+
+| # | Your answer | What we do with it |
+|---|---|---|
+| 1 | Yes, you have a Mac we can use for Safari testing | We will ask to book it for the Safari checks (R4, around week 6-7) and for a first look before then |
+| 2 | Yes, current and previous major versions are enough | That is now our supported list |
+| 3 | The names siKif1C and siControl are correct; no colour preference | We choose colours that are easy to tell apart, including for colour-blind users |
+| 4 | No group definitions for Experiment 3 | Experiment 3 opens with no groups; you can make your own in the viewer (name plus stack ranges) |
+| 5 | Most wanted: min/max ratio, solidity, eccentricity, orientation | We test these four first. We read "min/max ratio" as `Dist_ratio` (shortest over longest distance from the cell's centre to its edge); please tell us if you meant something else |
+| 6 | Hosting: the client | You will own the storage account. We will contact you before week 9 to set it up |
+| 7 | Some future datasets will be public, some will stay on the user's own computer | Public data goes online; private data is opened from the user's own folder and never uploaded. No login system is needed |
+
 ## What you can expect from us
 - Day 4: the script and run guide.
 - Day 5: the check-in, with notes sent to you afterwards.
