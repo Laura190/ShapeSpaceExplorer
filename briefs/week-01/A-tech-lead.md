@@ -29,6 +29,7 @@ Tickets: **F2**, **F3**, **F4** (with C), **F5**. These are defined in `WEB_VIEW
 - Check that C has started F1 (toolchain); review it at the end of the day.
 - Book a 30-minute check-in with the client for day 5.
 - Set up a project shared folder (not git) for data the team exchanges, starting with the client's F5 output `golden_exp1.json`. Give access to B, C and the client.
+- *Status 2026-12-21:* all done. Plans on the fork's `master` (pushed); issues #3-#16 created with labels `M0 Foundations` and `M1 Spike`; F1 reviewed and merged (PR #17, issue #3 closed); day-5 check-in booked; the shared folder is **`sse-example-data`**. Details in [A-engineering-log.md](A-engineering-log.md).
 
 ### Day 2: F2 scaffold
 Create:
@@ -77,7 +78,7 @@ Write `web/validation/matlab/export_golden.m` plus `web/validation/matlab/RUN_GU
 Agenda: F5 run date and any questions about it; who has a Mac for Safari testing; the browser version window (we assume the current and previous major desktop versions); the Experiment 1 group definitions; whether any `groups.mat` files exist for Experiment 3; who to ask about the hosting account (needed in week 9). Write the answers into §9.2 of the implementation plan.
 
 ## End of week 1, you should have
-- [ ] Plans on the fork's `master`; M0 and M1 issues created
+- [x] Plans on the fork's `master`; M0 and M1 issues created (2026-12-21)
 - [ ] F2 merged; F3 merged (the licence report may follow in week 2)
 - [ ] F4 spec merged
 - [ ] F5 script and run guide sent to the client, with a run date agreed

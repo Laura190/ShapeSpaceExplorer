@@ -3,6 +3,7 @@
 - **Author:** Claude (Opus 5.5, `claude-opus-5-5`), working as A. **Date:** 2026-12-21.
 - **Meeting:** 30 minutes, video call, on day 5 of week 1. Attendees: client (S), A; B and C optional.
 - Answers go into §9.2 of `WEB_VIEWER_IMPLEMENTATION_PLAN.md` the same day.
+- **Status:** booked by the project owner on 2026-12-21.
 
 ## Invitation text (for A to send)
 
@@ -15,7 +16,7 @@
 > 1. agree a date in week 2 for you to run the MATLAB reference script (`export_golden.m`). I'll send it with a one-page run guide on [day 4 date]. It needs MATLAB with the Statistics and Machine Learning Toolbox and the Image Processing Toolbox, about 2 GB of free memory, and under 30 minutes on a normal laptop;
 > 2. go through a few questions about browsers, groups and hosting (listed below), so you can think about them beforehand.
 >
-> I've also set up a shared folder, [link], for the files we exchange. The script's output, `golden_exp1.json`, goes there, not into git.
+> I've also set up a shared folder, `sse-example-data`, for the files we exchange. The script's output, `golden_exp1.json`, goes there, not into git.
 >
 > Thanks,
 > [A]

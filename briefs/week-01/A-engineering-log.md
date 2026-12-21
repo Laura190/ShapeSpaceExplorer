@@ -44,3 +44,11 @@
 ### Client check-in (day 5) and shared folder
 - Invitation text and agenda: [A-client-checkin-day5.md](A-client-checkin-day5.md). Booking the call is for the project owner (Claude sends no messages).
 - The shared data folder is also for the project owner to create, on whatever storage the team uses (not git). It needs: access for B, C and the client; a subfolder `golden/` for `golden_exp1.json`, with its sha256 in a text file next to it. That checksum is F5's "Done when".
+
+### End of day 1: F1 merged, day 1 closed
+- The project owner pushed `master` (plans) and `f1-toolchain`, opened PR #17 for F1 and merged it (`6feae28`). The PR did not reference #3, so A closed #3 by hand with a comment linking #17 and the reproduced acceptance test.
+- With the project owner's OK, the remote `f1-toolchain` branch was deleted (`gh api -X DELETE .../git/refs/heads/f1-toolchain`; GitHub can restore it from PR #17). The **local** `f1-toolchain` branch is still there: it is checked out in the main folder, where C's session is working, so it can only be deleted once that folder is on another branch (`git branch -d f1-toolchain`).
+- `a-week1` rebased onto `origin/master` (`6feae28`) with no conflicts.
+- Day-5 client check-in: booked by the project owner.
+- Shared data folder: **`sse-example-data`**, set up by the project owner. It is not on the development machine (the local data folder there is `/home/camdu/Documents/sse_example_data`, with underscores, and is not shared). `golden_exp1.json` and its sha256 go into it.
+- Pushing `a-week1`: it is checked out in A's worktree, so it cannot be checked out in the main folder too, but it can be pushed without checking it out: `git push origin a-week1`.
