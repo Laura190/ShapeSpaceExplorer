@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://github.com/Laura190/ShapeSpaceExplorer/web/schema/manifest.schema.json",
   "title": "ShapeSpaceExplorer bundle manifest, format version 1",
-  "description": "Structure of manifest.json. Cross-file rules are in BUNDLE_FORMAT.md section 11. Author: Claude (Opus 5.5, claude-opus-5-5), working as developer C, 2026-12-21 (ticket F4, draft for A's review).",
+  "description": "Structure of manifest.json. Cross-file rules are in BUNDLE_FORMAT.md section 11. Author: Claude (Opus 5.5, claude-opus-5-5), working as developer C, 2026-12-21 (ticket F4; reviewed by A 2026-12-21).",
   "type": "object",
   "required": ["format", "format_version", "dataset", "created", "converter", "counts", "layers"],
   "properties": {
@@ -265,11 +265,12 @@
               { "properties": { "kind": { "const": "area" }, "unit": { "const": "px^2" } } },
               { "properties": { "kind": { "const": "length" }, "unit": { "const": "px" } } },
               { "properties": { "kind": { "const": "angle" }, "unit": { "const": "deg" } } },
-              { "properties": { "kind": { "const": "ratio" }, "unit": { "const": "" } } }
+              { "properties": { "kind": { "const": "ratio" }, "unit": { "const": "" } } },
+              { "properties": { "kind": { "const": "count" }, "unit": { "const": "" } } }
             ],
             "properties": {
               "name": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*$" },
-              "kind": { "enum": ["area", "length", "angle", "ratio"] },
+              "kind": { "enum": ["area", "length", "angle", "ratio", "count"] },
               "unit": { "enum": ["px^2", "px", "deg", ""] },
               "period": { "type": "number", "exclusiveMinimum": 0 },
               "min": { "type": ["number", "null"] },

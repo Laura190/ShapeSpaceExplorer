@@ -1,7 +1,7 @@
 # Bundle format, version 1
 
 - **Author:** Claude (Opus 5.5, `claude-opus-5-5`), working as developer C. **Date:** 2026-12-21.
-- **Status:** **draft for A's review** (ticket F4, issue #6). Nothing reads or writes this format yet. The choices A must confirm are listed in [For review](#for-review) at the end.
+- **Status:** **reviewed by A** (2026-12-21, PR #25), with A's six requested changes made the same day. Nothing reads or writes this format yet. The decisions A confirmed are listed in [Decisions](#decisions-reviewed-by-a) at the end.
 - **Sources:** implementation plan §5 (the sketch this replaces), architecture plan D3-D5, D13, D15 and D16, [SOURCE_FIELDS.md](SOURCE_FIELDS.md) (where every field comes from), and the client's answers of 2026-12-21.
 - **Schemas:** [manifest.schema.json](manifest.schema.json), [tracks-index.schema.json](tracks-index.schema.json), [groups.schema.json](groups.schema.json) (JSON Schema draft-07).
 
@@ -48,7 +48,7 @@ A bundle is the converted form of one ShapeSpaceExplorer analysis folder. The co
 
 ## 4. `manifest.json`
 
-Example, for Experiment 1 (shortened: one chunk, one block and one feature shown; hashes cut):
+Example, for Experiment 1 (shortened: one chunk, one block and one feature shown; hashes cut). Because the hashes are cut to `"..."`, **the example does not pass the schema as printed**; with real 64-character hashes it does.
 
 ```json
 {
@@ -158,7 +158,7 @@ Loaded whole at start (about 2-3 MB for Experiment 3, architecture R1).
 
 | File | dtype, shape | Source | Notes |
 |---|---|---|---|
-| `score` | f64, N × D | `CellShapeData_slim` `set.SCORE` | Float64 so medoid and slicer reference choices match MATLAB's doubles exactly (plan §3). D = `score_dims`; the views use dimensions 0 and 1 |
+| `score` | f64, N × D | `CellShapeData_slim` `set.SCORE` | Float64 so medoid and slicer reference choices match MATLAB's doubles exactly (plan §3). D = `score_dims`; the views use dimensions 0 and 1. MATLAB's Explorer reads `point(i).SCORE` (`getScoreFrom`) and its Slicer reads `set.SCORE`; **they are identical** in both experiments (C1's `inspect` compares them shape by shape, exactly; the golden file's `score_explorer_vs_slicer_max_abs_diff` is 0), so one copy serves both views. The converter repeats the check |
 | `stack` | u16, N | `Stack_number` of the owning entry | Labels as in the files (1-88 and 1-114 in the examples) |
 | `track` | u32, N | owning entry, 0-based | §2 |
 | `frame` | u16, N | position within the entry | §2. The longest track must have under 65,536 frames; the converter checks |
@@ -168,10 +168,21 @@ Loaded whole at start (about 2-3 MB for Experiment 3, architecture R1).
 ## 6. `shapes`: outline chunks
 
 - **Content:** each shape's normalised outline, `CellShapeData_slim` `point(i).coords_comp`: 512 complex points, stored as `f32` pairs (real part = x, imaginary part = y), so a chunk is `count × 512 × 2`. Float32 keeps full fidelity for display and averaging within the tolerance of plan §7.2; Int16 or fewer points are a later option that needs validation (D3).
-- **Order:** shapes are sorted along a Hilbert curve over `score` dimensions 0 and 1, so that a brush or a slice needs few chunks. Exact rule, so any writer gives the same chunks:
-  1. Scale each of the two dimensions linearly from its [min, max] over all shapes to the integers 0 to 2^`bits` − 1 (rounding down; the max maps to 2^`bits` − 1).
-  2. Compute each shape's Hilbert index at that order.
-  3. Sort by (Hilbert index, shape index), and cut the sorted list into chunks of `chunk_size` (the last chunk may be shorter).
+- **Order:** shapes are sorted along a Hilbert curve over `score` dimensions 0 and 1, so that a brush or a slice needs few chunks. Exact rule, so any writer gives the same chunks (readers do not depend on it; tests and rebuilt bundles do):
+  1. **Quantise.** For each axis `a` in `ordering.axes` (`x` = the first, `y` = the second), in Float64: `q = floor((v − min) / (max − min) × (2^bits − 1))`, where `min` and `max` are over all N shapes. If `max == min`, `q = 0` for every shape. The maximum maps to exactly 2^`bits` − 1. The converter refuses non-finite `score` values.
+  2. **Hilbert index** `d` of (`qx`, `qy`), with the standard iterative `xy2d` (n = 2^`bits`):
+     ```
+     d = 0
+     for s = n/2, n/4, ..., 1:
+         rx = 1 if (x AND s) > 0 else 0
+         ry = 1 if (y AND s) > 0 else 0
+         d = d + s·s·((3·rx) XOR ry)
+         if ry == 0:
+             if rx == 1: x = n − 1 − x;  y = n − 1 − y
+             swap x and y
+     ```
+     At `bits` = 16, `d` is at most 2^32 − 1. Test vector for `bits` = 2, cells (x, y) in order of `d` = 0 to 15: (0,0) (1,0) (1,1) (0,1) (0,2) (0,3) (1,3) (1,2) (2,2) (2,3) (3,3) (3,2) (3,1) (2,1) (2,0) (3,0).
+  3. **Chunks.** Sort shapes by (`d`, shape index) and cut the sorted list into chunks of `chunk_size`; the last chunk may be shorter.
 - **`ordering`** records the rule (`curve`, `bits`, `axes`). Readers do not need it: `points.chunk` and `points.slot` say where every shape is.
 - **`chunk_size`:** 1,024 by default (4 MB per chunk). The spike tunes it between 512 and 2,048 (C4). Under 65,536, so `slot` fits u16.
 - **Per chunk:** `id` (its position in the list), `count`, `bbox` (min x, min y, max x, max y of `score` dimensions 0 and 1 over its shapes, so a view can skip chunks without reading the point table), the outlines file and the `index` file. `index[slot]` is the shape index, the inverse of `points.chunk` and `points.slot`; it lets a worker use a chunk on its own.
@@ -232,7 +243,8 @@ So `raw.bytes` = 8n + 2n + 4 ΣP_f + padding, and a reader can make typed-array 
 | `area` | `px^2` | Area, ConvexArea, FilledArea | × p² → µm² |
 | `length` | `px` | MajorAxisLength, MinorAxisLength, EquivDiameter, Perimeter, Dist_max, Dist_min | × p → µm |
 | `angle` | `deg` | Orientation | none |
-| `ratio` | `""` | Eccentricity, Solidity, Extent, Circularity, Dist_ratio, Symmetry, EulerNumber, Irregularity, Irregularity2 | none. Irregularity and Irregularity2 depend on pixel size (`Morph_Props.m` adds a constant pixel), but are still never rescaled |
+| `ratio` | `""` | Eccentricity, Solidity, Extent, Circularity, Dist_ratio, Symmetry, Irregularity, Irregularity2 | none. Irregularity and Irregularity2 depend on pixel size (`Morph_Props.m` adds a constant pixel), but are still never rescaled |
+| `count` | `""` | EulerNumber | none. Whole numbers, so a legend can use integer ticks |
 
 - **`period`** (optional, in the feature's unit): the value wraps around after this much. Orientation is an axis angle from −90° to 90°, where both ends mean the same direction, so it has `"period": 180` and the viewer colours it with a cyclic colour map (U5).
 - `min` and `max` ignore `NaN` (both are `null` if every value is missing); they set the colour scale before the column is loaded.
@@ -250,7 +262,7 @@ So `raw.bytes` = 8n + 2n + 4 ΣP_f + padding, and a reader can make typed-array 
 ```
 
 - A group is a name and a list of stack labels (MATLAB `groups.mat`, G7). A shape is in a group when its stack is in the list (`getIndicesForGroup.m`). Shapes in no group are shown as "no group".
-- `stacks` are listed in increasing order, without repeats, and **a stack is in at most one group**. A stack listed that has no shapes is allowed (it counts 0).
+- `stacks` are listed in increasing order, without repeats, and **a stack is in at most one group**. A stack listed that has no shapes is allowed (it counts 0). The converter refuses overlapping groups and names the stacks in more than one; the viewer's group editor and its import do the same (A, review).
 - `colour` is optional (`#rrggbb`). The client has no preference for Experiment 1, so the converter leaves it out and the viewer picks a palette that is easy to tell apart, including for colour-blind users (U6).
 - The converter writes this file only when given groups (P1: `--groups`). The Experiment 1 bundle gets siKif1C = stacks 1-45 and siControl = stacks 46-88. Experiment 3 has no groups.
 - The viewer's group editor exports and imports this same format (U6), so a user can save groups and give them to the converter.
@@ -267,24 +279,30 @@ So `raw.bytes` = 8n + 2n + 4 ΣP_f + padding, and a reader can make typed-array 
 The schemas check structure only. These cross-file rules are checked by the converter before it writes the manifest (C3), and by the test reader:
 
 1. Every file's size equals its `bytes`, and equals the product of `shape` times the dtype size.
-2. All point columns have N rows, and `counts.shapes` = N.
-3. The chunks' `count`s add up to N; every shape index appears in exactly one chunk's `index`; `points.chunk` and `points.slot` agree with them.
-4. Track records are in increasing `id`; their shape ranges are contiguous and do not overlap, and cover exactly the shapes whose `track` is the record's `id`; `frame` runs 0 to `n_frames` − 1 within each; `stack` agrees with `points.stack`.
-5. Every track's `raw` range lies inside its block, starts at a multiple of 4, and has the length the record layout gives.
-6. Each feature's `min`, `max` and `missing` agree with its file.
-7. Group stacks are increasing and in at most one group.
+2. All point columns have N rows, and `counts.shapes` = N. `score_dims` equals `score.shape[1]`.
+3. `counts.stacks` equals the number of distinct values in `points.stack`.
+4. `counts.chunks` equals the number of chunks, and each chunk's `id` equals its position in the list. Each chunk's `outlines.shape` is `[count, points_per_outline, 2]` and its `index.shape` is `[count]`.
+5. The chunks' `count`s add up to N; every shape index appears in exactly one chunk's `index`; `points.chunk` and `points.slot` agree with them.
+6. `counts.tracks` equals the number of records in `tracks/index.json`. Track records are in increasing `id`; their shape ranges are contiguous and do not overlap, and cover exactly the shapes whose `track` is the record's `id`; `frame` runs 0 to `n_frames` − 1 within each; `stack` agrees with `points.stack`. No `converter.dropped_entries[].entry` is a track id.
+7. Every track's `raw` range lies inside its block, starts at a multiple of 4, and has the length the record layout gives.
+8. Each feature's `min`, `max` and `missing` agree with its file.
+9. Group stacks are increasing and in at most one group.
 
-## For review
+## Decisions (reviewed by A)
 
-Choices made in this draft that A should confirm or change. Everything else follows the plans or the client's answers.
+A reviewed the draft on 2026-12-21 (comment on PR #25; `briefs/week-01/A-review-F4.md`) and accepted all ten choices below. A's six requested changes are made: the exact Hilbert rule (§6), six more cross-file checks (§11), the `count` kind for EulerNumber (§8), the note that both SCORE sources are identical (§5), the note under the example manifest (§4), and CI on the PR.
 
 1. **Feature list in the manifest** (`layers.features.items`) instead of a separate `features/index.json` (plan §5). Every file needs a manifest entry for its size and hash anyway, and this saves a request. `tracks/index.json` stays separate because it is larger (836 records in Experiment 3) and only the Track Viewer needs it.
 2. **Track id = entry, 0-based, with gaps**, and `cell_indices` kept as the optional `piece` column (proposed in plan §5 after the client's answers).
-3. **Raw track records with byte offsets** (§7.2), so one track can be fetched with a range request or `File.slice` instead of its whole block. The layout puts the f32 centres of mass first so every part is aligned.
-4. **Contours as i16 only.** Contours move one pixel at a time, so a chain code would make them much smaller; the size report (C4) shows whether that is worth a later format version.
+3. **Raw track records with byte offsets** (§7.2), so one track can be fetched with a range request or `File.slice` instead of its whole block. The f32 centres of mass come first so every part is aligned.
+4. **Contours as i16 only.** Contours move one pixel at a time, so a chain code would make them much smaller. If the size report (C4) shows it is worth it, it comes as a new optional layer or as `format_version` 2 (A).
 5. **`bbox` per chunk**: optional, cheap, lets a view pick chunks for a slice without the point table.
 6. **`score` with D dimensions**, not fixed at 5, for other datasets.
-7. **Groups must not overlap.** MATLAB's group tools assume one group per stack; this makes it a rule. U6's editor must enforce it.
-8. **`format_version` as one integer**, with additions allowed within a version (§10). The alternative is semantic versioning, which seems more than a two-sided format needs.
-9. **Schemas in draft-07**, because the ajv already in the viewer's tools (6.x) and Python's `jsonschema` both read it. A JSON Schema validator for Python (`jsonschema`, MIT) would be added to the converter's development requirements in C3.
+7. **Groups must not overlap.** The converter refuses overlapping groups and names the stacks; U6's editor and its import do the same (A).
+8. **`format_version` as one integer**, with additions allowed within a version (§10).
+9. **Schemas in draft-07.** The converter validates with Python's `jsonschema` (MIT), added to its development requirements in C3. The ajv in the viewer's tools is only a transitive dependency of ESLint, so nothing should rely on it. If the viewer validates manifests at run time (R3), it needs a direct dependency (ajv 8, MIT, reads draft-07) or hand-written checks; decided in V1 (A).
 10. **`dtype` names** (`f64`, `u16`, …) rather than numpy-style (`<f8`). Shorter, and they match the file suffixes.
+
+### For C3 (from A's review)
+
+- The centre of mass must be tested against the three golden tracks in `golden_exp1.json`, not against scikit-image: `poly2mask`'s rules for edge pixels differ from scikit-image's polygon fill. MATLAB's running `xmax` and `ymax` always include the current frame, so its mask never clips a contour.
