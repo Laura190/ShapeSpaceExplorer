@@ -60,18 +60,18 @@ web/
 ### Days 3-4: F5 MATLAB reference script (the client runs it)
 Write `web/validation/matlab/export_golden.m` plus `web/validation/matlab/RUN_GUIDE.md` (one page, written for a scientist, not a developer).
 
-- **Interface:** `export_golden('<analysis folder>', '<out file .json>')`. The analysis folder is the Experiment 1 folder containing `CellShapeData_slim.mat`, `BigCellDataStruct.mat` and `Bigcellarrayandindex.mat`.
+- **Interface:** `export_golden('<analysis folder>', '<out file .json>')`. The analysis folder is the Experiment 1 folder containing `CellShapeData_slim.mat`, `BigCellDataStruct.mat` and `Bigcellarrayandindex.mat`. **Changed:** the script reads `CellShapeData_med.mat` (the file the Space Slicer loads, and the only small one with the stored FFT fields) and `BigCellDataStruct.mat`; it falls back to `CellShapeData_slim.mat`, computing the FFT fields, if `_med` is missing. *(Updated 2026-12-21 by Claude (Opus 5.5, `claude-opus-5-5`), working as A; see [A-engineering-log.md](A-engineering-log.md).)*
 - **First, check and record:** `ver`, the MATLAB release, and the presence of the Statistics and Machine Learning Toolbox (`pca`) and the Image Processing Toolbox (`poly2mask`). Stop with a clear message if either is missing.
 - **Self-contained:** `getCenterCoordinate`, `slicey_magoo` and `compSliceGrouping` are *local functions* inside the GUI files and cannot be called from outside. Copy them into the script unchanged, with a comment giving the source file and line numbers. If `point.sum_curve`, `fft_conj` or `fft_flip` are missing, compute them with the formulas in `BAM/BAM_DM_frame.m:11-15`. Experiment 1's slim file has them; Experiment 3's does not.
 - **Cases to export** (all indices 1-based as in MATLAB; record that in the JSON):
   1. Five fixed index sets: shapes 1-50; all shapes in stack 1; 500 shapes from `rng(42); randperm(N,500)`; all siKif1C shapes (stacks 1-45, expect 5,009); all shapes (7,845). For each: the medoid reference index (`getCenterCoordinate` on SCORE(:,1:2)) and the `shapemean` result.
-  2. Slicer 5 × 5 on all shapes: x and y bounds, per-shape bin membership, each slice's raw `shapemean` and the display-normalised shape (PCA, sign flip, 45°, scale), and the `calculateAllHistos` square counts.
-  3. Group counts using `getIndicesForGroup` with siKif1C = stacks 1-45 and siControl = stacks 46-88. Expect 5,009 and 2,836.
+  2. Slicer 5 × 5 on all shapes: x and y bounds, per-shape bin membership, each slice's raw `shapemean` and the display-normalised shape (PCA, sign flip, 45°, scale), and the `calculateAllHistos` square counts. **Added** (project owner, 2026-12-21): each grid square's average as `writeAvgShape` makes it (reference: the shape with the smallest |x| in the square; conjugate, PCA, sign flip, 45°, no scaling).
+  3. Group counts using `getIndicesForGroup` with siKif1C = stacks 1-45 and siControl = stacks 46-88. Expect 5,009 and 2,836. **Added:** each group's medoid reference and `shapemean`, as `plotAverageShapePerGroup` does (cheap, and U6 needs it).
   4. Centre of mass per frame for 3 tracks (the first, a middle and the last non-empty `BigCellDataStruct` entry), using `calculateGravityTrackFrom`'s exact logic, including the running `xmax` and `ymax`.
   5. `sum_curve`, `fft_conj` and `fft_flip` for shapes 1-10.
 - **JSON:** `jsonencode` cannot encode complex numbers, so write every complex array as `{re: [...], im: [...]}`. Write doubles at full precision. Include an `md5` of the input files if that is cheap.
 - **Budget:** under 30 minutes on a normal laptop. The O(n²) medoid on 7,845 shapes is about 62 million distances, which is fine.
-- **Before sending:** run it against a 200-shape subset (built with C) if you have MATLAB access. Otherwise read it through line by line against the source functions.
+- **Before sending:** run it against a 200-shape subset (built with C) if you have MATLAB access. Otherwise read it through line by line against the source functions. *Done 2026-12-21 without MATLAB:* `web/validation/matlab/check_copied_functions.py` confirms each copied function matches its source, MISS_HIT's `mh_lint` parses the whole script, and the rest was reviewed by reading.
 - **Day 4:** send the script and `RUN_GUIDE.md` to the client, and agree the date they will run it (week 2).
 
 ### Day 5: check-in with the client (30 minutes)

@@ -15,10 +15,11 @@ In MATLAB, type `ver` and press Enter. Please send the tech lead (A):
 If either is missing, tell us. We will find a way round it.
 
 ### 2. Make sure you have the Experiment 1 analysis folder (10 minutes)
-The script needs these three files from the Experiment 1 results, all in one folder:
-- `CellShapeData_slim.mat`
+The script needs these two files from the Experiment 1 results, in one folder:
+- `CellShapeData_med.mat`
 - `BigCellDataStruct.mat`
-- `Bigcellarrayandindex.mat`
+
+*(Updated 2026-12-21 by Claude (Opus 5.5, `claude-opus-5-5`), working as A: `CellShapeData_med.mat` replaces `CellShapeData_slim.mat`, because only `_med` has the stored values the script checks against, and `Bigcellarrayandindex.mat` is not needed. Both files are in the Zenodo zip.)*
 
 If you don't already have them, they are in `experiment1_SSEresults.zip` on Zenodo: `https://zenodo.org/records/14999396` (1.9 GB download). Unzip it and note where the folder is. You don't need Experiment 3 for this.
 
