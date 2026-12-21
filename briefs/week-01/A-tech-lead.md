@@ -14,7 +14,7 @@ Tickets: **F2**, **F3**, **F4** (with C), **F5**. These are defined in `WEB_VIEW
 | Architecture plan (what and why) | `WEB_VIEWER_PLAN.md` at the repo root |
 | Implementation plan (tickets, schedule) | `WEB_VIEWER_IMPLEMENTATION_PLAN.md` at the repo root; bundle format in §5, technical defaults in §3 |
 | Existing Jekyll docs site (shares Pages with the viewer later) | `docs/`, config in `docs/_config.yml` (baseurl `/ShapeSpaceExplorer`) |
-| Current `.gitignore` | `.gitignore` at the repo root (only `*.asv`, `*.dv`, `docs/_site/*`) |
+| Current `.gitignore` | `.gitignore` at the repo root. C's F1 added `*.mat`, `bundles/`, `node_modules/`, `.venv/`, `web/viewer/dist/`, `playwright-report/` and `test-results/` (updated 2026-12-21, see [A-engineering-log.md](A-engineering-log.md)) |
 | MATLAB code F5 reuses | `4-Shape_Averaging/shapemean.m`; `4-Shape_Averaging/InteractiveShapeSlicer.m` (`getCenterCoordinate`, lines 366-380); `4-Shape_Averaging/SpaceSlicer.m` (`slicey_magoo` 457+, `compSliceGrouping` 501-513, `calculateAllHistos` 431-452, display normalisation 484-489); `3-ShapeFeatures/CellTrackViewer.m` (`calculateGravityTrackFrom`, 151-170); `Utilities/getIndicesForGroup.m`; FFT field formulas in `BAM/BAM_DM_frame.m` lines 11-15 |
 | Experiment 1 data (development set, 7,845 shapes) | On the CAMDU development machine: `/home/camdu/Documents/sse_example_data/experiment1/extracted/` (all six `.mat` files, all MATLAB v7.3). Elsewhere: `experiment1_SSEresults.zip` from `https://zenodo.org/records/14999396` (1.9 GB, md5 `fc039a4b47539447d47140d90a62da62`) |
 | Experiment 3 data (scale target, 37,818 shapes) | On the CAMDU development machine: `/home/camdu/Documents/sse_example_data/experiment 3/extracted/` (note the space in `experiment 3`). The zip has been deleted from that machine, but all six files are extracted (`CellShapeData.mat` and `CellShapeData_med.mat` were added on 2026-12-21); elsewhere: `experiment3_SSEresults.zip` from the same Zenodo record (19.2 GB) |
@@ -29,6 +29,7 @@ Tickets: **F2**, **F3**, **F4** (with C), **F5**. These are defined in `WEB_VIEW
 - Check that C has started F1 (toolchain); review it at the end of the day.
 - Book a 30-minute check-in with the client for day 5.
 - Set up a project shared folder (not git) for data the team exchanges, starting with the client's F5 output `golden_exp1.json`. Give access to B, C and the client.
+- *Status 2026-12-21:* all done. Plans on the fork's `master` (pushed); issues #3-#16 created with labels `M0 Foundations` and `M1 Spike`; F1 reviewed and merged (PR #17, issue #3 closed); day-5 check-in booked; the team's data folder is the local folder `/home/camdu/Documents/sse_example_data/` on the CAMDU development machine (`golden_exp1.json` goes in its `golden/` subfolder; the client sends the file to A). Details in [A-engineering-log.md](A-engineering-log.md).
 
 ### Day 2: F2 scaffold
 Create:
@@ -43,7 +44,7 @@ web/
   validation/matlab/        (F5 lands here)
   fixtures/                 (F6, later)
 ```
-- Add to `.gitignore`: `*.mat`, `bundles/`, `node_modules/`, `.venv/`, `web/viewer/dist/`, `playwright-report/`, `test-results/`.
+- ~~Add to `.gitignore`: `*.mat`, `bundles/`, `node_modules/`, `.venv/`, `web/viewer/dist/`, `playwright-report/`, `test-results/`.~~ Done in F1 by C (2026-12-21). F2 adds only `__pycache__/`.
 - **Done when:** `npm test` (in `web/viewer`) and `pytest` (in `web/converter`) both run, each with one placeholder test.
 
 ### Day 3: F3 CI, and F4 with C
@@ -77,7 +78,7 @@ Write `web/validation/matlab/export_golden.m` plus `web/validation/matlab/RUN_GU
 Agenda: F5 run date and any questions about it; who has a Mac for Safari testing; the browser version window (we assume the current and previous major desktop versions); the Experiment 1 group definitions; whether any `groups.mat` files exist for Experiment 3; who to ask about the hosting account (needed in week 9). Write the answers into §9.2 of the implementation plan.
 
 ## End of week 1, you should have
-- [ ] Plans on the fork's `master`; M0 and M1 issues created
+- [x] Plans on the fork's `master`; M0 and M1 issues created (2026-12-21)
 - [ ] F2 merged; F3 merged (the licence report may follow in week 2)
 - [ ] F4 spec merged
 - [ ] F5 script and run guide sent to the client, with a run date agreed

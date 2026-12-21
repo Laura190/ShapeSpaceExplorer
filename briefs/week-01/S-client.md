@@ -27,7 +27,7 @@ On **day 4** the tech lead sends you two files:
 - `export_golden.m`, the script, and
 - `RUN_GUIDE.md`, a one-page guide.
 
-The script is run with one command, `export_golden('<your Experiment 1 folder>', '<output file name>.json')`, and should take under 30 minutes. Please choose a day **next week (week 2)** to run it, and tell A the date. When it has finished, send the output `.json` file to A through the project's shared folder (A will send you the link; the file is small, a few MB at most). If anything goes wrong, send A the error message: A can talk you through it on a call.
+The script is run with one command, `export_golden('<your Experiment 1 folder>', '<output file name>.json')`, and should take under 30 minutes. Please choose a day **next week (week 2)** to run it, and tell A the date. When it has finished, send the output `.json` file to A, by email or however you usually send A files (it is small, a few MB at most). A stores it with the team's data. *(Updated 2026-12-21 by Claude (Opus 5.5, `claude-opus-5-5`), working as A: the team's data folder is on the development machine, so there is no shared-folder link.)* If anything goes wrong, send A the error message: A can talk you through it on a call.
 
 ### 4. Day 5 check-in with the tech lead (30 minutes)
 Please come with your answers to these questions, or tell us who would know:
