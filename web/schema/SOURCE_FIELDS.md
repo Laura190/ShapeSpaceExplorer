@@ -43,7 +43,7 @@
 | `tracks/index.json` `stack` | `Stack_number` of the owning entry | yes | yes | Every `cell_indices` track lies inside one entry (architecture §2.2) |
 | `tracks/index.json` `cells` | `BigCellDataStruct(k).Cell_number` | yes | yes | **A list** (decision 1). Label "Cell 1+3+8+9" |
 | `tracks/index.json` `first_shape`, `n_frames` | derived | — | — | |
-| `tracks/raw-*.bin` contours | `BigCellArray{i}` (P × 2), or the same contours in `BigCellDataStruct(k).Contours` | yes | yes | The two sources are identical (C1 checks this). Whole-pixel values up to 1,022, so Int16 is lossless. P is 274-2,261 (Exp. 1) and 137-1,139 (Exp. 3), so a u16 count fits. Which column is x must be fixed against `CellTrackViewer.m` (C2) |
+| `tracks/raw-*.bin` contours | `BigCellArray{i}` (P × 2), or the same contours in `BigCellDataStruct(k).Contours` | yes | yes | The two sources are identical (C1 checks this). Whole-pixel values up to 1,022, so Int16 is lossless. P is 274-2,261 (Exp. 1) and 137-1,139 (Exp. 3), so a u16 count fits. **Column 1 is x, column 2 is y**: `CellTrackViewer.m` plots `curve(:,1), curve(:,2)` and calls `poly2mask(curve(:,1), curve(:,2), ...)` (checked in C2). MATLAB draws them on ordinary plot axes, with y increasing upwards |
 | `tracks/raw-*.bin` centre of mass | derived (poly2mask-style fill, G1) | — | — | |
 | `features/<name>.f32` | `morphframe(i).<name>` for the scalar fields | yes | yes | The same 19 fields in both experiments; `PerimeterOld` dropped (decision 4). Stored in pixel units, as computed |
 | `features/index.json` `unit` | `Morph_Props.m` and `regionprops` definitions (table below) | — | — | Not in the files. Each feature gets a pixel unit kind; the viewer converts with the manifest calibration (decision 3) |
@@ -97,4 +97,4 @@ So `frame × 5 min` would be wrong for those tracks. **Decided (client, 2026-12-
 ## Remaining gaps for the spec
 
 - **The feature list can still differ per dataset** (other users' data), so `features/index.json` stays per bundle, and the viewer must not hard-code names.
-- **Which contour column is x** (C2, against `CellTrackViewer.m`).
+- **Duplicate labels:** in Experiment 3, 5 (stack, cell id) pairs are listed by two entries, so two tracks in one stack can both be called "Cell 3". `tracks/index.json` must carry the entry id, and the Track Viewer must tell such tracks apart (U4).

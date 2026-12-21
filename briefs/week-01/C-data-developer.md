@@ -75,8 +75,9 @@ Write `web/schema/BUNDLE_FORMAT.md` together, from implementation plan §5. Your
 Also check (and keep these as converter assertions for C2): concatenating every entry's `Contours` in order reproduces `BigCellArray` exactly. Check whether `CellShapeData_med.mat` and `CellShapeData_slim.mat` have identical `SCORE` and `coords_comp`, on Experiment 1 and (now that its `_med` file exists) on Experiment 3.
 
 ## End of week 1, you should have
-- [ ] F1 merged: README set-up works from a fresh clone
-- [ ] F4 spec merged, with A
-- [ ] `sse-convert inspect` runs on both experiments and matches the counts table, or the differences are explained in the PR
-- [ ] Peak memory on Experiment 3 recorded in the PR
-- [ ] Any surprises in the data written down for A (they feed G1-G8 and the spec)
+*Status updated 2026-12-21 by Claude (Opus 5.5, `claude-opus-5-5`), working as C.*
+- [x] F1 merged: README set-up works from a fresh clone (PR #17; Linux steps tested by A, macOS and Windows not yet)
+- [ ] F4 spec merged, with A (C's source-field map is in `web/schema/SOURCE_FIELDS.md`, merged with PR #20; the spec itself is not started)
+- [x] `sse-convert inspect` runs on both experiments and matches the counts table, or the differences are explained (PR #20; the differences were errors in this brief, corrected above and explained in the engineering log)
+- [x] Peak memory on Experiment 3 recorded: 340 MB (engineering log; PR #20 has no description)
+- [x] Any surprises in the data written down for A (engineering log, `SOURCE_FIELDS.md`, plans)

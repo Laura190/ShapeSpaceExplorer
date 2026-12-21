@@ -114,3 +114,35 @@ Findings (the corrections are also in the table at the top):
 - MATLAB's feature picker (`UiComponents/ShapeFeatures.m:64`) offers 17 features, leaving out EulerNumber and FilledArea. We keep both, because the client only asked to drop PerimeterOld. Noted in `SOURCE_FIELDS.md` in case the client wants to match MATLAB.
 - **Bad frames and time.** In `Inspect_Shapes.m` (`getContourInfo`), bad frames are dropped from `Contours`, and `BadFrames` keeps their original frame numbers. Counted with the readers: 29 non-empty entries in Experiment 1 have bad frames (403 frame numbers), and 269 in Experiment 3 (7,320). Example: Experiment 3 entry 10 (0-based) has 21 frames, and its bad frames are 57-64, so the track starts well into the movie. The start time point is not in the files, so `frame × 5 min` would mislead. The default is to show the frame position. Follow-up question 7 is drafted, not sent.
 - **Question 7 answered (2026-12-21):** the client is happy for the Track Viewer to show just "frame 12 of 41". Recorded in `C-client-questions.md`, `SOURCE_FIELDS.md` (decision 7), implementation plan Q1 and Q8, and architecture plan §2.2. No time axis in U4; the frame interval stays in the manifest calibration as dataset information.
+
+### C1 merged
+- `c1-readers` was rebased onto `master` after A's F5 merge (PR #19). There were no conflicts and the 40 tests still pass. It was pushed and merged as **PR #20** (2026-12-21 13:07 UTC). GitHub deleted the remote branch, and the local branch was deleted too.
+- PR #20's description is empty, so it did not close **issue #9 (C1)**: still open at the time of writing. Results for the issue: every inspect check passes on both experiments, and peak memory is 161 MB (Exp. 1) and 340 MB (Exp. 3).
+- One difference from the brief, not recorded before: the MATLAB 5 reader calls `scipy.io.loadmat` with `squeeze_me=False`, not the brief's `squeeze_me=True`. It keeps MATLAB's 2-D shapes, so both backends return values in the same orientation (`matfile.py`).
+- Brief C's end-of-week checklist is now ticked, except F4.
+
+### C2 model build started (branch `c2-model`, from `c-week1-notes`)
+- **Module `sse_convert/model.py`:** `build_model(folder)` returns, per shape, `stack`, `track` (0-based `BigCellDataStruct` entry, following client decision 2), `frame` (0-based position in the track) and `piece` (`cell_indices`). It also returns one `Track` per non-empty entry (`cells` list, `label` "Cell 2+5", first shape, frame count, pieces) and the dropped empty entries, each one logged.
+  - Errors (`ModelError`) when the shape counts of the files disagree, when `cell_indices` decreases or spans two entries, when contours differ from `BigCellArray`, or when `_med` differs from `_slim`. The last two checks stream the large files and can be skipped.
+  - `Group` and `parse_ranges` handle names plus stack ranges (`siKif1C=1-45`). Group membership is "stack in list", as in `getIndicesForGroup.m`. `EXPERIMENT1_GROUPS` is a preset, not applied automatically.
+  - `compare.first_difference` is now shared with `inspect`.
+- **CLI:** `sse-convert model <folder> [--group NAME=RANGES]... [--experiment1-groups] [--skip-contours] [--skip-med] [--json FILE]`. The log goes to stdout through the CLI's own handler, because `logging.basicConfig` does nothing when a handler already exists (which a test caught).
+- **Contour axes:** column 1 is x and column 2 is y (`CellTrackViewer.m` plot and `poly2mask` calls). Recorded in `SOURCE_FIELDS.md`.
+- **Tests:** 15 new, 55 in total, all passing, and ruff is clean. They cover the mapping in three format mixes, both kinds of empty entry and their log lines, the diagnostics, group counts, range parsing, three error cases, and the CLI including its JSON and error output.
+- **Ruff and sandbox placeholders:** `ruff format .` run from `web/converter` exits 2, because Claude Code's sandbox places unreadable placeholder files (`.claude/`, `.mcp.json`) there. Run `ruff format src tests` instead. The placeholders are not ours and are never staged.
+
+| `sse-convert model` | Experiment 1 | Experiment 3 |
+|---|---|---|
+| Entries; dropped empty (logged one by one) | 186; **17** | 842; **6** |
+| Tracks (non-empty entries) | 169 | 836 |
+| Tracks with merged cell ids | 46 | 164 (165 entries, one of them empty) |
+| Tracks split into several `cell_indices` pieces | 0 | 37 |
+| (stack, cell id) pairs listed by more than one entry | 0 | 5 |
+| Tracks whose MATLAB shape-space path differs | 0 | **829** |
+| Group counts siKif1C / siControl | **5,009 / 2,836** | (no groups) |
+| All checks (counts, pieces, contours, `_med`) | ok | ok |
+| Time; peak memory | 24 s; 137 MB | 50 s; 419 MB |
+
+- **C2's "done when" is met:** 17 and 6 empty entries dropped and logged, and group counts of 5,009 / 2,836.
+- **MATLAB's Track Viewer is wrong for Experiment 3.** It finds a track's points in shape space with `find(cell_indices == AbsIdx)` (`CellTrackViewer.m:211`). That assumes `cell_indices` is the 1-based entry index, which holds in Experiment 1 but not in Experiment 3, where 829 of 836 paths would not match the contours shown. Recorded in implementation plan §2 as a known difference. F5 is unaffected because it uses Experiment 1 only. **For A, and possibly the client.**
+- **Duplicate labels:** 5 (stack, cell id) pairs in Experiment 3 belong to two entries. MATLAB always opens the first (`getHandlesStruc`), so the second track cannot be reached there. The web viewer must tell them apart, for example by entry number. **For B (U4).** Recorded in `SOURCE_FIELDS.md`.
