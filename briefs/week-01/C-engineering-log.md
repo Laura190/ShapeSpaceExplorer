@@ -51,3 +51,55 @@ Findings (the corrections are also in the table at the top):
 - **`cell_indices` dtype:** double in Exp. 1, uint16 in Exp. 3.
 - **Memory:** reading both Exp. 3 MATLAB 5 index files with every contour peaked at 134 MB RSS; Exp. 1's v7.3 equivalent peaked at 176 MB.
 - **Experiment 3's `CellShapeData_med.mat`** has the same `point` fields as Experiment 1's (`SCORE`, `coords_comp`, `sum_curve`, `fft_conj`, `fft_flip`). The full file adds `coords`, `coords_interp`, `coords_interp_trans` and `original_curve_length`, plus `set.Val`, `set.Vect` and `set.sig_sq`.
+
+### Coordination with A's session
+- At about 11:45, another Claude session working as A (worktree `.claude/worktrees/a-tech-lead`) switched the shared main checkout from `c1-readers` to `master`, then to `f1-toolchain`, to review F1. To avoid further collisions, C's work moved to its own worktree, `.claude/worktrees/c-data`, on `c1-readers`, with its own venv. The uncommitted C1 files (all new) were moved across intact, and the main checkout was left on `f1-toolchain`.
+
+### F1 complete
+- A reviewed `f1-toolchain` (`5c98d06`), reproduced the acceptance test on a fresh clone (README steps 4-5: pytest 2 passed, ruff clean), and approved with three non-blocking comments: no `__pycache__/` in `.gitignore` (added on `c1-readers`), no hashes in `requirements-dev.txt` (a lock file can come with P1), and a stale row in brief A (fixed by A).
+- The project owner merged **PR #17** at 11:57, and A closed **issue #3** at 12:01. Checked: `5c98d06` is an ancestor of `origin/master`.
+- Not covered: the README's macOS and Windows steps have not been run by anyone. Worth a check when someone on those systems joins (B, or the client in P1).
+
+### C1 readers and `sse-convert inspect` (branch `c1-readers`)
+- **Package:** `web/converter/src/sse_convert/` with a minimal `pyproject.toml` (setuptools, `sse-convert` entry point, ruff and pytest settings). **A's F2 should replace the pyproject and keep `src/sse_convert`.**
+  - `matfile.py`: one interface over h5py (v7.3) and scipy (MATLAB 5), with the format detected from the header.
+  - `readers.py`: `ShapeData`, `TrackData`, `CellArrayData`, `MorphData` and `stack_per_shape`.
+  - `inspection.py` and `cli.py`: `sse-convert inspect <folder> [--json FILE] [--skip-med] [--skip-morph]`.
+- **Memory bug found and fixed.** The first Experiment 1 run peaked at 704 MB, all of the growth while classifying `Morphframe` fields. Short-lived h5py handles did not help, because HDF5 shares one file object and metadata cache between all handles to the same file and frees it only when the last one closes; the reader's long-lived handle kept it alive. The fix: the v7.3 backend holds no handle and opens one per operation or iteration. Experiment 1's peak fell to 160 MB.
+- **Tests:** 40 pass, and `ruff check` and `ruff format` are clean.
+  - `tests/matwriter.py` writes synthetic MATLAB 5 files (scipy) and v7.3 files (h5py, copying MATLAB's encoding: 512-byte header, transposed arrays, `{real,imag}` compound, `MATLAB_empty`, reference arrays).
+  - `tests/conftest.py` builds a 9-shape folder in three format mixes, with both kinds of empty entry, a merged `Cell_number` and a track split inside an entry.
+  - One known difference between backends, documented in `matfile.py`: scipy returns MATLAB 5 `logical` as `uint8`.
+- `*.egg-info/` was committed by mistake, then removed by amending the local commit. It is now in `.gitignore`, with `__pycache__/`.
+- **Results on the real data.** Both runs exit 0 with every check `ok`. Peak RSS from `/usr/bin/time -v`.
+
+| | Experiment 1 | Experiment 3 |
+|---|---|---|
+| Shapes (`set.SCORE` rows = `point` elements = `BigCellArray` = `cell_indices` = `morphframe`) | 7,845 | 37,818 |
+| `BigCellDataStruct` entries | 186 | 842 |
+| Entries with no frames | 17 (no `Stack_number`) | 6 (with `Stack_number` 52, 62, 63, 79, 79, 101) |
+| Entries with merged `Cell_number` | 46 | 165 |
+| Total frames in `Contours` | 7,845 | 37,818 |
+| Distinct stack labels over shapes (range) | **78** (1-88; 10 labels unused) | 112 (1-114; 2 unused) |
+| Distinct `cell_indices` | 169 | 880 |
+| `cell_indices` boundaries inside entries | 0 | 44 |
+| Shapes in stacks 1-45 / 46-88 | 5,009 / 2,836 | (no groups) |
+| `Morphframe` fields / scalar fields | 30 / 20 | 29 / 19 |
+| `point(i).SCORE` = `set.SCORE(i,:)` | yes | yes |
+| `_med` `SCORE` and `coords_comp` identical to `_slim` | yes | yes |
+| `Contours` concatenated = `BigCellArray` | yes | yes |
+| Contours whole pixels; max coordinate; points per contour | yes; 1,021; 274-2,261 | yes; 1,022; 137-1,139 |
+| **Peak memory** | **161 MB** | **340 MB** (target < 2 GB) |
+| Wall time | 82 s | 6 min 8 s (5 min of it classifying all 1.1 M `Morphframe` elements; `--skip-morph` skips it) |
+
+- Every count in the brief's table is reproduced except the two it had wrong, now corrected: 78 stacks (not 79), and 17 empty entries with 7,845 frames (not 7,879).
+
+### Client questions
+- Drafted six questions only the client can answer: [C-client-questions.md](C-client-questions.md). They cover merged cell numbers, how Experiment 3 tracks relate to cells, units, which measurements to offer, bad frames, and empty tracks. Each has a default, so nothing is blocked. The project owner sends it, or A adds it to the day-5 check-in.
+
+### Open items
+- **F4:** the gaps in `web/schema/SOURCE_FIELDS.md`. Questions 1 and 2 to the client decide the `tracks/index.json` shape.
+- **F5 dry run:** A's brief suggests a 200-shape subset "built with C". Not done. `tests/matwriter.py` can write both formats, so it is a small job when A wants it.
+- **C2** can start from `stack_per_shape`, `TrackData.entries()` and `CellArrayData.cell_indices()`; the checks in `inspection.py` become converter assertions.
+- **`c1-readers` is based on `5c98d06`.** `master` has since gained A's PR #18, which also edits brief A and the plans, so rebase onto `origin/master` before the PR.
+- **Disk:** 9.8 GB free. The two Experiment 3 files added today (13.7 GB together) were needed only for the `_med` check, which now passes. Removing them is the project owner's decision.
