@@ -272,7 +272,7 @@ So `raw.bytes` = 8n + 2n + 4 ΣP_f + padding, and a reader can make typed-array 
 - `format_version` is an integer. **Any change that an existing reader would misread** (a changed layout, dtype, meaning, index base, or a new required key or layer) **increases it**.
 - Within a version, writers may **add** optional keys, optional layers and optional point columns. Readers **ignore keys they do not know**.
 - A reader refuses a bundle with a higher `format_version` than it supports, with a message saying which version of the viewer is needed (R3). It may support several older versions.
-- `dataset.revision` is the data's own version. Hosted bundles live at `<dataset.id>/<dataset.revision>/` and are served with `Cache-Control: immutable` (D13), so a changed dataset gets a new revision, never an overwrite.
+- `dataset.revision` is the data's own version. Hosted bundles live at `<dataset.id>/<dataset.revision>/` and are served with `Cache-Control: immutable` (D13), so a changed dataset gets a new revision, never an overwrite. *Note 2026-12-21: Release 1 opens bundles from the user's disk only, where a bundle folder can have any name and location; this hosted layout applies from Phase 2b (implementation plan §10.3). No format change.*
 
 ## 11. Checks a writer guarantees and a reader may rely on
 
