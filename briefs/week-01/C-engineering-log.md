@@ -168,3 +168,11 @@ Recorded at the user's request, although the check-in belongs to A. The answers 
 
 - I did not edit `A-tech-lead.md` or `A-engineering-log.md`: A's branch `f3-ci` changes both and is not merged, so editing them here would make A's merge conflict. A's checklist item "check-in notes written into the implementation plan" is A's to tick.
 - Feature priorities affect C3 and C4 only in which features to check by hand first. All 19 features are still converted.
+
+### c-notes merged; F4 draft
+- `c-notes` (the C2 merge record and the client's check-in answers) was merged as **PR #23** (2026-12-21 14:52 UTC). The local branch was deleted.
+- **F4 drafted** on branch `f4-bundle-spec`, at the user's request, for A to review: `web/schema/BUNDLE_FORMAT.md`, `manifest.schema.json`, `tracks-index.schema.json` and `groups.schema.json`. It follows plan §5, the client's answers and `SOURCE_FIELDS.md`. Ten choices for A are listed at the end of the spec.
+- **New facts checked for the spec** (every 50th contour, both experiments, 157 and 757 contours): every contour is **closed** (the last point equals the first), traced pixel by pixel (consecutive points differ by at most 1 in x and y), and whole-pixel between 3 and 1,022. So i16 is lossless, and a chain code could shrink the raw contours a lot (to measure in C4).
+- **Golden file:** `export_golden.m` identifies tracks by 1-based `entry_index`, so the bundle's 0-based entry id is `entry_index − 1`. Shape indices in the golden file are also 1-based.
+- **Schema checks:** draft-07, because the ajv in the viewer's tools is 6.15 (draft-07) and Python's `jsonschema` reads it too. A scratch script loaded that ajv from A's worktree (read only) and checked the spec's three JSON examples plus 15 broken or edge variants: all 18 behaved as expected. C3 should add `jsonschema` (MIT) to the converter's development requirements and turn this into a test.
+- I did not edit A's brief: A's branch `f3-ci` changes it.

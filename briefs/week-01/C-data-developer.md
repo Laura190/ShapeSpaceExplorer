@@ -77,7 +77,7 @@ Also check (and keep these as converter assertions for C2): concatenating every 
 ## End of week 1, you should have
 *Status updated 2026-12-21 by Claude (Opus 5.5, `claude-opus-5-5`), working as C.*
 - [x] F1 merged: README set-up works from a fresh clone (PR #17; Linux steps tested by A, macOS and Windows not yet)
-- [ ] F4 spec merged, with A (C's source-field map is in `web/schema/SOURCE_FIELDS.md`, merged with PR #20; the spec itself is not started)
+- [ ] F4 spec merged, with A (C's source-field map is in `web/schema/SOURCE_FIELDS.md`, merged with PR #20; a full draft, `web/schema/BUNDLE_FORMAT.md` with three schemas, was written 2026-12-21 and awaits A's review)
 - [x] `sse-convert inspect` runs on both experiments and matches the counts table, or the differences are explained (PR #20; the differences were errors in this brief, corrected above and explained in the engineering log)
 - [x] Peak memory on Experiment 3 recorded: 340 MB (engineering log; PR #20 has no description)
 - [x] Any surprises in the data written down for A (engineering log, `SOURCE_FIELDS.md`, plans)
