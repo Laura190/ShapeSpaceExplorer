@@ -1,7 +1,7 @@
 # Questions for the client from C (data), week 1
 
 - **Author:** Claude (Opus 5.5, `claude-opus-5-5`), working as C. **Date:** 2026-12-21.
-- **Status:** questions 1-6 sent and **answered by the client on 2026-12-21** (see "Answers"). Follow-up question 7 is a draft, not yet sent.
+- **Status:** questions 1-6 sent and **answered by the client on 2026-12-21** (see "Answers"). Follow-up question 7 sent and **answered on 2026-12-21**: show the frame position.
 - **Why:** reading the data files for tickets C1 and F4 raised questions that only the client can answer. Details are in [C-engineering-log.md](C-engineering-log.md) and `web/schema/SOURCE_FIELDS.md`. Each question says what we will do if we don't hear back, so nothing is blocked.
 - **Needed by:** the day-5 check-in if possible. Questions 1 and 2 shape the bundle format (F4), the rest are needed before the views are built (week 5).
 
@@ -45,12 +45,14 @@
 | 5 | Leave bad frames out for now | Not in the bundle v1 |
 | 6 | Leave empty tracks out | The converter drops and logs them (17 and 6) |
 
-## Follow-up (draft, not sent)
+## Follow-up (sent; answered 2026-12-21)
 
 > **7. Time along a track.** Thanks for the frame interval. One thing it raised: inside a track, the frames are not always consecutive time points. Frames marked bad during inspection were removed from the track, and some tracks start part-way through the movie. For example, one Experiment 3 track has 21 frames, but its bad frames are numbers 57-64. The files don't record which time point a track starts at. So we can't turn "frame 12 of the track" into "55 minutes" reliably. Is it fine for the Track Viewer to show the frame position within the track ("frame 12 of 41") rather than a time in minutes? Or is there another file that records each frame's time point?
 > *If we don't hear back:* we show the frame position and state the 5-minute imaging interval as information about the dataset, not as a time axis.
 
 Facts behind it: `BadFrames` is non-empty for 29 tracks in Experiment 1 (403 frame numbers) and 269 tracks in Experiment 3 (7,320). In `Inspect_Shapes.m` (`getContourInfo`), bad frames are left out of `Contours`.
+
+**Answer to 7 (client, 2026-12-21):** it is fine for the Track Viewer to show just "frame 12 of 41". The Track Viewer shows the frame position within the track and no time axis.
 
 ## Where each answer goes
 

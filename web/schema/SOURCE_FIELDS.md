@@ -77,7 +77,7 @@ The client gave 5 minutes between imaging time points. But frame position within
 - Some lists show a track starting part-way through the movie. For example, Experiment 3 entry 10 (0-based) has 21 frames, and its bad frames are 57-64.
 - The files do not store which time point an entry's first frame is.
 
-So `frame × 5 min` would be wrong for those tracks. Proposal: the Track Viewer shows the frame position ("frame 12 of 41") and the imaging interval as a fact about the dataset, not a time axis. This was asked as a follow-up to the client (question 7).
+So `frame × 5 min` would be wrong for those tracks. **Decided (client, 2026-12-21, question 7):** the Track Viewer shows the frame position within the track ("frame 12 of 41") and no time axis. The calibration's frame interval is kept in the manifest as information about the dataset only.
 
 ### Not carried into the bundle
 
@@ -92,9 +92,9 @@ So `frame × 5 min` would be wrong for those tracks. Proposal: the Track Viewer 
 4. **PerimeterOld dropped,** so both experiments have the same 19 features. Centroid and BoundingBox are dropped too.
 5. **Bad frames are left out** for now.
 6. **Empty entries are dropped** (17 in Experiment 1, 6 in Experiment 3), and the converter logs them.
+7. **Time along a track:** show the frame position ("frame 12 of 41"), not minutes (follow-up question 7).
 
 ## Remaining gaps for the spec
 
 - **The feature list can still differ per dataset** (other users' data), so `features/index.json` stays per bundle, and the viewer must not hard-code names.
-- **Time along a track** (above): waiting for the client's answer to question 7.
 - **Which contour column is x** (C2, against `CellTrackViewer.m`).

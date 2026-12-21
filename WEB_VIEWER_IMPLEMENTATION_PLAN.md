@@ -236,14 +236,14 @@ Each line traces to a client decision in architecture §0.
 
 | # | Question | Ask | Needed by | Blocks |
 |---|---|---|---|---|
-| Q1 | ~~Is frame order within a track chronological?~~ **Resolved 2026-12-18: yes.** Frames within a track are in time order, so array order is used directly. *Added 2026-12-21:* in order but not evenly spaced. Frames removed during inspection (`BadFrames`) leave gaps, and the start time point is not stored, so frame position is not time (follow-up question 7 in `briefs/week-01/C-client-questions.md`) | | | Nothing |
+| Q1 | ~~Is frame order within a track chronological?~~ **Resolved 2026-12-18: yes.** Frames within a track are in time order, so array order is used directly. *Added 2026-12-21:* in order but not evenly spaced. Frames removed during inspection (`BadFrames`) leave gaps, and the start time point is not stored, so frame position is not time. The client agreed (question 7 in `briefs/week-01/C-client-questions.md`): the Track Viewer shows "frame 12 of 41", with no time axis | | | Nothing |
 | Q2 | ~~Who runs `export_golden.m`?~~ **Resolved 2026-12-18: the client (S).** Still open: the run date | S | Week 2 | E7, M2 sign-off |
 | Q3 | Who owns and pays for the hosting account (R2 or an institutional host)? | Client / PI | Week 9 | P2 only; local mode works without it |
 | Q4 | ~~Which browsers?~~ **Resolved 2026-12-18:** Chrome, Edge, Firefox and Safari. Still open: the version window (assumed current and previous major desktop versions) and access to a Mac for Safari testing | S / team | Week 3 (X0) | R4 |
 | Q5 | Are some future datasets restricted? | Client | Before Phase 2 | Access control (architecture D13) |
 | Q6 | ~~Which repo is canonical?~~ **Resolved 2026-12-18:** `cmcb-warwick/ShapeSpaceExplorer` is canonical; all web work is done in the fork `Laura190/ShapeSpaceExplorer` until production ready, then upstreamed (P6) | | | Nothing; P6 needs upstream maintainers' review time |
 | Q7 | ~~GPL "v2 only" or "v2 or later"?~~ **Resolved 2026-12-18: v2 or later.** Apache-2.0 dependencies are allowed (section 3) | | | Nothing |
-| Q8 | ~~Data questions from C1 (merged cells, Experiment 3 tracks, units, features, bad frames, empty tracks)~~ **Resolved 2026-12-21 by the client.** Merged `Cell_number` = one cell; the Track Viewer offers whole `BigCellDataStruct` entries; 0.322 µm/px, 5 min between frames, 1024 × 1024 px images (Experiments 1 and 3; may differ elsewhere); drop PerimeterOld; leave bad frames and empty tracks out. Details: `briefs/week-01/C-client-questions.md`, `web/schema/SOURCE_FIELDS.md` | | | F4 (track ids, calibration); still open: question 7, time along a track |
+| Q8 | ~~Data questions from C1 (merged cells, Experiment 3 tracks, units, features, bad frames, empty tracks)~~ **Resolved 2026-12-21 by the client.** Merged `Cell_number` = one cell; the Track Viewer offers whole `BigCellDataStruct` entries; 0.322 µm/px, 5 min between frames, 1024 × 1024 px images (Experiments 1 and 3; may differ elsewhere); drop PerimeterOld; leave bad frames and empty tracks out. Details: `briefs/week-01/C-client-questions.md`, `web/schema/SOURCE_FIELDS.md` | | | F4 (track ids, calibration); U4 shows the frame position, not time (question 7, also resolved 2026-12-21) |
 
 ### 9.3 Implementation risks
 
