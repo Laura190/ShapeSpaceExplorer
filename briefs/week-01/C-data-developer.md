@@ -1,5 +1,7 @@
 # Week 1 brief: C, data / Python developer (half-time)
 
+> **Updated 2026-12-21** by Claude (Opus 5.5, `claude-opus-5-5`), working as C: Node 24 LTS and Python 3.12 replace Node 20 and Python 3.10; Experiment 3 now has all six files; free disk is about 9.8 GB. Reasons and the work done so far are in [C-engineering-log.md](C-engineering-log.md).
+
 **Your week in one line:** make the toolchain reproducible, agree the bundle format with A, and get Python reading every input file of both experiments.
 
 Tickets: **F1**, **F4** (with A), and the first half of **C1**. These are defined in `WEB_VIEWER_IMPLEMENTATION_PLAN.md` §6 (M0, M1). That is about 2.5 days of your time; C1 finishes in week 2.
@@ -15,15 +17,15 @@ Tickets: **F1**, **F4** (with A), and the first half of **C1**. These are define
 | How MATLAB loads the files | `3-ShapeFeatures/CellTrackViewer.m` (`open_ClickedCallback`, line 261 onwards); `3-ShapeFeatures/generateShapeFeature.m` |
 | Experiment 1 (development set) | CAMDU development machine: `/home/camdu/Documents/sse_example_data/experiment1/extracted/` |
 | Experiment 3 (scale target) | CAMDU development machine: `/home/camdu/Documents/sse_example_data/experiment 3/extracted/` (the folder name has a space; quote it) |
-| Public source of both | `https://zenodo.org/records/14999396` (CC BY 4.0): `experiment1_SSEresults.zip` 1.9 GB, md5 `fc039a4b47539447d47140d90a62da62`; `experiment3_SSEresults.zip` 19.2 GB, md5 `eb9a5a165166c0ec05fd6c01d9e26430`. Both zips have been deleted from the development machine |
+| Public source of both | `https://zenodo.org/records/14999396` (CC BY 4.0): `experiment1_SSEresults.zip` 1.9 GB, md5 `fc039a4b47539447d47140d90a62da62`; `experiment3_SSEresults.zip` 19.2 GB, md5 `eb9a5a165166c0ec05fd6c01d9e26430`. Both zips have been deleted from the development machine; the extracted files remain |
 
 ### The input files
 
 | File | Experiment 1 | Experiment 3 | Read with |
 |---|---|---|---|
 | `CellShapeData_slim.mat` | v7.3 (HDF5), 303 MB | v7.3 (HDF5), 5.7 GB | `h5py` |
-| `CellShapeData_med.mat` | v7.3, 442 MB | not extracted | `h5py` (only to compare with slim) |
-| `CellShapeData.mat` | v7.3, 1.1 GB | deleted | not needed |
+| `CellShapeData_med.mat` | v7.3, 442 MB | v7.3, 6.4 GB (added 2026-12-21) | `h5py` (only to compare with slim) |
+| `CellShapeData.mat` | v7.3, 1.1 GB | v7.3, 7.3 GB (added 2026-12-21) | not needed |
 | `BigCellDataStruct.mat` | v7.3, 54 MB | **MATLAB 5.0**, 14 MB | `h5py` / `scipy.io.loadmat` |
 | `Bigcellarrayandindex.mat` | v7.3, 54 MB | **MATLAB 5.0**, 14 MB | `h5py` / `scipy.io.loadmat` |
 | `Morphframe.mat` | v7.3, 495 MB, 30 fields | v7.3, 1.7 GB, 29 fields | `h5py` |
@@ -31,15 +33,15 @@ Tickets: **F1**, **F4** (with A), and the first half of **C1**. These are define
 Detect the format from the first bytes of each file: the header text starts with `MATLAB 7.3 MAT-file` or `MATLAB 5.0 MAT-file`. `h5py.is_hdf5()` also works.
 
 ## Constraints on the development machine
-- **Disk:** about 5.9 GB free. Never extract more of Experiment 3, never write intermediate copies, and use `pip install --no-cache-dir`.
+- **Disk:** about 9.8 GB free (2026-12-21). Never extract more of Experiment 3, never write intermediate copies, and install packages without a download cache (`uv ... --no-cache`).
 - **RAM:** 7 GB. **Never read `set.Long_D`.** It holds 715,081,653 values in Experiment 3 (about 5.7 GB). Open the file lazily with `h5py` and read only the datasets you need. Target peak RSS: under 2 GB on Experiment 3. Measure it with `/usr/bin/time -v` or `tracemalloc`.
-- The machine has Python 3.10.12 and **no Node.js and no h5py** yet (that is F1).
+- The machine has system Python 3.10.12 and **no Node.js and no h5py** yet (that is F1). F1 adds Python 3.12 alongside it with `uv`, leaving the system Python untouched.
 
 ## Day by day
 
 ### Day 1 (half day): F1 toolchain
-- Install Node 20 LTS (for example with `nvm`, in your user account, with no system changes).
-- Create a Python 3.10 venv at `web/converter/.venv` with `numpy`, `h5py`, `scipy`, `scikit-image`, `pytest`, `ruff`. Record the exact versions in `web/converter/requirements-dev.txt`. A moves them into `pyproject.toml` in F2.
+- Install Node 24 LTS in your user account, with no system changes: the official tarball checked against `SHASUMS256.txt`, or `nvm`. (Changed from Node 20 on 2026-12-21; Node 20 is past end of life.)
+- Install Python 3.12 with `uv` (`uv python install 3.12`). Create a Python 3.12 venv at `web/converter/.venv` (changed from 3.10 on 2026-12-21) with `numpy`, `h5py`, `scipy`, `scikit-image`, `pytest`, `ruff`. Record the exact versions in `web/converter/requirements-dev.txt`. A moves them into `pyproject.toml` in F2.
 - Write the "Set-up" section of `web/README.md`: from a fresh clone to running tests, on Linux, macOS and Windows.
 - **Done when:** someone else can follow the README from a fresh clone. Ask A to try it.
 
@@ -70,7 +72,7 @@ Write `web/schema/BUNDLE_FORMAT.md` together, from implementation plan §5. Your
 | Shapes in stacks 1-45 / 46-88 | 5,009 / 2,836 | (no groups) |
 | `Morphframe` fields | 30 | 29 |
 
-Also check (and keep these as converter assertions for C2): concatenating every entry's `Contours` in order reproduces `BigCellArray` exactly. On Experiment 1, check whether `CellShapeData_med.mat` and `CellShapeData_slim.mat` have identical `SCORE` and `coords_comp`.
+Also check (and keep these as converter assertions for C2): concatenating every entry's `Contours` in order reproduces `BigCellArray` exactly. Check whether `CellShapeData_med.mat` and `CellShapeData_slim.mat` have identical `SCORE` and `coords_comp`, on Experiment 1 and (now that its `_med` file exists) on Experiment 3.
 
 ## End of week 1, you should have
 - [ ] F1 merged: README set-up works from a fresh clone
