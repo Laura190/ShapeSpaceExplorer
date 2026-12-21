@@ -82,7 +82,7 @@ Agenda: F5 run date and any questions about it; who has a Mac for Safari testing
 
 ## End of week 1, you should have
 - [x] Plans on the fork's `master`; M0 and M1 issues created (2026-12-21)
-- [ ] F2 merged (PR #22, 2026-12-21); F3 merged (PR #24, all four checks, green on GitHub; waiting for merge)
-- [ ] F4 spec merged
+- [x] F2 merged (PR #22, 2026-12-21); F3 merged (PR #24, 2026-12-21, all four checks)
+- [ ] F4 spec merged (C's draft is PR #25; A reviewed it on 2026-12-21: approve after six small changes, see [A-review-F4.md](A-review-F4.md))
 - [x] F5 script and run guide sent to the client, with a run date agreed (*done early:* the client ran it on 2026-12-21; output in the data folder)
-- [ ] Check-in notes written into the implementation plan
+- [x] Check-in notes written into the implementation plan (C recorded the client's written answers in §9.2 with PR #23; A added the remaining open questions as Q9-Q12, 2026-12-21)
