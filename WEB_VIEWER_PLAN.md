@@ -1,7 +1,7 @@
 # ShapeSpaceExplorer web viewer: architecture plan
 
 - **Author:** Claude, model Claude Sonnet 5.5 (`claude-sonnet-5-5`), acting as software architect for the project team.
-- **Date:** first drafted 2026-12-17; this version (v4) 2026-12-18.
+- **Date:** first drafted 2026-12-17; this version (v4) 2026-12-18. **Updated 2026-12-21** by Claude (Opus 5.5, `claude-opus-5-5`) as developer C: Experiment 3 files on disk and free disk (§2, §5). Reasons are in `briefs/week-01/C-engineering-log.md`.
 - **Status:** draft for review. Nothing in this plan has been implemented. Statements about third-party limits (GitHub, Cloudflare, Zenodo, browser APIs) come from general knowledge, not from checking current documentation, and are marked "verify" where it matters.
 
 Goal: let the client explore ShapeSpaceExplorer results in a web browser, shared remotely, without running MATLAB, with the option of using only data on the user's own computer. Longer term: move the whole pipeline out of MATLAB.
@@ -46,7 +46,7 @@ Goal: let the client explore ShapeSpaceExplorer results in a web browser, shared
 
 Source: https://zenodo.org/records/14999396 (CC BY 4.0). `experiment1_SSEresults.zip` (1.9 GB, md5 `fc039a4b47539447d47140d90a62da62`) is the dev dataset: siKif1C stacks 1-45, siControl stacks 46-88. `experiment3_SSEresults.zip` (19.2 GB, md5 `eb9a5a165166c0ec05fd6c01d9e26430`, checked against the local copy, untreated RPE) is the scale target: 37,818 shapes in 842 track entries across stacks 1-114 (measured from its two small files; the large files are not yet opened). Experiment 3 is untreated RPE cells, so it has no siKif1C/siControl split.
 
-Local copies (outside the repo; must not be committed): Experiment 1 extracted in `/home/camdu/Documents/sse_example_data/experiment1/extracted/`; Experiment 3 zip in `/home/camdu/Documents/sse_example_data/experiment 3/`, with `Bigcellarrayandindex.mat`, `BigCellDataStruct.mat`, `CellShapeData_slim.mat` (5.7 GB) and `Morphframe.mat` (1.7 GB, 29 fields, v7.3, 37,818 entries) extracted to its `extracted/` folder (sizes match the zip listing). The full `CellShapeData.mat` was deleted as redundant, and `CellShapeData_med.mat` was never extracted. Free disk is about 5 GB.
+Local copies (outside the repo; must not be committed): Experiment 1 extracted in `/home/camdu/Documents/sse_example_data/experiment1/extracted/`; Experiment 3 zip in `/home/camdu/Documents/sse_example_data/experiment 3/`, with `Bigcellarrayandindex.mat`, `BigCellDataStruct.mat`, `CellShapeData_slim.mat` (5.7 GB) and `Morphframe.mat` (1.7 GB, 29 fields, v7.3, 37,818 entries) extracted to its `extracted/` folder (sizes match the zip listing). The zip itself has since been deleted. *Updated 2026-12-21:* `CellShapeData.mat` (7.3 GB) and `CellShapeData_med.mat` (6.4 GB), both v7.3, have been added to that folder, so Experiment 3 now has all six files. Free disk on the development machine is about 9.8 GB (measured 2026-12-21).
 
 **The two experiments use different MATLAB file formats.**
 
@@ -202,7 +202,7 @@ So the supported route for raw Zenodo data is **download, convert on the user's 
 
 ## 5. Risks
 
-- **Mixed file formats and limited disk.** Experiment 3's index files are MATLAB 5-format and its large files are HDF5; the converter must handle both. The development machine has about 0.5 GB of free disk and 7 GB of RAM, which is enough to read the HDF5 files lazily but not to extract more of Experiment 3 or to write large intermediate outputs. Mitigation: have the converter read straight from the extracted files and write only the compact bundle; free disk or use an external drive for the remaining files.
+- **Mixed file formats and limited disk.** Experiment 3's index files are MATLAB 5-format and its large files are HDF5; the converter must handle both. The development machine has about 9.8 GB of free disk (2026-12-21) and 7 GB of RAM, which is enough to read the HDF5 files lazily but not to extract more of Experiment 3 or to write large intermediate outputs. Mitigation: have the converter read straight from the extracted files and write only the compact bundle; free disk or use an external drive for the remaining files.
 - **Hosting limits** of GitHub Pages rule out the data (D13).
 - **Data confidentiality:** a public bucket is readable by anyone with the URL. Local mode (R4) mitigates this for sensitive data.
 - **Fidelity:** the average-shape port must match MATLAB, and especially so if outlines are quantised or reduced.

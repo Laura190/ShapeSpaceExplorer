@@ -1,0 +1,23 @@
+# Converter development environment, Python 3.12.
+# Author: Claude (Opus 5.5, claude-opus-5-5), 2026-12-21.
+# Exact versions installed on the CAMDU development machine on 2026-12-21 (ticket F1).
+# A moves the direct dependencies into pyproject.toml in F2.
+#
+# Direct dependencies
+h5py==3.16.0
+numpy==2.5.5
+pytest==9.2.0
+ruff==0.17.8
+scikit-image==0.26.0
+scipy==1.18.1
+#
+# Pulled in by the packages above (pinned for a reproducible environment)
+imageio==2.39.0
+iniconfig==2.3.1
+lazy-loader==0.6
+networkx==3.7
+packaging==26.4
+pillow==13.0.0
+pluggy==1.7.0
+pygments==2.21.0
+tifffile==2026.12.12

@@ -1,5 +1,7 @@
 # Week 1 brief: A, tech lead / front-end
 
+> **Updated 2026-12-21** by Claude (Opus 5.5, `claude-opus-5-5`), working as C: the toolchain is now **Node 24 LTS and Python 3.12** (target these in F2 and F3); Experiment 3 now has all six files; free disk is about 9.8 GB. Reasons are in [C-engineering-log.md](C-engineering-log.md).
+
 **Your week in one line:** get the repo ready for everyone to work in (scaffold and CI), agree the bundle format with C, and get the MATLAB reference script to the client by day 4.
 
 Tickets: **F2**, **F3**, **F4** (with C), **F5**. These are defined in `WEB_VIEWER_IMPLEMENTATION_PLAN.md` §6 (M0). That is about 5.25 days of work in a 5-day week, so if anything slips, let the licence-report part of F3 move to week 2. F5 must not slip, because the client needs it on day 4.
@@ -15,9 +17,9 @@ Tickets: **F2**, **F3**, **F4** (with C), **F5**. These are defined in `WEB_VIEW
 | Current `.gitignore` | `.gitignore` at the repo root (only `*.asv`, `*.dv`, `docs/_site/*`) |
 | MATLAB code F5 reuses | `4-Shape_Averaging/shapemean.m`; `4-Shape_Averaging/InteractiveShapeSlicer.m` (`getCenterCoordinate`, lines 366-380); `4-Shape_Averaging/SpaceSlicer.m` (`slicey_magoo` 457+, `compSliceGrouping` 501-513, `calculateAllHistos` 431-452, display normalisation 484-489); `3-ShapeFeatures/CellTrackViewer.m` (`calculateGravityTrackFrom`, 151-170); `Utilities/getIndicesForGroup.m`; FFT field formulas in `BAM/BAM_DM_frame.m` lines 11-15 |
 | Experiment 1 data (development set, 7,845 shapes) | On the CAMDU development machine: `/home/camdu/Documents/sse_example_data/experiment1/extracted/` (all six `.mat` files, all MATLAB v7.3). Elsewhere: `experiment1_SSEresults.zip` from `https://zenodo.org/records/14999396` (1.9 GB, md5 `fc039a4b47539447d47140d90a62da62`) |
-| Experiment 3 data (scale target, 37,818 shapes) | On the CAMDU development machine: `/home/camdu/Documents/sse_example_data/experiment 3/extracted/` (note the space in `experiment 3`). The zip has been deleted from that machine; elsewhere: `experiment3_SSEresults.zip` from the same Zenodo record (19.2 GB) |
+| Experiment 3 data (scale target, 37,818 shapes) | On the CAMDU development machine: `/home/camdu/Documents/sse_example_data/experiment 3/extracted/` (note the space in `experiment 3`). The zip has been deleted from that machine, but all six files are extracted (`CellShapeData.mat` and `CellShapeData_med.mat` were added on 2026-12-21); elsewhere: `experiment3_SSEresults.zip` from the same Zenodo record (19.2 GB) |
 
-**Disk warning:** the development machine has about 5.9 GB free. Do not extract or copy more data onto it.
+**Disk warning:** the development machine has about 9.8 GB free (2026-12-21). Do not extract or copy more data onto it.
 
 ## Day by day
 
@@ -46,7 +48,7 @@ web/
 
 ### Day 3: F3 CI, and F4 with C
 - `.github/workflows/ci.yml`, triggered on PRs and on pushes to `master`, with four jobs:
-  - **converter:** ruff and pytest on Python 3.10.
+  - **converter:** ruff and pytest on Python 3.12 (changed from 3.10 on 2026-12-21). Install the pinned versions from `web/converter/requirements-dev.txt` until F2 moves them into `pyproject.toml`.
   - **viewer:** eslint, `tsc --noEmit`, Vitest, and Playwright on Chromium, Firefox and WebKit.
   - **large-file guard:** fails if any tracked file is over 5 MB, except under `web/fixtures/`.
   - **licence report:** for example `license-checker` for npm and `pip-licenses` for Python. Allow-list: MIT, BSD-2-Clause, BSD-3-Clause, ISC, 0BSD, Apache-2.0, Python-2.0 / PSF, MPL-2.0. Anything else fails the job. This can move to week 2.

@@ -3,6 +3,7 @@
 - **Companion to:** [WEB_VIEWER_PLAN.md](WEB_VIEWER_PLAN.md) (architecture v4). That document says *what* we build and *why*; this one says *how*, *in what order*, *who*, and *how we know it is done*.
 - **Author:** Claude (Opus 5.5, `claude-opus-5-5`), acting as technical lead.
 - **Date:** 2026-12-18. **Status:** draft for team review. Nothing is implemented yet.
+- **Updated 2026-12-21** by Claude (Opus 5.5, `claude-opus-5-5`) as developer C: Node 24 LTS and Python 3.12 replace Node 20 and Python 3.10 (§3, F1); Experiment 3 files and free disk (G8, §9.3, §10.1). Reasons are in `briefs/week-01/C-engineering-log.md`.
 - **Scope:** Phase 0 (spike) and Phase 1 (Release 1) of the architecture plan. Phases 2-3 are sketched only at the end.
 
 ---
@@ -31,7 +32,7 @@ Before planning tickets I checked the architecture plan against the MATLAB tools
 | G5 | **The BAM FFT fields can be recomputed in the browser.** `sum_curve`, `fft_conj` and `fft_flip` come from `coords_comp` with three one-line formulas. Experiment 3's slim file does not contain them. | `BAM/BAM_DM_frame.m:11-15` | Drop them from the bundle for both experiments (as the architecture plan intends). Recompute per shape in the worker: one 512-point FFT pair, negligible cost. |
 | G6 | **Slice binning has exact edge semantics**: `bounds = linspace(min, max, n+1)` over the projection, and a shape goes to bin *i* when `proj > bounds(i)`. The minimum falls in bin 1. | `SpaceSlicer.m:501-513` | Port exactly. Golden-test the bin membership, not only the averages. |
 | G7 | **Groups come from a `groups.mat` file** (named lists of stacks) made by a MATLAB GUI. It is not in the Zenodo data. | `SpaceSlicer.m:97-130`, `Run_SpaceSlicer.m:33-40` | Groups become a bundle layer (`groups.json`), set by a converter option or edited in the app. Experiment 1 defaults: siKif1C = stacks 1-45, siControl = stacks 46-88. |
-| G8 | **This machine's environment does not match the plan's assumptions.** There is no Node.js and no `h5py` installed. Free disk is **5.2 GB** (architecture plan §5 says about 0.5 GB, §2 says about 5 GB). The Experiment 3 zip is no longer on disk; only the four extracted files remain (`CellShapeData_slim.mat` 5.7 GB, `Morphframe.mat` 1.7 GB and the two small index files). | `df`, `ls ../sse_example_data` on 2026-12-18 | Ticket F1 sets up the toolchain. The converter must stream its output and never stage intermediate files. Experiment 3 features are feasible now, because `Morphframe.mat` is already extracted. |
+| G8 | **This machine's environment does not match the plan's assumptions.** There is no Node.js and no `h5py` installed. Free disk is **5.2 GB** (architecture plan §5 says about 0.5 GB, §2 says about 5 GB). The Experiment 3 zip is no longer on disk; only the four extracted files remain (`CellShapeData_slim.mat` 5.7 GB, `Morphframe.mat` 1.7 GB and the two small index files). | `df`, `ls ../sse_example_data` on 2026-12-18 | Ticket F1 sets up the toolchain. The converter must stream its output and never stage intermediate files. Experiment 3 features are feasible now, because `Morphframe.mat` is already extracted. *Update 2026-12-21:* F1 installed Node 24 and Python 3.12 (§3). `CellShapeData.mat` (7.3 GB) and `CellShapeData_med.mat` (6.4 GB) were added to Experiment 3's folder, so it now has all six files. Free disk is about 9.8 GB. |
 
 Two smaller points:
 
@@ -45,8 +46,8 @@ These turn the architecture plan's open choices into defaults. Each can be revis
 | Area | Default | Why |
 |---|---|---|
 | Repo layout | `web/converter` (Python), `web/viewer` (TypeScript), `web/schema` (format spec), `web/validation` (MATLAB golden scripts and harness), `web/fixtures` (small test bundle) | One repo, so the format spec, converter and viewer change in the same PR |
-| Python | 3.10+, `numpy`, `h5py`, `scipy`, `pytest`, `ruff`; packaged with `pyproject.toml` | Matches architecture D2; 3.10 is what this machine has |
-| Front-end build | Node 20 LTS, npm, Vite, TypeScript `strict` | Architecture 3.3 |
+| Python | **3.12** (installed per user with `uv`), `numpy`, `h5py`, `scipy`, `pytest`, `ruff`; packaged with `pyproject.toml` | Matches architecture D2. Changed from 3.10 on 2026-12-21: 3.10 reached end of life in October 2026, and current numpy and scipy need 3.11 or later |
+| Front-end build | **Node 24 LTS**, npm, Vite, TypeScript `strict` | Architecture 3.3. Changed from Node 20 on 2026-12-21: Node 20 reached end of life on 2026-04-30 |
 | UI framework | **Preact + signals** (about 4 KB) | Small, React-like and familiar, with fine-grained updates for shared selection state. Rejected: React (heavier for what we need), no framework (four linked views need a state model) |
 | Scatter | **regl-scatterplot** (MIT), with **deck.gl** (MIT) as the bake-off alternative | regl-scatterplot has a built-in lasso and handles about a million points. Decide in V1 |
 | Other charts | D3 (ISC) and SVG | Architecture D7 |
@@ -114,7 +115,7 @@ Estimates are in developer-days (d) and do not include contingency. "Done when" 
 
 | ID | Ticket | Owner | Est. | Depends on | Done when |
 |---|---|---|---|---|---|
-| F1 | Toolchain: Node 20 LTS, a Python venv with `h5py`, `scipy`, `numpy`, `scikit-image`; documented in `web/README.md` | C | 0.5 | | Fresh clone to running tests by following the README |
+| F1 | Toolchain: Node 24 LTS, Python 3.12 (via `uv`), a venv with `h5py`, `scipy`, `numpy`, `scikit-image`; documented in `web/README.md` | C | 0.5 | | Fresh clone to running tests by following the README |
 | F2 | Scaffold `web/converter` (pyproject, ruff, pytest) and `web/viewer` (Vite, TS strict, ESLint, Vitest, Playwright) | A | 1 | F1 | `npm test` and `pytest` run, with placeholder tests |
 | F3 | CI on GitHub Actions: lint and test both halves, the large-file guard and the dependency licence report (allow-list in section 3); no real data in CI | A | 1.5 | F2 | Red/green shown on a PR; a test dependency with a disallowed licence fails the build |
 | F4 | Bundle format v1 spec and manifest JSON Schema (section 5 in full) | A + C | 1.5 | | Reviewed and merged; versioned |
@@ -248,7 +249,7 @@ Each line traces to a client decision in architecture §0.
 |---|---|---|---|
 | Golden outputs come late (the client runs them around their own work) | Medium | Fidelity can't be signed off | Agree the run date with S in week 1; make F5 one call with a run guide and a toolbox check; send it on day 4; meanwhile validate against a numpy port written straight from the `.m` files (reviewed line by line), and swap in MATLAB when available |
 | The O(n²) medoid is too slow on large selections | Medium | Explorer feels stuck | Worker with progress; beyond about 20k points use a sampled medoid labelled approximate, confirmed with S; or a grid-accelerated exact medoid |
-| Converter memory or disk on the 7 GB / 5.2 GB machine | Medium | Can't build the Experiment 3 bundle | Stream per chunk; never hold all outlines; output (about 160 MB) fits; external drive as fallback |
+| Converter memory or disk on the 7 GB RAM / 9.8 GB free disk machine (disk as of 2026-12-21) | Medium | Can't build the Experiment 3 bundle | Stream per chunk; never hold all outlines; output (about 160 MB) fits; external drive as fallback |
 | Scatter library falls short on lasso or recolour performance | Low | Re-work in U2 | Decided by measurement in V1 before views are built |
 | Pages shared with Jekyll breaks the docs site | Low | Docs outage | Build both in one workflow; preview deploy on a branch first |
 | Local-folder support differs across browsers | High (certain for Firefox and Safari) | Folder opening is less convenient in Firefox and Safari | `webkitdirectory` plus drag-and-drop tested in L1; the user guide recommends Chrome or Edge for large local bundles |
@@ -259,7 +260,7 @@ Each line traces to a client decision in architecture §0.
 
 ### 10.1 Edits to make to the architecture plan (v5)
 
-1. §2 and §5: correct free disk to about 5.2 GB, and record that the Experiment 3 zip has been removed (extracted files only).
+1. §2 and §5: correct free disk to about 5.2 GB, and record that the Experiment 3 zip has been removed (extracted files only). *Done 2026-12-21, with the newer figures:* free disk about 9.8 GB, and Experiment 3 now has all six files.
 2. §3.1 `tracks`: raw image-space contours plus a precomputed centre of mass (G1).
 3. §3.2: reference-shape rules per view, and slicer display normalisation (G2, G3).
 4. §3.5: separate *streamed compute* (download-limited) from the *display cache* (RAM-limited); replace the exact-average cap with a download warning (G4).

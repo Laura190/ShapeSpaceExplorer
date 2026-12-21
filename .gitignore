@@ -1,3 +1,10 @@
 *.asv
 *.dv
 docs/_site/*
+*.mat
+bundles/
+node_modules/
+.venv/
+web/viewer/dist/
+playwright-report/
+test-results/
