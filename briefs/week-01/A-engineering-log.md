@@ -10,6 +10,7 @@
 |---|---|---|---|
 | 2026-12-21 | **The project owner does all pushing and opens the PRs.** A (Claude) prepares local commits and branches only. | Project owner | This log |
 | 2026-12-21 | **The `.gitignore` additions moved from F2 to F1.** C's F1 added exactly the seven lines the brief gives for F2. F2 adds only `__pycache__/` (see the F1 review). | C did it; A agrees | Brief A (where-things-are table, day 2) |
+| 2026-12-21 | **The team's data folder is the local folder `/home/camdu/Documents/sse_example_data/` on the development machine**, not a shared drive. The client cannot reach it, so they send `golden_exp1.json` to A, who puts it in `golden/` there with its sha256. B and C use the data on the development machine. | Project owner | Brief A (day 1 status), brief S (F5 hand-back), implementation plan F5 "Done when" and header, `A-client-checkin-day5.md` |
 | 2026-12-21 | **Issues turned on in the fork** (GitHub leaves them off on forks) so the M0/M1 issues could be created (#3-#16). | Project owner | This log; `A-issues-M0-M1.md` |
 | 2026-12-21 | **F5 adds the 5×5 grid-square averages** (`writeAvgShape`, `SpaceSlicer.m:248-290`) and **does not compare `_med` with `_slim`**. | Project owner | Recorded here; brief A, F5 and implementation plan F5 are edited when F5 is written |
 
@@ -50,5 +51,6 @@
 - With the project owner's OK, the remote `f1-toolchain` branch was deleted (`gh api -X DELETE .../git/refs/heads/f1-toolchain`; GitHub can restore it from PR #17). The **local** `f1-toolchain` branch is still there: it is checked out in the main folder, where C's session is working, so it can only be deleted once that folder is on another branch (`git branch -d f1-toolchain`).
 - `a-week1` rebased onto `origin/master` (`6feae28`) with no conflicts.
 - Day-5 client check-in: booked by the project owner.
-- Shared data folder: **`sse-example-data`**, set up by the project owner. It is not on the development machine (the local data folder there is `/home/camdu/Documents/sse_example_data`, with underscores, and is not shared). `golden_exp1.json` and its sha256 go into it.
+- Shared data folder: the project owner named it `sse-example-data`, then confirmed they meant the **local folder `/home/camdu/Documents/sse_example_data/`** on the development machine. See the correction below.
 - Pushing `a-week1`: it is checked out in A's worktree, so it cannot be checked out in the main folder too, but it can be pushed without checking it out: `git push origin a-week1`.
+- **Correction (same day):** the project owner meant the local data folder `/home/camdu/Documents/sse_example_data/`, not separate shared storage. The client cannot reach a folder on the development machine, so F5's hand-back changes: the client sends `golden_exp1.json` to A, and A saves it as `sse_example_data/golden/golden_exp1.json` with `golden_exp1.json.sha256` next to it. Brief S, the implementation plan's F5 "Done when" and the invitation text are updated. Issue #7 on GitHub still says "shared drive"; read that as this folder.

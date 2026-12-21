@@ -16,7 +16,7 @@
 > 1. agree a date in week 2 for you to run the MATLAB reference script (`export_golden.m`). I'll send it with a one-page run guide on [day 4 date]. It needs MATLAB with the Statistics and Machine Learning Toolbox and the Image Processing Toolbox, about 2 GB of free memory, and under 30 minutes on a normal laptop;
 > 2. go through a few questions about browsers, groups and hosting (listed below), so you can think about them beforehand.
 >
-> I've also set up a shared folder, `sse-example-data`, for the files we exchange. The script's output, `golden_exp1.json`, goes there, not into git.
+> When the script has finished, please send me its output file, `golden_exp1.json` (a few MB), by email or however you usually send me files. I'll keep it with the team's data.
 >
 > Thanks,
 > [A]
