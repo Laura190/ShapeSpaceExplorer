@@ -2,7 +2,8 @@
 
 - **Author:** Claude (Opus 5.5, `claude-opus-5-5`), working as A. **Date:** 2026-12-21.
 - **Why:** plan §9.2 Q9. The client agreed to create the temporary bucket that ticket H1 needs in week 3. This message tells them exactly what to set up.
-- **Status:** draft for the project owner to send. Fill in the bracketed parts first.
+- **Status: withdrawn 2026-12-21, do not send.** The project owner decided that Release 1 uses local data only, so H1 no longer needs a bucket (plan Q9). Kept for Phase 2b (hosted datasets, implementation plan §10.3). If it was already sent, tell the client it is not needed for now. Before reusing it: Experiment 3's bundle is about 215 MB, not about 160 MB (total about 270 MB per conversion), and production needs a custom domain because `r2.dev` is for testing only. *Updated by Claude (Opus 5.5, `claude-opus-5-5`) as technical lead.*
+- **Original status:** draft for the project owner to send. Fill in the bracketed parts first.
 
 ---
 

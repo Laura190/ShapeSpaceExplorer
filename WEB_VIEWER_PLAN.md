@@ -1,7 +1,7 @@
 # ShapeSpaceExplorer web viewer: architecture plan
 
 - **Author:** Claude, model Claude Sonnet 5.5 (`claude-sonnet-5-5`), acting as software architect for the project team.
-- **Date:** first drafted 2026-12-17; this version (v4) 2026-12-18. **Updated 2026-12-21** by Claude (Opus 5.5, `claude-opus-5-5`) as developer C: Experiment 3 files on disk and free disk (§2, §5); later the same day, corrections from opening the files: the empty entries, `Cell_number` lists, and where the FFT fields are (§2, §2.1); then the client's answers on tracks, calibration and frame timing (§2.2). Reasons are in `briefs/week-01/C-engineering-log.md`. Also 2026-12-21, by Claude (Opus 5.5, `claude-opus-5-5`), working as C: the client's answers on browsers, groups, hosting and future datasets (§6, D13).
+- **Date:** first drafted 2026-12-17; this version (v4) 2026-12-18. **Updated 2026-12-21** by Claude (Opus 5.5, `claude-opus-5-5`) as developer C: Experiment 3 files on disk and free disk (§2, §5); later the same day, corrections from opening the files: the empty entries, `Cell_number` lists, and where the FFT fields are (§2, §2.1); then the client's answers on tracks, calibration and frame timing (§2.2). Reasons are in `briefs/week-01/C-engineering-log.md`. Also 2026-12-21, by Claude (Opus 5.5, `claude-opus-5-5`), working as C: the client's answers on browsers, groups, hosting and future datasets (§6, D13). Also 2026-12-21, by Claude (Opus 5.5, `claude-opus-5-5`) as technical lead: **Release 1 is local data only** (project owner's decision); hosted datasets move to a new Phase 2b after the viewer works (§0, §3, §3.4-3.6, §4, §6, D13, D15).
 - **Status:** draft for review. Nothing in this plan has been implemented. Statements about third-party limits (GitHub, Cloudflare, Zenodo, browser APIs) come from general knowledge, not from checking current documentation, and are marked "verify" where it matters.
 
 Goal: let the client explore ShapeSpaceExplorer results in a web browser, shared remotely, without running MATLAB, with the option of using only data on the user's own computer. Longer term: move the whole pipeline out of MATLAB.
@@ -11,7 +11,7 @@ Goal: let the client explore ShapeSpaceExplorer results in a web browser, shared
 | Question | Answer | Consequence |
 |---|---|---|
 | One-off converter acceptable? | Yes | Python converter (D2) |
-| Local only, or shared remotely? | Shared remotely, **and** users must be able to use local data without uploading it | Static hosting (D9, D13) plus a local-data mode (D15) |
+| Local only, or shared remotely? | Shared remotely, **and** users must be able to use local data without uploading it | Static hosting (D9, D13) plus a local-data mode (D15). *Changed 2026-12-21 (project owner):* **Release 1 is local data only**; the app is on Pages, data is opened from the user's disk. Hosted datasets come in Phase 2b, once the viewer works (§4) |
 | Release 1 views | Scatter with brushing, Space Slicer, Cell Track Viewer: all most important | Track viewer is in Phase 1 |
 | Scale | Experiment 3 has 37,818 shapes (measured) and must work; Experiment 1 (7,845 shapes) is the test set | Scale is a design constraint from day one |
 | Point table | Must always be loadable whole | Design rule R1 below |
@@ -103,7 +103,7 @@ Two consequences: the whole point table is tiny, and even all outlines would be 
 MATLAB analysis folder (.mat: mostly v7.3 HDF5, small index files in older MATLAB 5 format)
   -> converter (Python, one-off; runs on a user's PC or ours)
   -> dataset bundle: manifest.json + binary files (point table whole, outlines in chunks)
-  -> served from: (a) a CDN / object store, or (b) the user's own disk
+  -> served from: (a) a CDN / object store [Phase 2b], or (b) the user's own disk [Release 1]
   -> static web app on GitHub Pages (code only) reads the bundle from (a) or (b)
 ```
 
@@ -133,6 +133,8 @@ Static single-page app, TypeScript plus Vite.
 
 ### 3.4 Hosting (see D13)
 
+*Changed 2026-12-21:* Release 1 uses only the first and last bullets. Published datasets on object storage are Phase 2b (implementation plan §10.3).
+
 - **App (HTML/JS/CSS):** GitHub Pages.
 - **Published datasets (converted bundles):** object storage + CDN with CORS, recommended Cloudflare R2. Option to test in Phase 0: serving bundles directly from a new Zenodo record (verify CORS, range requests and rate limits before relying on it).
 - **User's own data:** read from local disk by the app in the browser; never uploaded (3.6).
@@ -157,7 +159,7 @@ So at Experiment 3 scale the GPU is not the constraint: the scatter needs under 
 | Limit | Default | Behaviour |
 |---|---|---|
 | Outline RAM budget | 100 MB (about 25,000 outlines), 50 MB if `navigator.deviceMemory` reports 4 GB or less | Chunks are cached with least-recently-used eviction, so memory stays bounded however long the session runs |
-| Warn before fetching | More than 50 MB of new network transfer, or a request that would use more than half the remaining RAM budget | Dialog: "This selection needs about **X MB to download** and **Y MB of browser memory** (you have about Z MB budget). Continue / use a sample / cancel" |
+| Warn before fetching | *Release 1 (local data only, 2026-12-21): a request whose projected time is long, or that would use more than half the remaining RAM budget; the network figure returns in Phase 2b.* More than 50 MB of new network transfer, or a request that would use more than half the remaining RAM budget | Dialog: "This selection needs about **X MB to download** and **Y MB of browser memory** (you have about Z MB budget). Continue / use a sample / cancel" |
 | Block (needs sampling) | A single request larger than the whole RAM budget | Offer an approximate result on a fixed-seed sample instead; no way to proceed with the full set unless the user raises the budget in settings, with a warning that the tab may become unstable |
 | Exact average-shape cap | 10,000 shapes | Larger selections are sampled; result labelled "approximate (N of M shapes)" with an "exact (slow)" option below the block limit |
 | Outlines drawn at once | 1,000 | Beyond this, show a random subset and say so |
@@ -181,7 +183,7 @@ All rendering and computation run on the user's hardware, and browsers expose li
 
 The app offers three ways to open a dataset. The user's data never has to be uploaded (R4): the app is static, makes no upload requests, and reads local files in the browser.
 
-**A. Hosted bundle (streamed).** A dataset catalogue in the app lists known datasets with a link to the Zenodo record (citation, licence, raw zips) and, where we host one, a converted bundle. The app streams the bundle: it fetches `manifest.json` and the point table first, then outline chunks on demand. Nothing is downloaded as a whole.
+**A. Hosted bundle (streamed).** *Phase 2b, not Release 1 (2026-12-21).* A dataset catalogue in the app lists known datasets with a link to the Zenodo record (citation, licence, raw zips) and, where we host one, a converted bundle. The app streams the bundle: it fetches `manifest.json` and the point table first, then outline chunks on demand. Nothing is downloaded as a whole.
 
 **B. Local bundle (no upload, no server).** The user picks a bundle folder on their own computer. The browser reads files from disk lazily, so large folders do not have to fit in memory. Mechanism: the File System Access API (`showDirectoryPicker`; Chromium browsers, requires HTTPS or localhost, which GitHub Pages is) with a fallback of a folder `<input webkitdirectory>` plus drag-and-drop for Firefox and Safari (verify current browser support). Reading a chosen local file needs no network, so this also works offline once the app is cached (optional service worker).
 
@@ -197,8 +199,9 @@ So the supported route for raw Zenodo data is **download, convert on the user's 
 
 ## 4. Phases
 
-0. **Spike.** Run the converter on Experiments 1 and 3 and print a size report for each (counts are already measured; byte sizes are not). Experiment 3's shape features need `Morphframe.mat` extracted, which needs disk space. Render the scatter in the browser. Put a test bundle on R2 and load it through GitHub Pages (and test Zenodo-as-CDN) to prove the hosting path. Prove local-folder opening in Chromium and one other browser.
+0. **Spike.** Run the converter on Experiments 1 and 3 and print a size report for each (counts are already measured; byte sizes are not). Experiment 3's shape features need `Morphframe.mat` extracted, which needs disk space. Render the scatter in the browser. ~~Put a test bundle on R2 and load it through GitHub Pages (and test Zenodo-as-CDN) to prove the hosting path.~~ *Changed 2026-12-21:* deploy the app to GitHub Pages and open a bundle from a local folder; the hosting test moves to Phase 2b. Prove local-folder opening in Chromium and one other browser.
 1. **Release 1.** Lasso selection plus average shape; Space Slicer with groups; cell track viewer; feature colouring; the size-warning and performance layer from 3.5; local-bundle mode. Validate average shapes against MATLAB. Not finished until it runs against Experiment 3.
+2b. **Hosted datasets** (*added 2026-12-21*). After the viewer works locally: object storage for published bundles, a dataset list, streaming over the network and download-size warnings (route A in 3.6, D13). Details and what is already worked out: implementation plan §10.3.
 2. **Clusters, groups, dynamics.** Needs cluster/dynamics files (generate in MATLAB or port).
 3. **Leave MATLAB.** Port pipeline stages behind the same bundle contract. In-browser conversion (3.6 stretch) is evaluated here.
 
@@ -216,7 +219,7 @@ So the supported route for raw Zenodo data is **download, convert on the user's 
 ## 6. Open questions
 
 - ~~Are future datasets always public, or are some restricted (D13)?~~ Resolved 2026-12-21: some public, some kept on the user's own computer (local mode, D15). No access control is needed.
-- ~~Who owns and pays for the data hosting account?~~ Resolved 2026-12-21: the client.
+- ~~Who owns and pays for the data hosting account?~~ Resolved 2026-12-21: the client. Deferred to Phase 2b the same day: Release 1 needs no hosting account.
 - ~~Is the shape -> frame ordering inside tracks as assumed?~~ Resolved 2026-12-18: yes, frames within a track are in time order.
 - ~~Which browsers must be supported?~~ Resolved 2026-12-18: Chrome, Edge, Firefox and Safari.
 
@@ -275,6 +278,7 @@ Each decision lists the choice, why, alternatives rejected, and what would make 
 - **Why:** gigabytes of non-source data would permanently bloat git history. The dataset is public with a DOI, so the plan documents how to fetch it.
 
 ### D13. Hosting: app on GitHub Pages; published data on object storage (recommended Cloudflare R2)
+*Changed 2026-12-21:* Release 1 uses only the app-on-Pages part. Published data on object storage is Phase 2b. Two things learnt since: R2's `r2.dev` address is rate-limited and for testing only, so production needs a custom domain on the same Cloudflare account; and Experiment 3's bundle is about 215 MB, not about 160 MB.
 Re-check limits and prices against current provider pages.
 - **App on Pages:** free, deployed from this repo by GitHub Actions, HTTPS, CDN; the app is only a few MB.
 - **Why not data on Pages:** Pages is for websites, with roughly a 1 GB site limit, 100 MB per file and a soft bandwidth guideline; Git LFS files are not served usefully. At 37,818 shapes the bundle may fit, but remote users repeatedly pulling chunks, multiple datasets and growth make it a poor fit.
@@ -290,6 +294,7 @@ Re-check limits and prices against current provider pages.
 - **Revisit if:** device testing shows thresholds need tuning (they are configuration, not architecture).
 
 ### D15. Three ways to open data: hosted bundle, local bundle, local convert-then-open
+*Changed 2026-12-21:* Release 1 offers the local bundle and local convert-then-open only; the hosted bundle is Phase 2b.
 - **Why:** the client wants remote sharing and the ability to use local data without uploading it. A static app that reads user-selected local files satisfies both with no server and no data leaving the machine. Streaming applies to our converted bundles, where chunking makes it efficient; it does not apply to raw Zenodo `.mat` zips (Deflate-compressed, pointer-heavy, `Long_D`-dominated).
 - **Rejected:** streaming raw `.mat` from Zenodo (impractical, 3.6); uploading user data for conversion (violates R4, needs a server).
 - **Stretch:** browser-side conversion with WebAssembly HDF5 and streaming unzip; prototype first.
