@@ -117,7 +117,7 @@
 - ESLint: the recommended rules plus typescript-eslint's `recommendedTypeChecked`, using both tsconfig files.
 - `src/app.ts` (placeholder heading), `src/main.ts`, `src/app.test.ts` (the placeholder unit test), and `e2e/smoke.spec.ts`: the production build loads in each browser with the right heading and no page or console errors.
 - **Checks:** `npm test` passes (1 test). `npm run lint`, `npm run typecheck` and `npm run build` pass. A deliberately bad file in `src/` and in `e2e/` made both lint (exit 1) and typecheck (exit 2) fail; the files were then deleted.
-- **Playwright:** the browsers were downloaded into the scratch folder, 1.4 GB in all (Chromium, its headless shell, Firefox, WebKit and ffmpeg), and deleted afterwards. Chromium and Firefox pass. WebKit cannot start here: it is missing `libavif13`, which `sudo apt-get install libavif13` would add; that is for the project owner to decide. CI installs it with `--with-deps`.
+- **Playwright:** the browsers were downloaded into the scratch folder, 1.4 GB in all (Chromium, its headless shell, Firefox, WebKit and ffmpeg), and deleted afterwards. Chromium and Firefox pass. WebKit at first could not start: it was missing `libavif13`. The project owner installed it (`sudo apt-get install libavif13`, version 0.9.3-3); WebKit alone was then downloaded again (321 MB; the first mirror returned HTTP 502 and Playwright fell back to the next), passed, and was deleted. So the smoke test has passed in all three browsers on this machine. CI installs the libraries with `--with-deps`.
 - **Licences (all 132 npm packages, from `package-lock.json`):** MIT 114, Apache-2.0 18, MPL-2.0 12, ISC 6, BSD-2-Clause 5, BSD-3-Clause 2, BlueOak-1.0.0 2 (`minimatch`, `@isaacs/nonrecursive-glob-match`; development only). Every entry is counted once per installed copy.
 
 ### Docs
@@ -125,5 +125,5 @@
 - `web/fixtures/README.md`: what goes there (F6) and that it is the only folder where files over 5 MB are allowed.
 
 ### Not done or not checked
-- WebKit on this machine (see above). The macOS and Windows steps of the README are still untested.
+- The macOS and Windows steps of the README are still untested.
 - `npm ci` checked on a clean copy of the committed viewer files (scratch folder, deleted afterwards): installs from the lockfile with 0 vulnerabilities; test, lint, typecheck and build pass.
