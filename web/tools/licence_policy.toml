@@ -1,0 +1,85 @@
+# Licence policy for the web viewer's dependencies, read by check_licences.py (CI's licence report).
+# Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-21 (ticket F3).
+#
+# The repository is GPL v2 or later (implementation plan section 3). Every dependency, development
+# tools included, must have a licence on `allowed`, or be covered below. Licences are SPDX ids
+# (https://spdx.org/licenses/).
+#
+# - [[ignore]]     this project's own packages.
+# - [[correction]] the package's metadata does not name an exact licence; give the licence its
+#                  licence file states. `when_declared` is what the checker reads from the metadata
+#                  today, so the correction stops applying if the metadata changes.
+# - [[exception]]  extra licences accepted for one package only, with the reason. Prefer this over
+#                  widening `allowed`, so that the next package with an unusual licence is reviewed.
+#
+# Every entry needs `reason`. Exceptions also record who decided and when. The checker warns
+# about entries that no longer match any package.
+
+allowed = [
+    "MIT",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "0BSD",
+    "Apache-2.0",
+    "Python-2.0",
+    "PSF-2.0",
+    "MPL-2.0",
+]
+
+[[ignore]]
+ecosystem = "python"
+package = "sse-convert"
+reason = "This project's converter (GPL-2.0-or-later)."
+
+[[correction]]
+ecosystem = "python"
+package = "scipy"
+when_declared = "BSD License (classifier)"
+licence = "BSD-3-Clause"
+reason = """SciPy's own code is BSD-3-Clause (LICENSE.txt in the 1.18.1 wheel). The Linux wheel also \
+bundles the GCC Fortran runtime (GPL-3.0-or-later WITH GCC-exception-3.1), libquadmath \
+(LGPL-2.1-or-later) and OpenBLAS (BSD-3-Clause-Open-MPI). We do not redistribute SciPy: users \
+install it themselves."""
+
+[[correction]]
+ecosystem = "python"
+package = "scikit-image"
+when_declared = "BSD License (classifier)"
+licence = "BSD-3-Clause AND BSD-2-Clause AND MIT"
+reason = "Per-file licences listed in LICENSE.txt of the 0.26.0 wheel."
+
+[[exception]]
+ecosystem = "python"
+package = "numpy"
+licences = ["Zlib", "CC0-1.0"]
+reason = """NumPy declares 'BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0' for parts it \
+vendors. Zlib and CC0-1.0 are permissive and on the FSF's list of GPL-compatible licences."""
+decided_by = "A (Claude); accepted by the project owner"
+date = "2026-12-21"
+
+[[exception]]
+ecosystem = "python"
+package = "pillow"
+licences = ["MIT-CMU"]
+reason = """Pillow's licence (the historical PIL licence, SPDX MIT-CMU) is a permissive, \
+HPND-style licence. Pillow comes in through scikit-image."""
+decided_by = "A (Claude); accepted by the project owner"
+date = "2026-12-21"
+
+[[exception]]
+ecosystem = "npm"
+package = "minimatch"
+licences = ["BlueOak-1.0.0"]
+reason = """A short permissive licence (Blue Oak Model License). A development tool only (pulled in by ESLint and \
+Playwright); nothing from it ships in the viewer."""
+decided_by = "A (Claude); accepted by the project owner"
+date = "2026-12-21"
+
+[[exception]]
+ecosystem = "npm"
+package = "@isaacs/nonrecursive-glob-match"
+licences = ["BlueOak-1.0.0"]
+reason = "As for minimatch, which depends on it. Development tool only."
+decided_by = "A (Claude); accepted by the project owner"
+date = "2026-12-21"

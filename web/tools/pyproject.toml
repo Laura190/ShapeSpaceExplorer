@@ -1,0 +1,19 @@
+# Tool settings for the repository check scripts in web/tools (not a package).
+# Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-21 (ticket F3).
+# The scripts use only the standard library. CI runs their tests with the converter's environment:
+#   cd web/converter && .venv/bin/pytest ../tools && .venv/bin/ruff check ../tools
+
+[tool.pytest.ini_options]
+minversion = "9.0"
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = ["-ra", "--strict-markers", "--strict-config"]
+xfail_strict = true
+filterwarnings = ["error"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "RUF"]

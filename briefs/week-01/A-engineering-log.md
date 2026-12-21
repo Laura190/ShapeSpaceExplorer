@@ -20,6 +20,9 @@
 | 2026-12-21 | **F3's viewer job runs `npm run typecheck`, not a bare `tsc --noEmit`.** The viewer has two tsconfig files: browser code (`src/`) and the Node-side config files and Playwright tests, so that Node's types cannot leak into browser code. | A | Brief A (F3 viewer job) |
 | 2026-12-21 | **F3 must settle BlueOak-1.0.0.** Two of the viewer's development tools use this permissive licence, which is not on the allow-list. | Open (A, in F3) | Brief A (F3 licence report) |
 | 2026-12-21 | **`golden_exp1.json` moved out of git.** The client uploaded it to `web/validation/matlab/` on `master` (commit `c36ae67`, "Add files via upload"); the plan puts it in the data folder, not git. Moved to `/home/camdu/Documents/sse_example_data/golden/` with its sha256, removed from git, and ignored by `.gitignore`. | Project owner | Brief A (F5 day 4 status, end-of-week list), `.gitignore` |
+| 2026-12-21 | **BlueOak settled, and three more licences found (F3).** The allow-list stays as in the brief. `web/tools/licence_policy.toml` adds per-package exceptions, each with its reason: numpy (Zlib, CC0-1.0), pillow (MIT-CMU), minimatch and `@isaacs/nonrecursive-glob-match` (BlueOak-1.0.0, development only). scipy and scikit-image only say "BSD License" in their metadata, so they get corrections taken from their licence files. Per package rather than widening the list, so the next unusual licence is still reviewed. | A; accepted by the project owner on 2026-12-21 | Brief A (F3 status), implementation plan §3 licence row and header |
+| 2026-12-21 | **The large-file guard exempts `Utilities/imreadBF/loci_tools.jar` by name** (9.7 MB, the original MATLAB tool's Bio-Formats reader), which would otherwise fail on every PR. The limit is 5,000,000 bytes. | A | Brief A (F3 status) |
+| 2026-12-21 | **Browser tests run as one CI job per browser** (a matrix), so each browser shows its own red or green and installs only its own engine. | A | Brief A (F3 status) |
 
 ## 2026-12-21 (day 1)
 
@@ -137,3 +140,33 @@
 - Moved on branch `f3-ci`, at the project owner's request, to `/home/camdu/Documents/sse_example_data/golden/golden_exp1.json`. Checksum file `golden_exp1.json.sha256`: `c93691baebfcc4cffd923d18c609398fbdea28e5d494b9da7a65d51cfd40d685`. `cmp` confirmed the copy is identical to the file in git before it was removed. The file stays in git history (3.5 MB); rewriting history is not worth it.
 - `.gitignore` gains `golden_*.json`. This does not stop uploads through GitHub's web page, which ignore `.gitignore`.
 - This meets F5's "Done when", so the commit closes #7.
+
+### F3: CI (branch `f3-ci`)
+- **Workflow** `.github/workflows/ci.yml`: runs on pull requests, on pushes to `master`, and by hand. Read-only token; in-progress runs of a PR are cancelled when it is pushed again; every action is pinned to a full commit SHA with its release in a comment (checkout v7.0.1, setup-python v7.1.0, setup-node v7.2.0, upload-artifact v7.0.2; looked up with `gh api` on 2026-12-21). Runners `ubuntu-24.04`, each job with a time limit.
+- **Jobs:**
+  - *Converter and tools:* pip installs `requirements-dev.txt`, then ruff (check and format) on `converter/` and `tools/`, then pytest for each.
+  - *Viewer:* `npm ci`, lint, typecheck, unit tests, build.
+  - *Viewer in chromium / firefox / webkit:* one job each; `playwright install --with-deps <browser>`; on failure the Playwright report is kept for 7 days.
+  - *Large-file guard:* `web/tools/check_file_sizes.py`.
+  - *Licence report:* `web/tools/check_licences.py`, once for the converter's environment (a clean venv, so only its packages are checked) and once for `package-lock.json`. Both steps run even if the first fails. The report also goes to the run's summary page.
+- **`web/tools/check_file_sizes.py`** (standard library only): reads the sizes git stores (`git ls-tree -r -l`, works on git 2.34), so only committed content counts. The limit is 5,000,000 bytes; `web/fixtures/` and one listed file are exempt.
+- **`web/tools/check_licences.py`** (standard library, Python 3.11 or later for `tomllib`):
+  - Evaluates SPDX expressions (`AND` binds before `OR`; `WITH` must be allowed whole; anything malformed fails).
+  - Python licences come from `License-Expression`, then exact classifiers, then a one-word `License` field.
+  - npm licences come from the lockfile, which has a licence for all 159 entries, including 29 builds for other platforms, so the result is the same on any machine and needs no `npm ci`.
+  - Warns about policy entries that match nothing.
+- **Licence findings, from the metadata and the wheels' licence files:**
+  - numpy: `BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0`.
+  - pillow: `MIT-CMU`.
+  - scipy: "BSD License" classifier only. Its code is BSD-3-Clause, but the Linux wheel bundles the GCC Fortran runtime (GPL-3.0-or-later WITH GCC-exception-3.1), libquadmath (LGPL-2.1-or-later) and OpenBLAS (BSD-3-Clause-Open-MPI). Recorded in the policy; we do not redistribute SciPy.
+  - scikit-image: "BSD License" classifier only; its licence file lists BSD-3-Clause, BSD-2-Clause and MIT.
+  - tifffile gives `BSD-3-Clause` in its `License` field; pluggy gives only an MIT classifier.
+  - Current result: Python 15 packages and npm 159, all allowed (the exceptions listed above apply). A plain venv's pip is MIT.
+- **Checks run:**
+  - Converter tests: 57 passed (C2's model tests reached `master` with F2). Tools tests: 37 passed, including a development-only npm package under GPL-3.0-only making the report fail, which is the plan's "Done when" for the licence part.
+  - ruff check and format: clean.
+  - actionlint (via `actionlint-py`, run once through uv, nothing installed): 0 errors. shellcheck was not available, so the shell lines were not checked by it; they are one-line commands.
+  - Every job's commands were run locally: converter, tools, viewer (unchanged since F2), guard, and both licence reports.
+  - The guard was shown failing on real input: `origin/master` with a 3 MB limit names `golden_exp1.json`.
+- **Not checked:** a run on GitHub itself. F3's "Done when" (a PR showing red and green checks) needs the branch pushed and a PR opened.
+- **Mistake:** my first licence run used the system `python3`, which is 3.10, so `tomllib` was missing. The scripts' usage notes now name the converter's 3.12 environment, and CI sets up 3.12.
