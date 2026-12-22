@@ -6,7 +6,7 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig(
-  globalIgnores(['dist/', 'playwright-report/', 'test-results/']),
+  globalIgnores(['dist/', 'playwright-report/', 'test-results/', 'bundles/']),
   js.configs.recommended,
   tseslint.configs.recommendedTypeChecked,
   {
@@ -18,8 +18,8 @@ export default defineConfig(
     },
   },
   {
-    // This file is plain JavaScript and is not in either tsconfig.
-    files: ['**/*.js'],
+    // Plain JavaScript files are not in either tsconfig.
+    files: ['**/*.js', '**/*.mjs'],
     extends: [tseslint.configs.disableTypeChecked],
   },
 );

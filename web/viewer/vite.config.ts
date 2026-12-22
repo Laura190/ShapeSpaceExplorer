@@ -7,7 +7,7 @@ export default defineConfig({
   // viewer is opened from a local folder (tickets H1 and L1).
   base: './',
   test: {
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'],
     environment: 'node',
   },
 });
