@@ -56,13 +56,16 @@ const createWorker = (): WorkerLike =>
  * workers can run new jobs.
  *
  * @param size - Pool size; defaults to `hardwareConcurrency − 1` (at least 1, at most 8).
+ * @param spares - Spare workers; defaults to the pool's default (one per slot).
  * @returns The timings.
  */
-export async function measureCancel(size?: number): Promise<CancelMeasurement> {
-  const pool = new WorkerPool({ createWorker, size });
+export async function measureCancel(size?: number, spares?: number): Promise<CancelMeasurement> {
+  const pool = new WorkerPool({ createWorker, size, spares });
   try {
-    // Warm up: every worker has loaded its module and answered once.
+    // Warm up: every worker has loaded its module and answered once. Then wait a moment so the spares,
+    // which take no jobs, have loaded too, as they would have in a pool that has been running.
     await Promise.all(Array.from({ length: pool.size }, () => pool.run({ task: 'ping' })));
+    await new Promise((resolve) => setTimeout(resolve, 250));
 
     const controller = new AbortController();
     const started: Promise<void>[] = [];
@@ -129,7 +132,7 @@ export async function checkTransfer(n = 1_000_000): Promise<TransferCheck> {
  */
 export async function measureStartup(size?: number): Promise<number> {
   const t0 = performance.now();
-  const pool = new WorkerPool({ createWorker, size });
+  const pool = new WorkerPool({ createWorker, size, spares: 0 });
   try {
     await Promise.all(Array.from({ length: pool.size }, () => pool.run({ task: 'ping' })));
     return performance.now() - t0;

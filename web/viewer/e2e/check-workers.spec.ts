@@ -1,5 +1,6 @@
 // E3 in real browsers: the worker pool moves buffers by transfer, reports progress, and cancelling
-// jobs stuck in a loop frees their workers within 100 ms (the ticket's "Done when").
+// jobs stuck in a loop frees their workers within 100 ms (the ticket's "Done when"; the median of
+// five, as the project owner decided on 2026-12-22).
 //
 // Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-22 (ticket E3).
 import { expect, test, type Page } from '@playwright/test';
@@ -18,7 +19,7 @@ interface TransferCheck {
   progressReports: number;
 }
 interface WorkerCheckApi {
-  measureCancel(size?: number): Promise<CancelMeasurement>;
+  measureCancel(size?: number, spares?: number): Promise<CancelMeasurement>;
   checkTransfer(n?: number): Promise<TransferCheck>;
   hardwareConcurrency: number;
 }
@@ -43,14 +44,16 @@ test('moves buffers both ways and reports progress', async ({ page }) => {
   expect(result.progressReports).toBeGreaterThan(1);
 });
 
-// Two times are measured from the abort, with every worker stuck in a loop that never yields:
-// - rejectMs: every cancelled job has rejected, and its worker has been terminated and replaced. The
-//   stuck work is stopped. Required under 100 ms in every run.
-// - freedMs: the fresh replacement workers have started and each finished a new job. This adds the
-//   browser's worker start-up (about 15-60 ms alone on the development machine, more while the old
-//   threads are torn down), so it is required under 100 ms as the median of five runs; every run is
-//   logged. See briefs/week-02/B-engineering-log.md (E3) for the measurements.
-test('cancelling running jobs frees their workers within 100 ms', async ({ page, browserName }, testInfo) => {
+/** E3's target, in milliseconds. */
+const TARGET_MS = 100;
+
+// Two times are measured from the abort, with every worker stuck in a loop that never yields, in five
+// runs (project owner, 2026-12-22; briefs/week-02/B-engineering-log.md, E3):
+// - rejectMs: every cancelled job has rejected, and its worker has been terminated and replaced by a
+//   warm spare. Under TARGET_MS in every run.
+// - freedMs: the replacement workers have each finished a new job. Under TARGET_MS as the median of the
+//   five runs, since a browser now and then takes longer to settle after terminating threads.
+test(`cancelling running jobs frees their workers within ${TARGET_MS} ms`, async ({ page, browserName }, testInfo) => {
   await openCheckPage(page);
   const runs = [];
   for (let i = 0; i < 5; i++) runs.push(await page.evaluate(() => (globalThis as unknown as PageScope).workerCheck.measureCancel()));
@@ -66,7 +69,7 @@ test('cancelling running jobs frees their workers within 100 ms', async ({ page,
   console.log(`E3 ${JSON.stringify(line)}`);
   await testInfo.attach('cancel timings', { body: JSON.stringify(line, null, 2), contentType: 'application/json' });
 
-  for (const run of runs) expect(run.rejectMs).toBeLessThan(100);
+  for (const run of runs) expect(run.rejectMs).toBeLessThan(TARGET_MS);
   const freed = runs.map((r) => r.freedMs).sort((a, b) => a - b);
-  expect(freed[2]).toBeLessThan(100); // the median of five
+  expect(freed[2]).toBeLessThan(TARGET_MS); // the median of five
 });

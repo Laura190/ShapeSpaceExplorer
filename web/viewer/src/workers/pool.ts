@@ -7,10 +7,14 @@
  *   `AbortSignal`. Jobs wait in a first-in, first-out queue when every worker is busy.
  * - Buffers listed in a job's `transfer` are moved to the worker, not copied: afterwards they are
  *   detached on the main thread (`byteLength` 0) and must not be used there again.
- * - **Cancelling a running job terminates its worker** and starts a fresh one in its place. A worker
+ * - **Cancelling a running job terminates its worker** and puts another in its place. A worker
  *   busy in a long loop (E6's medoid, for example) never reads a "cancel" message, so asking it to stop
  *   could take as long as the job; `terminate()` frees it at once. The same happens when a worker
  *   crashes.
+ * - **Warm spares:** the pool keeps already-started workers in reserve (by default one per slot), so a
+ *   replacement is ready at once instead of waiting 15-60 ms or more for a browser to start a worker
+ *   (`briefs/week-02/B-engineering-log.md`, E3). A used spare is replaced in the background. Spares are
+ *   idle threads: they cost memory, not processor time.
  *
  * Workers run {@link serveTasks} from `./worker-runtime`; see `src/check/test.worker.ts`.
  *
@@ -35,6 +39,8 @@ export interface PoolOptions {
   createWorker: () => WorkerLike;
   /** Number of workers; defaults to {@link defaultPoolSize}. */
   size?: number;
+  /** Number of started workers kept in reserve to replace cancelled or crashed ones; defaults to `size`. */
+  spares?: number;
 }
 
 /** One job for the pool. */
@@ -102,18 +108,34 @@ interface Slot {
 export class WorkerPool {
   /** Number of workers. */
   readonly size: number;
+  /** Number of spare workers the pool keeps ready. */
+  readonly spareTarget: number;
   private readonly createWorker: () => WorkerLike;
   private readonly slots: Slot[] = [];
+  private readonly spareWorkers: WorkerLike[] = [];
   private readonly queue: Pending[] = [];
   private nextId = 1;
   private closed = false;
 
-  /** @param options - How to make workers, and how many. */
+  /**
+   * @param options - How to make workers, how many, and how many spares.
+   * @throws `RangeError` if `size` is below 1 or `spares` below 0.
+   */
   constructor(options: PoolOptions) {
     this.size = options.size ?? defaultPoolSize();
     if (!Number.isInteger(this.size) || this.size < 1) throw new RangeError(`Pool size must be at least 1, not ${this.size}`);
+    this.spareTarget = options.spares ?? this.size;
+    if (!Number.isInteger(this.spareTarget) || this.spareTarget < 0) {
+      throw new RangeError(`Spares must be 0 or more, not ${this.spareTarget}`);
+    }
     this.createWorker = options.createWorker;
     for (let i = 0; i < this.size; i++) this.slots.push(this.startSlot());
+    this.refillSpares();
+  }
+
+  /** Number of spare workers ready now. */
+  get spares(): number {
+    return this.spareWorkers.length;
   }
 
   /** Number of jobs running now. */
@@ -171,6 +193,7 @@ export class WorkerPool {
       slot.job = null;
     }
     for (const pending of this.queue.splice(0)) this.settle(pending, () => pending.reject(error));
+    for (const spare of this.spareWorkers.splice(0)) spare.terminate();
   }
 
   /** Makes an empty slot with a new worker. */
@@ -226,18 +249,37 @@ export class WorkerPool {
     if (slot !== undefined) this.replaceWorker(slot, reason);
   }
 
-  /** Terminates a slot's worker, rejects its job with `reason`, and starts a fresh worker. */
+  /**
+   * Terminates a slot's worker, rejects its job with `reason`, and puts a spare (or, with none left, a
+   * new worker) in its place. Then replaces the used spare.
+   */
   private replaceWorker(slot: Slot, reason: unknown): void {
     if (this.closed) return;
     slot.worker.onmessage = null;
     slot.worker.onerror = null;
     slot.worker.terminate();
     const pending = slot.job;
-    slot.worker = this.createWorker();
+    slot.worker = this.spareWorkers.shift() ?? this.createWorker();
     this.wire(slot);
     slot.job = null;
     if (pending !== null) this.settle(pending, () => pending.reject(reason));
     this.dispatch();
+    this.refillSpares();
+  }
+
+  /** Starts spare workers until there are {@link WorkerPool.spareTarget}. A spare that crashes is dropped. */
+  private refillSpares(): void {
+    while (!this.closed && this.spareWorkers.length < this.spareTarget) {
+      const spare = this.createWorker();
+      spare.onmessage = null;
+      spare.onerror = (event) => {
+        event.preventDefault();
+        spare.terminate();
+        const at = this.spareWorkers.indexOf(spare);
+        if (at >= 0) this.spareWorkers.splice(at, 1);
+      };
+      this.spareWorkers.push(spare);
+    }
   }
 
   private settle(pending: Pending, finish: () => void): void {

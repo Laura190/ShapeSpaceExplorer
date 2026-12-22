@@ -77,10 +77,18 @@ afterEach(() => {
   pools = [];
 });
 
-function makePool(size: number): { pool: WorkerPool; workers: FakeWorker[] } {
+/**
+ * Makes a pool of fake workers.
+ *
+ * @param size - Number of workers.
+ * @param spares - Spare workers; 0 by default, so the other tests can count workers simply.
+ * @returns The pool, and every worker it has made, in order of creation.
+ */
+function makePool(size: number, spares = 0): { pool: WorkerPool; workers: FakeWorker[] } {
   const workers: FakeWorker[] = [];
   const pool = new WorkerPool({
     size,
+    spares,
     createWorker: () => {
       const worker = new FakeWorker(HANDLERS);
       workers.push(worker);
@@ -221,5 +229,62 @@ describe('WorkerPool', () => {
     await expect(queued).rejects.toThrow('terminated');
     expect(workers.every((w) => w.terminated)).toBe(true);
     await expect(pool.run({ task: 'double', payload: 1 })).rejects.toThrow('terminated');
+  });
+});
+
+describe('WorkerPool spares', () => {
+  it('keeps one spare per slot by default, and refuses a negative count', () => {
+    const workers: FakeWorker[] = [];
+    const pool = new WorkerPool({
+      size: 2,
+      createWorker: () => {
+        const worker = new FakeWorker(HANDLERS);
+        workers.push(worker);
+        return worker;
+      },
+    });
+    pools.push(pool);
+    expect(pool.spareTarget).toBe(2);
+    expect(pool.spares).toBe(2);
+    expect(workers).toHaveLength(4);
+    expect(() => new WorkerPool({ size: 1, spares: -1, createWorker: () => new FakeWorker(HANDLERS) })).toThrow(RangeError);
+  });
+
+  it('puts a spare in place of a cancelled worker, then starts a new spare', async () => {
+    const { pool, workers } = makePool(1, 1);
+    const [active, spare] = workers;
+    const controller = new AbortController();
+    const hanging = pool.run({ task: 'hang' }, { signal: controller.signal });
+    await tick();
+    controller.abort();
+    await expect(hanging).rejects.toMatchObject({ name: 'AbortError' });
+    expect(active.terminated).toBe(true);
+    expect(workers).toHaveLength(3); // the refill
+    expect(pool.spares).toBe(1);
+    expect(await pool.run({ task: 'double', payload: 4 })).toBe(8);
+    expect(spare.received.map((j) => j.payload)).toEqual([4]); // the spare ran the next job
+    expect(workers[2].received).toEqual([]); // the new spare waits
+  });
+
+  it('starts a new worker when the spares run out', async () => {
+    const { pool, workers } = makePool(2, 1);
+    const controller = new AbortController();
+    const jobs = [0, 1].map(() => pool.run({ task: 'hang' }, { signal: controller.signal }).catch(() => undefined));
+    await tick();
+    controller.abort(); // both slots need a replacement; one spare
+    await Promise.all(jobs);
+    expect(pool.spares).toBe(1);
+    expect(await Promise.all([pool.run({ task: 'double', payload: 1 }), pool.run({ task: 'double', payload: 2 })])).toEqual([2, 4]);
+    expect(workers.filter((w) => w.terminated)).toHaveLength(2);
+  });
+
+  it('drops a spare that crashes before use, and terminate() stops the spares', () => {
+    const { pool, workers } = makePool(1, 2);
+    workers[1].crash('failed to load');
+    expect(workers[1].terminated).toBe(true);
+    expect(pool.spares).toBe(1);
+    pool.terminate();
+    expect(workers.every((w) => w.terminated)).toBe(true);
+    expect(pool.spares).toBe(0);
   });
 });
