@@ -1,0 +1,52 @@
+# Q11: the client's MATLAB Space Slicer tables (check)
+
+- **Author:** Claude (Opus 5.5, `claude-opus-5-5`), as technical lead. **Date:** 2026-12-22.
+- **Received 2026-12-22,** via the project owner: `4_Table_Square_Histograms.csv` and `4_Table_Group_Histograms.csv` (Experiment 1, 5 × 5, groups siKif1C and siControl). `groups.mat` was not included.
+- **Stored as received** (outside git) in `/home/camdu/Documents/sse_example_data/golden/slicer_exp1_5x5_received_2026-12-22/`, with `SHA256SUMS`:
+  - `1e6bd52e…c081e` for `4_Table_Square_Histograms.csv`;
+  - `603fb4b2…8efd` for `4_Table_Group_Histograms.csv`.
+
+## Result: the tables count only 928 of Experiment 1's 7,845 shapes
+
+**Do not use them as U3's reference yet.** Rows 1 and 2 agree with the golden file exactly. Row 3 is low, and rows 4 and 5 are all zeros:
+
+| Row (y slice) | Client's CSV | `golden_exp1.json` `slicer.squares.counts` | Python, from the bundle |
+|---|---|---|---|
+| y_1 | 0, 9, 32, 6, 0 | 0, 9, 32, 6, 0 | same as golden |
+| y_2 | 1, 189, 114, 64, 1 | 1, 189, 114, 64, 1 | same as golden |
+| y_3 | 21, 238, 186, 66, 1 | 142, 572, 483, 236, 22 | same as golden |
+| y_4 | 0, 0, 0, 0, 0 | 867, 1,039, 1,077, 576, 375 | same as golden |
+| y_5 | 0, 0, 0, 0, 0 | 445, 478, 667, 311, 139 | same as golden |
+| **Total** | **928** | **7,845** | **7,845** |
+
+The two client tables agree with each other: the group columns add up to the square counts in every cell.
+
+### What the 928 are
+
+These are exactly the 928 shapes whose `SCORE(:,2)` lies below the **midpoint of the y range**. That means everything below a cut-off of about −6.057e-7 (min −2.192e-6, max 9.807e-7), which runs through the middle of row 3. Counting only those shapes, with the full data's slice bounds, reproduces **every cell of both CSVs exactly**:
+
+- squares: rows 1-3 as in the client's table, with rows 4-5 zero;
+- siKif1C rows 1-3: `0 1 1 0 0`, `1 119 25 3 0`, `17 144 59 12 0`;
+- siControl rows 1-3: `0 8 31 6 0`, `0 70 89 61 1`, `4 94 127 54 1`.
+
+The check is a Python port of `compSliceGrouping` and `calculateAllHistos`, with groups by stack: 1-45 and 46-88. It ran on `bundles/exp1/points/score.f64` and `stack.u16`. On the full data the same port gives the golden counts exactly.
+
+### What it is not
+
+- **Not the code in this repository.** `compSliceGrouping` is identical in every version of `SpaceSlicer.m` in the fork's history (2015-2019). It bins every shape, so it cannot leave shapes out. MATLAB's own golden run (`export_golden.m`, R2024a) gives the full 7,845.
+- **Not different input data.** The golden run used `CellShapeData_med.mat` (md5 `baf5dd70…74fc`), the file `Run_SpaceSlicer` loads. A different SCORE would move the slice bounds, and rows 1 and 2 would not match exactly.
+- **Not a cut-off file.** The rows that are missing are present, as zeros. And the cut-off falls at a value of y, not at a row.
+
+The cause has to be on the client's side, in how this run was set up or which code ran. We can't tell which from here.
+
+## Asked of the client (the project owner sends this)
+
+1. Does the figure `4_ShapeSlicer_combined.fig` (or `.eps`) in the same folder show the whole cloud of points, with points above the middle horizontal line? Please send it.
+2. Which copy of ShapeSpaceExplorer ran: the folder, and its version or download date? Was anything changed in `SpaceSlicer.m` or `Run_SpaceSlicer.m`?
+3. Which analysis folder and MATLAB version? Is the folder's `CellShapeData_med.mat` the same file as before (md5 `baf5dd70a738579ed8bccdd963b274fc`)?
+4. Please send `groups.mat`.
+5. Please run it once more with the same settings and send both CSVs.
+
+## Effect on the plan
+- **Q11 stays open.** Needed by week 6. It blocks only U3's CSV comparison, not U3's development.
+- U3 can be built and tested against `golden_exp1.json` (`slicer.squares.counts`, which gives all 7,845 shapes) in the meantime. If the client's second run still shows 928, that is a MATLAB behaviour to understand before U3 copies anything from it.
