@@ -126,6 +126,12 @@ The browser tests need the browsers once: `npx playwright install chromium firef
 `npx playwright install-deps webkit` lists them and installs them with `sudo`. To run one browser:
 `npm run test:e2e -- --project=chromium`.
 
+**Test bundles.** `node scripts/make-test-bundle.mjs bundles/test-50` writes a small, valid,
+synthetic bundle (no real data) into the git-ignored `bundles/` folder. Add `--shapes` for outline
+chunks; `--points 40960 --shapes` gives 40 chunks of 4 MiB (162 MiB in all). `--broken bytes` or
+`--broken version` writes a bundle a reader must reject. Tests can import `makeTestBundle` from the
+same file. The options are listed at the top of the script.
+
 ### Data
 
 Never commit `.mat` files or bundles; `.gitignore` excludes them. The example datasets are on
