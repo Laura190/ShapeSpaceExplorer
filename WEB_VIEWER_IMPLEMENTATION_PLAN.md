@@ -5,6 +5,7 @@
 - **Date:** 2026-12-18. **Status:** draft for team review. Nothing is implemented yet.
 - **Updated 2026-12-21** by Claude (Opus 5.5, `claude-opus-5-5`) as developer C: Node 24 LTS and Python 3.12 replace Node 20 and Python 3.10 (§3, F1); Experiment 3 files and free disk (G8, §9.3, §10.1); FFT fields (G5) and empty entries (C2), from opening the files; the client's data answers (§5 note, Q1, Q8). Reasons are in `briefs/week-01/C-engineering-log.md`. Also 2026-12-21, by Claude as A: F5's output goes in the local data folder on the development machine, not a shared drive; F3's licence exceptions (§3 licence row); Q2 closed and Q9-Q12 added after the check-in; Q9 and Q10 resolved, L1's Safari check moved to R4 (`briefs/week-01/A-engineering-log.md`). Also 2026-12-21, by Claude as C: the client's written answers to the check-in questions (G7, §3 Browsers, U5, X0, Q3-Q5; `briefs/week-01/S-client.md`).
 - **Updated 2026-12-21** by Claude (Opus 5.5, `claude-opus-5-5`) as technical lead: **Release 1 is local data only** (project owner's decision). Users open bundles from their own disk; hosted datasets (cloud storage, catalogue, streaming over the network) move to Phase 2b after the viewer works (§10.3). H1 becomes a Pages deployment of the app only, P2 is removed, and E1, U1, R1, R3, the acceptance list, the schedule, Q3 and Q9 change to match.
+- **Updated 2026-12-22** by Claude (Opus 5.5, `claude-opus-5-5`) as developer C, at the project owner's request: a review of CI (F3) against the project as it now stands found it fits today's code but has four gaps that later tickets need closed. They are recorded in the new §7.3 and against F3, F6, H1 and P1, and in §9.3; nothing in CI is changed yet. The reasons are in §7.3.
 - **Scope:** Phase 0 (spike) and Phase 1 (Release 1) of the architecture plan, for **local data only**. Phases 2-3, and Phase 2b (hosted datasets), are sketched only at the end.
 
 ---
@@ -122,10 +123,10 @@ Estimates are in developer-days (d) and do not include contingency. "Done when" 
 |---|---|---|---|---|---|
 | F1 | Toolchain: Node 24 LTS, Python 3.12 (via `uv`), a venv with `h5py`, `scipy`, `numpy`, `scikit-image`; documented in `web/README.md` | C | 0.5 | | Fresh clone to running tests by following the README |
 | F2 | Scaffold `web/converter` (pyproject, ruff, pytest) and `web/viewer` (Vite, TS strict, ESLint, Vitest, Playwright) | A | 1 | F1 | `npm test` and `pytest` run, with placeholder tests |
-| F3 | CI on GitHub Actions: lint and test both halves, the large-file guard and the dependency licence report (allow-list in section 3); no real data in CI | A | 1.5 | F2 | Red/green shown on a PR; a test dependency with a disallowed licence fails the build |
+| F3 | CI on GitHub Actions: lint and test both halves, the large-file guard and the dependency licence report (allow-list in section 3); no real data in CI. *Follow-up 2026-12-22 (§7.3, items 4 and 5):* keep the pinned actions updated (Dependabot), and decide the Python versions tested | A | 1.5 | F2 | Red/green shown on a PR; a test dependency with a disallowed licence fails the build |
 | F4 | Bundle format v1 spec and manifest JSON Schema (section 5 in full) | A + C | 1.5 | | Reviewed and merged; versioned |
 | F5 | MATLAB golden-output script `web/validation/matlab/export_golden.m`. On Experiment 1 it writes: 5 fixed index sets with their medoid reference and mean; slicer 5×5 bounds, bin membership and normalised averages (x and y), and the 25 grid-square averages; group counts (expect 5,009 / 2,836) with each group's medoid reference and mean; centre of mass for 3 tracks; FFT fields for 10 shapes, stored and recomputed. It reads `CellShapeData_med.mat` (falling back to `_slim`) and `BigCellDataStruct.mat` (*updated 2026-12-21 by Claude as A*). Because the **client runs it**, it must be one call (`export_golden('<analysis folder>', '<out file>')`) with a one-page run guide. It checks for the toolboxes it needs up front (Statistics for `pca`, Image Processing for `poly2mask`), records the MATLAB version and toolbox list in the output, and runs in under 30 minutes | A writes, S runs | 2 + S | | `golden_exp1.json` is in the team's data folder `/home/camdu/Documents/sse_example_data/``golden/` on the development machine (not git), with its sha256 recorded next to it |
-| F6 | Fixture bundle: a 200-shape subset of Experiment 1 (CC BY 4.0, attributed) committed under `web/fixtures/`, plus a synthetic generator for edge cases | C | 1 | C3 | Smaller than 1 MB; used by Vitest and Playwright |
+| F6 | Fixture bundle: a 200-shape subset of Experiment 1 (CC BY 4.0, attributed) committed under `web/fixtures/`, plus a synthetic generator for edge cases. *Added 2026-12-22 (§7.3, item 3):* a CI contract test, converter output read by the viewer's reader, so a format change on either side fails CI | C | 1 | C3 | Smaller than 1 MB; used by Vitest and Playwright; the contract test runs on every PR |
 
 ### M1. Spike / Phase 0 (weeks 1-3); ends in a go/no-go review
 
@@ -136,7 +137,7 @@ Estimates are in developer-days (d) and do not include contingency. "Done when" 
 | C3 | Writer for every layer in section 5, including Hilbert chunking, raw track contours plus centre of mass, scalar features and the manifest with hashes | C | 3 | C2, F4 | Output validates against the schema; round-trip test on the fixture |
 | C4 | Size and time report for Experiments 1 and 3 | C | 1 | C3 | Table of bytes per layer and conversion time, fed back into architecture 2.3 |
 | V1 | Viewer skeleton: load manifest and points from a bundle folder on disk (a minimal folder picker; L1's module replaces it in E1); WebGL scatter of 37,818 points; bake-off of regl-scatterplot against deck.gl (lasso, pan/zoom, recolouring, frame rate on an integrated GPU) | A | 4 | F2, C3 | Bake-off note with measured frame rates; library chosen |
-| H1 | **App deployment** (*rescoped 2026-12-21: local data only; the R2 bucket and the Zenodo test move to Phase 2b*): Pages enabled on the fork (source: GitHub Actions) and the skeleton deployed to `laura190.github.io/ShapeSpaceExplorer/viewer/` next to the Jekyll docs | A | 1 | V1 | The deployed app opens the Experiment 3 bundle from a local folder in Chrome, and DevTools shows no request carrying bundle data; the Jekyll docs site still builds |
+| H1 | **App deployment** (*rescoped 2026-12-21: local data only; the R2 bucket and the Zenodo test move to Phase 2b*): Pages enabled on the fork (source: GitHub Actions) and the skeleton deployed to `laura190.github.io/ShapeSpaceExplorer/viewer/` next to the Jekyll docs. *Added 2026-12-22 (§7.3, item 2):* CI builds the Jekyll docs site (`docs/`) on every PR, in place before H1 merges | A | 1 | V1 | The deployed app opens the Experiment 3 bundle from a local folder in Chrome, and DevTools shows no request carrying bundle data; the Jekyll docs site still builds |
 | L1 | Local-folder proof: `showDirectoryPicker` in Chrome and Edge; `webkitdirectory` plus drag-and-drop in Firefox and Safari; lazy `File.slice` reads | B | 1.5 | F2 (V1 for the final check) | Experiment 3 bundle opened from disk in all four browsers (Chrome, Edge, Firefox, Safari), with no network requests (checked in DevTools). *Changed 2026-12-21 (Q10):* Safari is covered by WebKit in Playwright for now; real Safari is checked in R4 |
 | X0 | **Spike review** (half a day, whole team and S) | All | 0.5 | all of M1 | Decisions recorded: scatter library, chunk size, Int16 or not, go/no-go (the browser version window was settled by the client on 2026-12-21) |
 
@@ -177,7 +178,7 @@ Estimates are in developer-days (d) and do not include contingency. "Done when" 
 
 | ID | Ticket | Owner | Est. | Depends on | Done when |
 |---|---|---|---|---|---|
-| P1 | Converter packaging: `pipx install` from the repo; one-file executables for Windows, macOS and Linux built by Actions; CLI `sse-convert <analysis-folder> <out-dir> [--groups groups.yaml]` | C | 2 | C3 | A non-developer converts Experiment 1 on Windows following only the guide |
+| P1 | Converter packaging: `pipx install` from the repo; one-file executables for Windows, macOS and Linux built by Actions; CLI `sse-convert <analysis-folder> <out-dir> [--groups groups.yaml]`. *Added 2026-12-22 (§7.3, item 1):* converter tests run in CI on Windows and macOS as well as Linux, well before packaging | C | 2 | C3 | A non-developer converts Experiment 1 on Windows following only the guide |
 | P2 | ~~Publish bundles to a production bucket~~ **Removed 2026-12-21:** hosting is deferred to Phase 2b (§10.3) | | 0 | | |
 | P3 | User guide pages in the Jekyll docs (convert your own data, open a bundle folder, which browser to use for large bundles, limits) and the published format spec | A + C | 2 | R4 | Reviewed by S |
 | P4 | **Experiment 3 acceptance and client UAT**, plus a bug-fix buffer | All | 5 | everything | Section 8 checklist all green; S signs off |
@@ -201,6 +202,21 @@ Estimates are in developer-days (d) and do not include contingency. "Done when" 
 ### 7.2 Fidelity tolerance
 
 Outlines are stored as Float32 while MATLAB averages in double precision. The gate is: **for each golden average, max pointwise |web − MATLAB| ≤ 1e-5 × max|MATLAB shape|**, and **reference shapes and bin memberships identical**. If Int16 outlines are adopted (X0), the gate is re-agreed with S using overlays of the shapes, not only numbers.
+
+### 7.3 CI gaps (review of F3, 2026-12-22)
+
+*Added 2026-12-22 by Claude (Opus 5.5, `claude-opus-5-5`) as developer C.* CI (`.github/workflows/ci.yml`, F3) still fits what is built: every run on 21-22 December passed, each job takes under a minute, actions are pinned to commits and the workflow can only read the repository. It does not yet cover what later tickets need. Nothing is changed yet; each item has an owner and a deadline.
+
+| # | Gap | Why it matters | Owner | Needed by |
+|---|---|---|---|---|
+| 1 | **The converter is tested on Linux only** (`ubuntu-24.04`) | Release 1 is local-only, so users run the converter on their own computers; P1's "done when" is a non-developer converting on Windows. The writer swaps the finished bundle into place by renaming folders, which behaves differently on Windows (a folder with an open file cannot be renamed). The README's Windows and macOS steps have never been run | C (A reviews) | Before P1 starts (week 5); earlier is cheap: a few minutes per run |
+| 2 | **The Jekyll docs site (`docs/`) is not built in CI** | H1 switches Pages to deploy from Actions next to the docs, and its "done when" says the docs must still build. §9.3 says to build both in one workflow | A | Before H1 merges (week 3) |
+| 3 | **No contract test between the converter and the viewer** | Each side tests the format on its own; the agreement was checked by hand on 2026-12-22 (C ran A's generator output through `sse-convert check`; A checked C's real bundles in JavaScript). A CI job that converts the synthetic analysis folder and opens the result with L1's reader fails on a format change on either side | C (F6) | With F6 (week 3) |
+| 4 | **Pinned actions have no update mechanism** | Pinning to commits is right for security, but without Dependabot (or a scheduled check) security fixes in the actions do not arrive unless someone updates them by hand | A (F3) | Week 3 |
+| 5 | Only Python 3.12 is tested, while `pyproject.toml` accepts any later version | A user with Python 3.13 or later installs an untested combination. Either add the newest version the pinned packages support to the matrix, or cap `requires-python` | A with C | Before P1 |
+| 6 | Real-data tests never run in CI (by design: §7.1, no data in CI) | The MATLAB golden comparison and the real-bundle checks are skipped silently in CI | C, for every converter PR | Now: converter PRs state "tests run on the development machine with data" |
+
+CI also runs on brief-only PRs (about a minute, no cost on a public repository): left as it is.
 
 ## 8. Release 1 acceptance checklist
 
@@ -261,7 +277,8 @@ Each line traces to a client decision in architecture §0.
 | The O(n²) medoid is too slow on large selections | Medium | Explorer feels stuck | Worker with progress; beyond about 20k points use a sampled medoid labelled approximate, confirmed with S; or a grid-accelerated exact medoid |
 | Converter memory or disk on the 7 GB RAM / 9.8 GB free disk machine (disk as of 2026-12-21) | Medium | Can't build the Experiment 3 bundle | Stream per chunk; never hold all outlines; output (about 215 MB for Experiment 3, worked out from the real contours on 2026-12-21) fits; external drive as fallback |
 | Scatter library falls short on lasso or recolour performance | Low | Re-work in U2 | Decided by measurement in V1 before views are built |
-| Pages shared with Jekyll breaks the docs site | Low | Docs outage | Build both in one workflow; preview deploy on a branch first |
+| Pages shared with Jekyll breaks the docs site | Low | Docs outage | Build both in one workflow; preview deploy on a branch first; *2026-12-22:* the docs build is not in CI yet (§7.3, item 2) |
+| The converter fails on Windows or macOS, found only when packaging (P1) or by a user (*added 2026-12-22*) | Medium | Release 1's converter step fails for most users; late rework of file handling | Converter tests on Windows and macOS in CI well before P1 (§7.3, item 1) |
 | Local-folder support differs across browsers | High (certain for Firefox and Safari) | Folder opening is less convenient in Firefox and Safari | `webkitdirectory` plus drag-and-drop tested in L1; the user guide recommends Chrome or Edge for large local bundles |
 | Safari-specific bugs (WebGL, workers, memory limits) found late | Medium | Rework late in M4 | WebKit runs in CI from F3; the client's Mac for manual checks in R4 (not available earlier: Q10) |
 | Every user must run the converter before they can see anything (no hosted datasets in Release 1) | High | Fewer people try the viewer | P1's packaged converter is one command, tested by a non-developer; the user guide puts converting first; hosted example datasets in Phase 2b |
