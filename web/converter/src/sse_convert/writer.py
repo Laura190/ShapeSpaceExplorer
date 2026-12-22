@@ -321,11 +321,16 @@ def _prepare_tmp(out: Path) -> Path:
 
     :param out: the final bundle folder.
     :returns: the temporary folder, empty except for the marker.
-    :raises ConvertError: if ``out`` exists and is neither a bundle nor empty, or if
-        ``<out>.tmp`` exists without the marker (so it is not a converter's leftover).
+    :raises ConvertError: if ``out`` exists and is neither a bundle nor empty, if
+        ``<out>.old`` exists and is not a bundle (the swap at the end would fail on it, after
+        the whole conversion; A's review), or if ``<out>.tmp`` exists without the marker (so
+        it is not a converter's leftover).
     """
     if out.exists() and not (out.is_dir() and (_is_bundle(out) or not any(out.iterdir()))):
         raise ConvertError(f"{out} exists and is not a bundle; choose another output folder")
+    old = out.with_name(out.name + ".old")
+    if old.exists() and not (old.is_dir() and _is_bundle(old)):
+        raise ConvertError(f"{old} exists and is not a bundle; remove it first")
     tmp = out.with_name(out.name + ".tmp")
     if tmp.exists():
         if not (tmp / MARKER).is_file():
@@ -495,8 +500,16 @@ def _write_shapes(
 
     :returns: the ``shapes`` layer, with an extra ``_columns`` key holding the two point
         column references (the caller moves them into ``points``).
+    :raises ConvertError: if the chunks would not fit ``points.chunk`` (u16), checked before
+        anything is read or written (A's review).
     """
     n = score.shape[0]
+    n_chunks = -(-n // chunk_size)
+    if n_chunks >= U16_LIMIT:
+        raise ConvertError(
+            f"{n:,} shapes in chunks of {chunk_size:,} make {n_chunks:,} chunks, more than "
+            "points.chunk (u16) can number; use a larger --chunk-size"
+        )
     outlines = np.empty((n, OUTLINE_POINTS, 2), dtype=np.float32)
     with ShapeData(folder / SHAPE_FILE) as sd:
         for i, outline in enumerate(sd.iter_outlines()):
@@ -520,8 +533,6 @@ def _write_shapes(
                 "index": files.array(f"shapes/chunk-{cid:04d}.idx.u32", idx, "u32"),
             }
         )
-    if len(chunks) >= U16_LIMIT:
-        raise ConvertError(f"{len(chunks)} chunks do not fit points.chunk (u16)")
     log.info("%d chunks of up to %d shapes", len(chunks), chunk_size)
     return {
         "points_per_outline": OUTLINE_POINTS,

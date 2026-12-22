@@ -33,7 +33,7 @@ The brief itself is not edited here: its revision is on `week-02-briefs`, which 
 - **Points columns:** `track` and `frame` are written with the tracks layer, and `chunk` and `slot` with the shapes layer (§4.2). A `--layers points` bundle has only `score`, `stack` and `piece` (tested).
 - **Track blocks:** a new block starts when the current one holds 100 tracks or the next record would take it past 1 MB (1,048,576 bytes), so a block exceeds 1 MB only if one track does.
 - **Docstrings** are reStructuredText (`:param:`, `:returns:`, `:raises:`), at the project owner's request.
-- **Tests:** 151 pass (57 before C3, 94 new), and ruff is clean. They cover the round trip on the three synthetic format mixes, the three JSON schemas, the §11 checks on good and damaged bundles, every refusal, the output-folder rules, both CLI commands, Hilbert order and `bbox`, and the `poly2mask` port.
+- **Tests:** 157 pass (57 before C3, 100 new), and ruff is clean. They cover the round trip on the three synthetic format mixes, the three JSON schemas, the §11 checks on good and damaged bundles, every refusal, the output-folder rules, both CLI commands, Hilbert order and `bbox`, and the `poly2mask` port.
 - **Golden test (MATLAB):** on Experiment 1's real contours, the port gives MATLAB's mask pixel count for **every frame** of the three golden tracks (30, 5 and 71 frames) and the same centres of mass within 1e-9 (about 1e-13 in practice; the difference is summation order). The test is skipped when the data folder is missing, so CI skips it.
 - **Development dependency:** `jsonschema` 4.26.0 (MIT) and five transitive packages (`attrs`, `jsonschema-specifications`, `referencing`, `rpds-py`: MIT; `typing-extensions`: PSF-2.0), pinned in `requirements-dev.txt`. The converter itself does not import it. `check_licences.py python` passes.
 
@@ -72,6 +72,14 @@ At the project owner's request, C checked A's `web/viewer/scripts/make-test-bund
 
 - Two independent implementations of §6 (A's JavaScript, C's Python) give the same chunk order and boxes, including partial last chunks and a chunk size of 7. `sse-convert check` exits 1 on both broken variants.
 - No problem found. Scratch output (162 MB) deleted.
+
+### A's review of C3: approved
+- A approved C3 (full review in `briefs/week-02/A-reviews.md`, A's worktree, not yet committed). A checked independently in JavaScript, without C's Python: the schemas, sha256 and sizes, §11 checks 1-9, the §6 chunk order and `bbox`, every track record byte by byte, the feature summaries and group counts, and that no file on disk is missing from the manifest, on both real bundles. A also broke a copy of `exp1` three ways, and all three were caught. The golden centres (106 frames) equal MATLAB's rounded to f32. 151 tests pass on a clean copy.
+- **Two suggestions, both made:**
+  1. A stray `<out>.old` that is not a bundle made the final swap fail with a raw `OSError`, after the whole conversion. `_prepare_tmp` now refuses it up front, next to the `<out>.tmp` check.
+  2. The 65,535-chunk limit was checked after every chunk was written. It is now checked first, from ⌈N / chunk_size⌉, with a message suggesting a larger `--chunk-size`.
+- Two tests added (157 pass); ruff clean. The real bundles are unaffected (neither change alters what is written).
+- **A's nit:** the main checkout's `.venv` lacks `jsonschema`, so its pytest fails at collection until `uv pip install -r requirements-dev.txt` is re-run. To be added to the PR description.
 
 ### Open items
 - **Tell A and B** that both full bundles are in `/home/camdu/Documents/sse_example_data/bundles/` (the project owner relays the message). A's V1 needs only `points/score.f64` and `points/stack.u16`; `sse-convert check <bundle>` verifies a bundle.

@@ -297,6 +297,25 @@ def test_refuses_a_folder_that_is_not_a_bundle(synthetic, tmp_path):
     assert (out / "keep.txt").read_text() == "mine"
 
 
+def test_refuses_an_old_folder_that_is_not_a_bundle_before_converting(synthetic, tmp_path):
+    """A's review: a stray <out>.old would only fail the final swap, after all the work."""
+    old = tmp_path / "b.old"
+    old.mkdir()
+    (old / "keep.txt").write_text("mine")
+    with pytest.raises(ConvertError, match=r"b\.old exists and is not a bundle"):
+        convert(synthetic.folder, tmp_path / "b", options())
+    assert (old / "keep.txt").read_text() == "mine"
+    assert not (tmp_path / "b.tmp").exists()  # refused before anything was written
+
+
+def test_too_many_chunks_refused_before_writing_any(synthetic, tmp_path, monkeypatch):
+    """A's review: the chunk count is known from N, so check it before writing chunks."""
+    monkeypatch.setattr(writer, "U16_LIMIT", 3)
+    with pytest.raises(ConvertError, match="9 shapes in chunks of 2 make 5 chunks"):
+        convert(synthetic.folder, tmp_path / "b", options(chunk_size=2, layers=["shapes"]))
+    assert not (tmp_path / "b.tmp" / "shapes").exists()
+
+
 def test_cleans_up_after_an_interrupted_run(synthetic, tmp_path):
     tmp = tmp_path / "b.tmp"
     tmp.mkdir()
