@@ -8,7 +8,7 @@
 | Date | Change | Decided by | Documents edited |
 |---|---|---|---|
 | 2026-12-22 | **L1's Experiment 3 check is done in week 2**, not "early in week 3": C's Experiment 1 and 3 bundles were on disk on day 1. | Happened | This log |
-| 2026-12-22 | **E3's "frees its workers within 100 ms" needs a definition: open, for A and the project owner.** Every cancelled job rejects, and its worker is terminated and replaced, in under 35 ms in all three engines. A *fresh* worker answering a new job takes longer, because a browser needs 15-60 ms to start a worker on this machine. The median is under 100 ms in every engine, but some single runs are slower (Chromium up to 103 ms, Firefox about 1 run in 5 at 200-260 ms). The test now requires every rejection under 100 ms and the median of five "fresh worker answers" under 100 ms. Options: accept this definition, or keep warm spare workers so a replacement is ready at once (more memory: one idle worker per slot). | Open | `e2e/check-workers.spec.ts` (comment); brief and plan E3 unchanged until decided |
+| 2026-12-22 | **E3's "frees its workers within 100 ms" is defined, and the pool keeps warm spare workers.** Without spares, every cancelled job rejected in under 35 ms, but a fresh replacement worker took 15-60 ms to start, and Firefox now and then took 200-290 ms to have one ready. The project owner first raised the target to 200 ms; Firefox still failed 3 of 6 test runs (single measurements of 218, 237 and 292 ms). The project owner then decided: **keep 100 ms, apply it to the median of five measurements, and add warm spares.** The test requires every cancelled job to reject within 100 ms and the median "replacement workers finish a new job" under 100 ms. With spares (one per slot), every single measurement was under 100 ms in six runs per engine. | Project owner | `e2e/check-workers.spec.ts`, `src/workers/pool.ts` (`spares`), plan E3 row, brief B E3 (on `week-02-briefs`, `ca411f0`) |
 | 2026-12-22 | **L1 uses A's `make-test-bundle.mjs` from A's branch `test-bundle-generator`** (commit `3d28c43`, not merged yet), unchanged, for the 40-chunk measurements. Nothing of it is copied into B's branches. | B | This log |
 
 ## Set-up (2026-12-22)
@@ -66,18 +66,24 @@ Every run also found all of the manifest's files (158 for Experiment 3, 67 for E
 ### Decisions
 - **Cancel by `terminate()` and replace**, as the brief says: a worker in a loop never reads a message. A crashed worker (`error` event) is replaced the same way and only its job fails.
 - **A late reply from a cancelled job is ignored** (it carries the old job id; the slot has moved on).
+- **Warm spares** (option `spares`, default `size`): started workers kept in reserve. A cancelled or crashed worker is replaced by a spare at once, and a new spare starts in the background. A spare that crashes before use is dropped, not replaced, so a worker script that cannot load does not start workers in a loop. `terminate()` stops the spares too. Spares are idle threads: memory, no processor time. With the default, a pool of 3 runs 6 threads.
 - **The pool takes a worker factory** (`createWorker`), so the unit tests use a same-thread fake (Vitest runs in Node, with no `Worker`) and no new npm dependency is needed. The fake moves transferred buffers with `structuredClone(…, {transfer})`, so detaching is tested too.
 - `Worker` is assignable to the pool's `WorkerLike` type with no cast.
 
 ### Measurements (2026-12-22, Playwright, headless; pool of 3, every worker stuck in `spin`)
 
-| Engine | Version | Cancelled jobs rejected (ms) | Fresh workers answer a new job (ms) | Fresh workers alone, nothing else running (ms) |
-|---|---|---|---|---|
-| Chromium | 161.0.8219.4 | 0.3-13.6 | 41-103 (medians 64-76) | 27-33 |
-| Firefox | 162.0.1 | 2-39 | 22-262 (medians 34-51) | 34-63 |
-| WebKit | 27.2 | 0-21 | 8-42 (medians 13-23) | 13-20 |
+Six test runs of five measurements each, per row. "Rejected": from the abort until every cancelled job's promise has rejected. "Free": until a new job on every slot has finished.
 
-From six runs of five measurements each. See "Changes" above for what the 100 ms target should mean.
+| Engine | Version | Spares | Rejected (ms) | Free (ms) | Fresh workers alone, nothing else running (ms) |
+|---|---|---|---|---|---|
+| Chromium | 161.0.8219.4 | none | 0.3-13.6 | 34-103 | 27-33 |
+| Firefox | 162.0.1 | none | 0-39 | 21-292 | 34-63 |
+| WebKit | 27.2 | none | 0-21 | 8-42 | 13-20 |
+| Chromium | 161.0.8219.4 | 3 (default) | 0.3-15 | 1-91 | |
+| Firefox | 162.0.1 | 3 (default) | 3-29 | 4-32 | |
+| WebKit | 27.2 | 3 (default) | 0-17 | 2-21 | |
+
+The `measureCancel` check waits 250 ms after warming up, so the spares have loaded, as they would have in a pool that has been running.
 
 ## Behaviour inventory (branch `matlab-behaviour`)
 
@@ -94,7 +100,7 @@ From six runs of five measurements each. See "Changes" above for what the 100 ms
 | Branch | From | Commits | For |
 |---|---|---|---|
 | `l1-local-folder` | `master` `5787369` | L1 code and tests; client sheet; this log | PR "L1", `Closes #15` |
-| `e3-worker-pool` | `master` `5787369` | E3 | PR "E3" |
+| `e3-worker-pool` | `master` `5787369` | E3; warm spares and the 100 ms median (plan E3 row) | PR "E3" |
 | `matlab-behaviour` | `master` `5787369` | the inventory | PR, reviewed by A |
 
 **Merge note:** `l1-local-folder` and `e3-worker-pool` each add their page to `build.rolldownOptions.input` in `vite.config.ts`. Whichever merges second gets a one-line conflict: keep both `check-folder` and `check-workers`.
