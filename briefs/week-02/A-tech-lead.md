@@ -83,3 +83,11 @@ This is about 5.5 days of work for a 5-day week: the generator 0.5, the bake-off
 - [ ] V1 merged: library chosen with numbers (GPU and acceleration stated), Experiment 3 points drawn from a local bundle
 - [ ] C3 and B's PRs (L1, E3, `matlab-behaviour.md`) reviewed as they arrive
 - [ ] Your log written, and any deviation written back into the plan
+
+Status on 2026-12-22, written by A (Claude, Opus 5.5):
+
+- **Brief S:** for the project owner to send.
+- **Test-bundle generator:** written (`3d28c43`), and C has cross-checked it. B still needs to start using it in L1's e2e test once V1 is in `master`.
+- **V1:** done on `v1-scatter`, with the bake-off (`6cc3050`) and the skeleton (`453d6db`). Two things are left: the numbers on an integrated-GPU laptop, and the merge.
+- **Reviews:** C3, L1 and `matlab-behaviour.md` are reviewed; E3 is in progress. All are in `A-reviews.md`.
+- **Log:** kept up to date.
