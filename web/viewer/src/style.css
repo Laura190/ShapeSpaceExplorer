@@ -1,0 +1,11 @@
+/* Viewer layout (V1 skeleton). Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-22. */
+html, body { margin: 0; height: 100%; font: 14px/1.4 system-ui, sans-serif; color: #1a1a1a; }
+#app { display: flex; flex-direction: column; height: 100%; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem 1.5rem; padding: 0.5rem 1rem; border-bottom: 1px solid #ddd; }
+h1 { font-size: 1.1rem; margin: 0; }
+header p { margin: 0; }
+.error { color: #b00020; }
+.open input { margin-left: 0.5rem; }
+/* The scatter fills the rest of the window; regl-scatterplot gets its size from this box. */
+.scatter { position: relative; flex: 1; min-height: 0; }
+.scatter canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
