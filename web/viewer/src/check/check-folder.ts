@@ -33,6 +33,9 @@ export interface PageReport extends FolderCheckResult {
   requestsWhileChecking: number;
 }
 
+/** True while a check runs; a second one is refused until it ends. */
+let busy = false;
+
 const root = document.querySelector<HTMLElement>('#check');
 if (root === null) throw new Error('check-folder.html has no #check element');
 
@@ -77,9 +80,18 @@ function render(main: HTMLElement): void {
   });
 
   main.querySelector<HTMLInputElement>('#folder-input')?.addEventListener('change', (event) => {
-    const files = (event.target as HTMLInputElement).files;
-    if (files !== null && files.length > 0) void run(() => Promise.resolve(folderFromFileList(files)));
+    const field = event.target as HTMLInputElement;
+    const files = Array.from(field.files ?? []);
+    // Cleared at once, so choosing the same folder again fires "change" again.
+    field.value = '';
+    if (files.length === 0) setStatus('That folder has no files (the browser gives none for an empty folder).', true);
+    else void run(() => Promise.resolve(folderFromFileList(files)));
   });
+
+  // A folder dropped anywhere on the page, not only on the zone, must not make the browser open it in
+  // place of the page.
+  document.addEventListener('dragover', (event) => event.preventDefault());
+  document.addEventListener('drop', (event) => event.preventDefault());
 
   const zone = main.querySelector<HTMLElement>('#drop-zone')!;
   zone.addEventListener('dragover', (event) => {
@@ -103,6 +115,11 @@ function render(main: HTMLElement): void {
  * @param open - Opens the folder; called once.
  */
 async function run(open: () => Promise<LocalFolder>): Promise<void> {
+  if (busy) {
+    setStatus('A check is already running; wait for it to finish.', true);
+    return;
+  }
+  busy = true;
   setStatus('Checking…');
   const started = performance.now();
   try {
@@ -120,6 +137,8 @@ async function run(open: () => Promise<LocalFolder>): Promise<void> {
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') setStatus('Cancelled.');
     else setStatus(`Failed: ${String(error)}`, true);
+  } finally {
+    busy = false;
   }
 }
 
@@ -137,6 +156,11 @@ function showReport(report: PageReport): void {
     ['Files', `${report.files} (${mb(report.totalBytes)})`],
     ['Time to list', ms(report.listMs)],
   ];
+  if (report.bundleRoot !== null && report.bundleRoot !== '') {
+    rows.push(['Bundle', `found in the subfolder ${report.bundleRoot}/; the rows below are for it`, true]);
+  } else if (report.bundleRoot === null && report.bundleCandidates.length > 1) {
+    rows.push(['Bundle', `several subfolders hold one (${report.bundleCandidates.join(', ')}): choose one of them`, false]);
+  }
   if (report.read !== null) {
     rows.push(['File read', `${report.read.path} (first ${mb(report.read.bytes)})`]);
     rows.push(['Time to read', ms(report.read.readMs)]);

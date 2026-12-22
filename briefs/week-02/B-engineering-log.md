@@ -56,6 +56,7 @@ Every run also found all of the manifest's files (158 for Experiment 3, 67 for E
 ### Still to do for L1
 - **By hand, in a visible browser window** (needs someone at the machine): the folder picker in Playwright's Chromium (`npx playwright test --headed`, or `npm run dev` and open `check-folder.html`), drag and drop in the installed Firefox, and memory in Firefox's `about:memory` and Chromium's task manager while reading. Add the results to the table.
 - The client's real Chrome, Edge, Firefox and Safari, after H1 deploys the page (week 3).
+- Switch `e2e/check-folder.spec.ts` from its own tiny bundle to A's `make-test-bundle.mjs` once V1 (which adds it) is in `master`.
 
 ## E3: worker pool (branch `e3-worker-pool`)
 
@@ -66,7 +67,7 @@ Every run also found all of the manifest's files (158 for Experiment 3, 67 for E
 ### Decisions
 - **Cancel by `terminate()` and replace**, as the brief says: a worker in a loop never reads a message. A crashed worker (`error` event) is replaced the same way and only its job fails.
 - **A late reply from a cancelled job is ignored** (it carries the old job id; the slot has moved on).
-- **Warm spares** (option `spares`, default `size`): started workers kept in reserve. A cancelled or crashed worker is replaced by a spare at once, and a new spare starts in the background. A spare that crashes before use is dropped, not replaced, so a worker script that cannot load does not start workers in a loop. `terminate()` stops the spares too. Spares are idle threads: memory, no processor time. With the default, a pool of 3 runs 6 threads.
+- **Warm spares** (option `spares`, default `size`): started workers kept in reserve. A cancelled or crashed worker is replaced by a spare at once, and a new spare starts in the background. ~~A spare that crashes before use is dropped, not replaced, so a worker script that cannot load does not start workers in a loop.~~ *Wrong, as A's review showed (2026-12-22): that held only for spares; a slot's worker that could not load was replaced without end (648 workers in 200 ms with a fake). Fixed in `71ed3b0`: workers say "ready" once loaded, and a worker or spare that crashes before that stops the pool with `WorkerStartError`. A spare that crashes after it is ready is dropped.* `terminate()` stops the spares too. Spares are idle threads: memory, no processor time. With the default, a pool of 3 runs 6 threads.
 - **The pool takes a worker factory** (`createWorker`), so the unit tests use a same-thread fake (Vitest runs in Node, with no `Worker`) and no new npm dependency is needed. The fake moves transferred buffers with `structuredClone(…, {transfer})`, so detaching is tested too.
 - `Worker` is assignable to the pool's `WorkerLike` type with no cast.
 
@@ -94,6 +95,24 @@ The `measureCancel` check waits 250 ms after warming up, so the spares have load
 - **`sign(0)` would turn a normalised shape into zeros** (`:276`, `:487`); harmless in practice.
 - **`getMarkerSize` has two versions**; the Slicer uses `Utilities/getMarkerSize.m` (7, 3, 1).
 - **Track Viewer:** the stack menu lists 1 to the largest stack number, including empty numbers; an entry with several cell numbers gets one merged label (`Cell Id 2Cell Id 5`), and choosing it opens by the *last* number; the one-frame slider still moves; the save button deletes an existing `<name>_Movies` folder.
+
+## A's review (2026-12-22)
+
+A reviewed L1 at `5429236`, E3 at `c090703` and the inventory at `0e18d33` (`briefs/week-02/A-reviews.md` on branch `v1-scatter`). I checked each point against the code before changing it; all were right.
+
+| Item | Change |
+|---|---|
+| L1 1: a bundle one folder down was not found | `findBundleRoot` (top of the folder, else the one subfolder directly below with `manifest.json`, as V1 does) and `subfolder(folder, prefix)`. The check page says where it found the bundle, or that several subfolders hold one. Unit tests and a Playwright test in all three engines. |
+| L1 2: every browser error became "file not found" | Only `NotFoundError`, `TypeMismatchError` and `TypeError` mean not found. Anything else (`NotAllowedError`, `NotReadableError`, …) becomes `FolderReadError`, with the path and the browser's error as `cause`. |
+| L1 3: the sha256 check did not test the range read | When the range is the whole file, its bytes are hashed; the file is read once. |
+| L1 smaller | Drag and drop walks nested paths one folder at a time. `walkHandle` runs a folder's `getFile()` calls together. Check page: drops anywhere on the page are caught, the input is cleared after each run (the same folder can be chosen again), an empty folder gets a message, and a second check waits for the first. |
+| E3 1: a failed `postMessage` left the slot busy | The job rejects (`DataCloneError`) and the slot stays free. |
+| E3 2: a worker that cannot load was replaced without end | See E3 "Warm spares" above. |
+| E3 3: `messageerror` was not handled | Treated as a crash. |
+| E3 smaller | Documented: the payload is cloned at dispatch; spares cost `2 × size` threads (16 per pool with 9+ cores); a custom abort reason passes through. Test for the `createWorker()` fallback with no spares; the misnamed test renamed. Plan E3 row: spares replace crashed workers too, author note, the log cited by PR. |
+| Inventory | All seven corrections and the omissions and nits; see the inventory's change note. |
+
+After the fixes, L1 at the Experiment 3 bundle in all three engines: 159 files, sha256 matches, 0 requests. E3: 22 pool unit tests; the browser test passed twice in all three engines, every "free" time under 65 ms.
 
 ## Branches (local only; the project owner pushes)
 

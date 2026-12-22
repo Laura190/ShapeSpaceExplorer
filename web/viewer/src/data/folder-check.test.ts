@@ -3,7 +3,7 @@
  *
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-22 (ticket L1).
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CHUNK_BYTES, checkFolder, compareWithManifest, manifestFiles, sha256Hex } from './folder-check';
 import { folderFromFileList } from './local-folder';
 
@@ -13,9 +13,9 @@ async function sha(bytes: Uint8Array): Promise<string> {
   return Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-function file(path: string, bytes: Uint8Array | string): File {
+function file(path: string, bytes: Uint8Array | string, root = 'bundle'): File {
   const f = new File([bytes as BlobPart], path.split('/').pop()!);
-  Object.defineProperty(f, 'webkitRelativePath', { value: `bundle/${path}` });
+  Object.defineProperty(f, 'webkitRelativePath', { value: `${root}/${path}` });
   return f;
 }
 
@@ -104,5 +104,35 @@ describe('checkFolder', () => {
     expect(result.manifest).toBeNull();
     expect(result.read).toMatchObject({ path: 'data/big.mat', bytes: 1000, sha256Matches: null });
     expect(result.totalBytes).toBe(1002);
+  });
+});
+
+describe('checkFolder (A\'s review)', () => {
+  it('finds a bundle one folder down, and checks it there', async () => {
+    const chunk = new Uint8Array(64).fill(7);
+    const manifest = { chunks: [{ path: 'shapes/chunk-0000.f32', bytes: 64, sha256: await sha(chunk) }] };
+    const folder = folderFromFileList([
+      file('exp3/manifest.json', JSON.stringify(manifest), 'bundles'),
+      file('exp3/shapes/chunk-0000.f32', chunk, 'bundles'),
+      file('README.txt', 'hello', 'bundles'),
+    ]);
+    const result = await checkFolder(folder);
+    expect(result).toMatchObject({
+      folder: 'bundles',
+      bundleRoot: 'exp3',
+      bundleCandidates: ['exp3'],
+      files: 2,
+      manifest: { listed: 1, missing: [], wrongSize: [] },
+      read: { path: 'shapes/chunk-0000.f32', bytes: 64, sha256Matches: true },
+    });
+  });
+
+  it('hashes the bytes readRange returned, without reading the file again', async () => {
+    const chunk = new Uint8Array(32).fill(1);
+    const manifest = { chunks: [{ path: 'shapes/chunk-0000.f32', bytes: 32, sha256: await sha(chunk) }] };
+    const folder = folderFromFileList([file('manifest.json', JSON.stringify(manifest)), file('shapes/chunk-0000.f32', chunk)]);
+    const readFile = vi.spyOn(folder, 'readFile');
+    expect((await checkFolder(folder)).read?.sha256Matches).toBe(true);
+    expect(readFile.mock.calls.map(([path]) => path)).toEqual(['manifest.json']);
   });
 });

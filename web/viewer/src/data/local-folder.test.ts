@@ -9,10 +9,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   FileNotFoundError,
+  FolderReadError,
   abortable,
+  findBundleRoot,
   folderFromEntry,
   folderFromFileList,
   folderFromHandle,
+  subfolder,
   type LocalFolder,
 } from './local-folder';
 
@@ -106,11 +109,6 @@ function fakeEntry(name: string, tree: Tree, made: File[], batch = 2): FileSyste
           },
         } as unknown as FileSystemFileEntry)
       : fakeEntry(key, value, made, batch);
-  const lookup = (path: string): string | Tree | undefined => {
-    let node: string | Tree | undefined = tree;
-    for (const part of path.split('/')) node = typeof node === 'object' ? node[part] : undefined;
-    return node;
-  };
   return {
     isFile: false,
     isDirectory: true,
@@ -126,9 +124,15 @@ function fakeEntry(name: string, tree: Tree, made: File[], batch = 2): FileSyste
         },
       };
     },
-    getFile: (path: string, _opts: unknown, ok: (e: FileSystemEntry) => void, fail: (e: Error) => void) => {
-      const value = lookup(path);
-      if (typeof value === 'string') ok(child(path.split('/').pop()!, value));
+    // Single names only, so the tests show that nested paths are walked one part at a time.
+    getFile: (key: string, _opts: unknown, ok: (e: FileSystemEntry) => void, fail: (e: Error) => void) => {
+      const value = key.includes('/') ? undefined : tree[key];
+      if (typeof value === 'string') ok(child(key, value));
+      else fail(notFound());
+    },
+    getDirectory: (key: string, _opts: unknown, ok: (e: FileSystemEntry) => void, fail: (e: Error) => void) => {
+      const value = key.includes('/') ? undefined : tree[key];
+      if (typeof value === 'object') ok(child(key, value));
       else fail(notFound());
     },
   } as unknown as FileSystemDirectoryEntry;
@@ -257,5 +261,57 @@ describe('abortable', () => {
     const { signal } = new AbortController();
     await expect(abortable(Promise.resolve(3), signal)).resolves.toBe(3);
     await expect(abortable(Promise.reject(new Error('boom')), signal)).rejects.toThrow('boom');
+  });
+});
+
+describe('errors other than "not found" (A\'s review)', () => {
+  /** A one-file folder whose file's getFile() fails with `error`. */
+  const failing = (error: unknown): LocalFolder =>
+    folderFromHandle({
+      name: 'bundle',
+      getFileHandle: () => Promise.resolve({ getFile: () => Promise.reject(error as Error) }),
+    } as unknown as FileSystemDirectoryHandle);
+
+  it('keeps a refused read (NotAllowedError, NotReadableError) apart from a missing file', async () => {
+    for (const name of ['NotAllowedError', 'NotReadableError', 'SecurityError']) {
+      const cause = new DOMException('refused', name);
+      const error: unknown = await failing(cause).readFile('manifest.json').catch((e: unknown) => e);
+      expect(error, name).toBeInstanceOf(FolderReadError);
+      expect(error).toMatchObject({ path: 'manifest.json', cause });
+      expect((error as Error).message).toContain(name);
+    }
+  });
+
+  it('maps NotFoundError, TypeMismatchError and TypeError to FileNotFoundError', async () => {
+    for (const cause of [new DOMException('x', 'NotFoundError'), new DOMException('x', 'TypeMismatchError'), new TypeError('bad name')]) {
+      await expect(failing(cause).readFile('manifest.json')).rejects.toBeInstanceOf(FileNotFoundError);
+    }
+  });
+});
+
+describe('findBundleRoot and subfolder (A\'s review)', () => {
+  const at = (...paths: string[]): { path: string; size: number }[] => paths.map((path) => ({ path, size: 1 }));
+
+  it('finds the bundle at the top, or in the one subfolder directly below', () => {
+    expect(findBundleRoot(at('manifest.json', 'exp3/manifest.json'))).toEqual({ root: '', candidates: ['exp3'] });
+    expect(findBundleRoot(at('exp3/manifest.json', 'exp3/points/score.f64', 'notes.txt'))).toEqual({
+      root: 'exp3',
+      candidates: ['exp3'],
+    });
+  });
+
+  it('chooses none when there is no bundle, or several subfolders hold one', () => {
+    expect(findBundleRoot(at('a/b/manifest.json', 'x.txt'))).toEqual({ root: null, candidates: [] });
+    expect(findBundleRoot(at('exp3/manifest.json', 'exp1/manifest.json'))).toEqual({ root: null, candidates: ['exp1', 'exp3'] });
+  });
+
+  it('lists and reads only inside the subfolder', async () => {
+    const outer = folderFromFileList(fakeFileList('bundles', { exp3: TREE, other: { 'manifest.json': '{}' } }));
+    const inner = subfolder(outer, 'exp3');
+    expect(inner.name).toBe('exp3');
+    expect(await inner.listFiles()).toEqual(EXPECTED_LIST);
+    expect(text(await inner.readRange('points/score.f64', 0, 4))).toBe('0123');
+    await expect(inner.readFile('../other/manifest.json')).rejects.toBeInstanceOf(FileNotFoundError);
+    expect(subfolder(outer, '')).toBe(outer);
   });
 });

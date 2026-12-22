@@ -57,6 +57,7 @@ export interface LocalFolder {
    * @param signal - Cancels the read.
    * @returns The file's bytes.
    * @throws {@link FileNotFoundError} if there is no file at `path`.
+   * @throws {@link FolderReadError} if the browser refuses the read for another reason.
    */
   readFile(path: string, signal?: AbortSignal): Promise<ArrayBuffer>;
 
@@ -69,6 +70,7 @@ export interface LocalFolder {
    * @param signal - Cancels the read.
    * @returns Exactly `end - start` bytes.
    * @throws {@link FileNotFoundError} if there is no file at `path`.
+   * @throws {@link FolderReadError} if the browser refuses the read for another reason.
    * @throws `RangeError` unless `0 <= start <= end <= size`, so a short read is never silent.
    */
   readRange(path: string, start: number, end: number, signal?: AbortSignal): Promise<ArrayBuffer>;
@@ -82,6 +84,75 @@ export class FileNotFoundError extends Error {
   constructor(readonly path: string) {
     super(`No file "${path}" in the opened folder`);
   }
+}
+
+/**
+ * The browser refused to read a file that exists, or may exist: for example Chrome's permission for
+ * the folder was revoked or has lapsed (`NotAllowedError`), or the file changed on disk after the
+ * folder was opened (`NotReadableError`). The browser's own error is the `cause`.
+ */
+export class FolderReadError extends Error {
+  override readonly name = 'FolderReadError';
+
+  /**
+   * @param path - The path that was asked for.
+   * @param cause - What the browser threw.
+   */
+  constructor(
+    readonly path: string,
+    override readonly cause: unknown,
+  ) {
+    const reason = cause instanceof Error ? `${cause.name}: ${cause.message}` : String(cause);
+    super(`Could not read "${path}" (${reason})`, { cause });
+  }
+}
+
+/**
+ * Where the bundle is in a folder listing.
+ *
+ * @remarks
+ * People often pick the folder that holds the bundle (`bundles/`) instead of the bundle itself
+ * (`bundles/exp3/`). Like V1's `filesFromDirectoryInput`, a bundle is found at the top of the folder or,
+ * failing that, in the one subfolder directly below it that has a `manifest.json`.
+ *
+ * @param listing - The folder's files, from {@link LocalFolder.listFiles}.
+ * @returns `root`: `''` for the folder itself, a subfolder's name, or `null` when there is no bundle or
+ * more than one subfolder holds one. `candidates`: every subfolder directly below with a
+ * `manifest.json`, sorted.
+ */
+export function findBundleRoot(listing: readonly FileEntry[]): { root: string | null; candidates: string[] } {
+  const candidates = listing
+    .map((f) => f.path.split('/'))
+    .filter((parts) => parts.length === 2 && parts[1] === 'manifest.json')
+    .map((parts) => parts[0] ?? '')
+    .sort();
+  if (listing.some((f) => f.path === 'manifest.json')) return { root: '', candidates };
+  return { root: candidates.length === 1 ? (candidates[0] ?? null) : null, candidates };
+}
+
+/**
+ * Treats a subfolder of an opened folder as a folder of its own: paths are relative to it, and
+ * nothing outside it is listed or read.
+ *
+ * @param folder - The opened folder.
+ * @param prefix - The subfolder's path in `folder`, such as `exp3` or `a/b`; `''` returns `folder`.
+ * @returns The subfolder, with its own name and `folder`'s {@link LocalFolder.method}.
+ * @throws {@link FileNotFoundError} if `prefix` has empty, `.` or `..` parts.
+ */
+export function subfolder(folder: LocalFolder, prefix: string): LocalFolder {
+  if (prefix === '') return folder;
+  const base = `${normalisePath(prefix)}/`;
+  return {
+    name: base.slice(0, -1).split('/').pop() ?? base,
+    method: folder.method,
+    async listFiles(signal) {
+      const files = await folder.listFiles(signal);
+      return files.filter((f) => f.path.startsWith(base)).map((f) => ({ path: f.path.slice(base.length), size: f.size }));
+    },
+    // async, so a bad path rejects rather than throws, as in every other LocalFolder.
+    readFile: async (path, signal) => folder.readFile(base + normalisePath(path), signal),
+    readRange: async (path, start, end, signal) => folder.readRange(base + normalisePath(path), start, end, signal),
+  };
 }
 
 /**
@@ -223,9 +294,19 @@ export function folderFromEntry(root: FileSystemDirectoryEntry): LocalFolder {
       return files;
     },
     async file(path, signal) {
+      // One part at a time, as for handles: a nested path in one getFile() call is less widely tested.
+      const parts = path.split('/');
+      let dir = root;
       try {
+        for (const part of parts.slice(0, -1)) {
+          dir = (await abortable(
+            new Promise<FileSystemEntry>((resolve, reject) => dir.getDirectory(part, {}, resolve, reject)),
+            signal,
+          )) as FileSystemDirectoryEntry;
+        }
+        const last = parts[parts.length - 1] ?? '';
         const entry = await abortable(
-          new Promise<FileSystemEntry>((resolve, reject) => root.getFile(path, {}, resolve, reject)),
+          new Promise<FileSystemEntry>((resolve, reject) => dir.getFile(last, {}, resolve, reject)),
           signal,
         );
         return await abortable(fileOfEntry(entry as FileSystemFileEntry), signal);
@@ -312,20 +393,26 @@ function normalisePath(path: string): string {
 }
 
 /**
- * Turns the browsers' "not there" errors into {@link FileNotFoundError}.
+ * Turns the browsers' "not there" errors into {@link FileNotFoundError}, and any other refusal into
+ * {@link FolderReadError}.
  *
  * @remarks
- * `NotFoundError`, `TypeMismatchError` (a folder where a file was asked for) and the names Firefox
- * and Safari use for the same thing are all `DOMException`s. Abort reasons pass through unchanged.
+ * "Not there" is a `DOMException` named `NotFoundError`, or `TypeMismatchError` (a folder where a file
+ * was asked for, or the reverse), or the `TypeError` thrown for a name the file system cannot hold.
+ * Abort reasons and this module's own errors pass through unchanged.
  *
  * @param error - What the browser threw.
  * @param path - The path that was asked for.
  * @returns The error to throw instead.
  */
 function asNotFound(error: unknown, path: string): unknown {
-  if (error instanceof DOMException && error.name === 'AbortError') return error;
-  if (error instanceof DOMException || error instanceof TypeError) return new FileNotFoundError(path);
-  return error;
+  if (error instanceof FileNotFoundError || error instanceof FolderReadError) return error;
+  if (error instanceof DOMException) {
+    if (error.name === 'AbortError') return error;
+    if (error.name === 'NotFoundError' || error.name === 'TypeMismatchError') return new FileNotFoundError(path);
+  }
+  if (error instanceof TypeError) return new FileNotFoundError(path);
+  return new FolderReadError(path, error);
 }
 
 /** A file's path as the folder input gives it, or its bare name if it has none. */
@@ -333,23 +420,27 @@ function relativePathOf(file: File): string {
   return file.webkitRelativePath === '' ? file.name : file.webkitRelativePath;
 }
 
-/** Appends every file below `dir` to `out`. `getFile()` gives the size without reading contents. */
+/**
+ * Appends every file below `dir` to `out`. `getFile()` gives the size without reading contents; the
+ * calls for one folder's files, and its subfolders' walks, run together rather than one after another.
+ */
 async function walkHandle(
   dir: FileSystemDirectoryHandle,
   prefix: string,
   out: FileEntry[],
   signal?: AbortSignal,
 ): Promise<void> {
+  const work: Promise<void>[] = [];
   for await (const handle of dir.values()) {
     signal?.throwIfAborted();
     const path = prefix + handle.name;
     if (handle.kind === 'directory') {
-      await walkHandle(handle, `${path}/`, out, signal);
+      work.push(walkHandle(handle, `${path}/`, out, signal));
     } else {
-      const file = await abortable((handle).getFile(), signal);
-      out.push({ path, size: file.size });
+      work.push(abortable(handle.getFile(), signal).then((file) => void out.push({ path, size: file.size })));
     }
   }
+  await Promise.all(work);
 }
 
 /**

@@ -21,6 +21,7 @@ interface Report {
   method: string;
   files: number;
   listMs: number;
+  bundleRoot: string | null;
   manifest: { listed: number; missing: string[]; wrongSize: string[] } | null;
   read: { path: string; bytes: number; readMs: number; sha256Matches: boolean | null } | null;
   requestsWhileChecking: number;
@@ -31,9 +32,12 @@ interface Report {
  * Writes a small folder shaped like a bundle: a manifest with sizes and sha256, one points file and
  * three full outline chunks. Only enough to exercise L1; A's `make-test-bundle.mjs` writes a fully
  * valid bundle.
+ *
+ * @param dir - Where to write it; a new temporary folder by default.
+ * @returns The folder.
  */
-function writeTinyBundle(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'l1-bundle-'));
+function writeTinyBundle(dir = mkdtempSync(join(tmpdir(), 'l1-bundle-'))): string {
+  mkdirSync(dir, { recursive: true });
   const ref = (path: string, data: Buffer): { path: string; bytes: number; sha256: string } => {
     mkdirSync(join(dir, path, '..'), { recursive: true });
     writeFileSync(join(dir, path), data);
@@ -90,6 +94,25 @@ test.describe('folder check page', () => {
     expect(report.read).toMatchObject({ path: 'shapes/chunk-0000.f32', bytes: CHUNK_BYTES, sha256Matches: true });
     expect(requests).toEqual([]);
     expect(report.requestsWhileChecking).toBe(0);
+  });
+
+  test('finds a bundle one folder down, and the same folder can be chosen twice', async ({ page }) => {
+    const parent = mkdtempSync(join(tmpdir(), 'l1-parent-'));
+    try {
+      writeTinyBundle(join(parent, 'exp3'));
+      writeFileSync(join(parent, 'README.txt'), 'not part of the bundle');
+      const { report } = await checkThroughInput(page, parent);
+      expect(report.bundleRoot).toBe('exp3');
+      expect(report.files).toBe(5);
+      expect(report.manifest).toEqual({ listed: 4, missing: [], wrongSize: [] });
+      expect(report.read).toMatchObject({ sha256Matches: true });
+
+      await page.evaluate("document.querySelector('#status').textContent = ''"); // DOM types are not in the e2e tsconfig
+      await page.locator('#folder-input').setInputFiles(parent);
+      await expect(page.locator('#status')).toHaveText('Done.');
+    } finally {
+      rmSync(parent, { recursive: true, force: true });
+    }
   });
 
   test('offers the folder picker only where showDirectoryPicker exists', async ({ page, browserName }) => {

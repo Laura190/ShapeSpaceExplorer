@@ -7,7 +7,7 @@
  * @packageDocumentation
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-22 (ticket L1).
  */
-import type { FileEntry, LocalFolder } from './local-folder';
+import { findBundleRoot, subfolder, type FileEntry, type LocalFolder } from './local-folder';
 
 /** The size of one full outline chunk: 1,024 shapes × 512 points × 2 × 4 bytes (BUNDLE_FORMAT §6). */
 export const CHUNK_BYTES = 4 * 1024 * 1024;
@@ -31,6 +31,13 @@ export interface FolderCheckResult {
   totalBytes: number;
   /** Time to list the folder. */
   listMs: number;
+  /**
+   * Where the bundle was found: `''` at the top of the folder, a subfolder's name (the other results
+   * are then for that subfolder), or `null` for no bundle.
+   */
+  bundleRoot: string | null;
+  /** Subfolders directly below with a `manifest.json`; more than one means no bundle was chosen. */
+  bundleCandidates: string[];
   /** The manifest comparison, or `null` if the folder has no `manifest.json`. */
   manifest: ManifestCheck | null;
   /** The timed read, or `null` if the folder has no non-empty file. */
@@ -55,7 +62,10 @@ export interface ReadCheck {
   bytes: number;
   /** Time for `readRange(path, 0, bytes)`. */
   readMs: number;
-  /** Whether the whole file's sha256 matches the manifest, or `null` if not checked. */
+  /**
+   * Whether the whole file's sha256 matches the manifest, or `null` if not checked. For a file of up to
+   * {@link CHUNK_BYTES} the bytes hashed are those `readRange` returned.
+   */
   sha256Matches: boolean | null;
 }
 
@@ -107,23 +117,30 @@ export function compareWithManifest(listing: readonly FileEntry[], expected: rea
  * Lists a folder, compares it with its manifest if there is one, and times one read.
  *
  * @remarks
- * The file read is the first outline chunk (`shapes/…f32`) if the manifest lists one, otherwise the
- * largest file. It reads at most {@link CHUNK_BYTES} with `readRange`; for a manifest file of up to
- * 64 MiB it then also reads the whole file and checks its sha256 (needs a secure context:
- * `https:` or `localhost`).
+ * The bundle is looked for with {@link findBundleRoot}: at the top of the folder, or in the one
+ * subfolder below it that has a `manifest.json`.
  *
- * @param folder - The opened folder.
+ * The file read is the first outline chunk (`shapes/…f32`) if the manifest lists one, otherwise the
+ * largest file. It reads at most {@link CHUNK_BYTES} with `readRange`, and checks the sha256 of those
+ * bytes when they are the whole file. A larger manifest file of up to 64 MiB is then read whole for
+ * the check. Hashing needs a secure context: `https:` or `localhost`.
+ *
+ * @param opened - The opened folder.
  * @param now - Clock in milliseconds; tests pass a fake.
  * @returns What was found.
  * @throws If `manifest.json` is not valid JSON.
  */
 export async function checkFolder(
-  folder: LocalFolder,
+  opened: LocalFolder,
   now: () => number = () => performance.now(),
 ): Promise<FolderCheckResult> {
   const listStart = now();
-  const listing = await folder.listFiles();
+  const fullListing = await opened.listFiles();
   const listMs = now() - listStart;
+
+  const { root: bundleRoot, candidates: bundleCandidates } = findBundleRoot(fullListing);
+  const folder = bundleRoot === null || bundleRoot === '' ? opened : subfolder(opened, bundleRoot);
+  const listing = folder === opened ? fullListing : await folder.listFiles();
 
   let manifest: ManifestCheck | null = null;
   let expected: ManifestFile[] = [];
@@ -145,22 +162,25 @@ export async function checkFolder(
   if (target !== undefined && target.size > 0) {
     const bytes = Math.min(target.size, CHUNK_BYTES);
     const readStart = now();
-    await folder.readRange(target.path, 0, bytes);
+    const range = await folder.readRange(target.path, 0, bytes);
     const readMs = now() - readStart;
     const ref = expected.find((f) => f.path === target.path);
     let sha256Matches: boolean | null = null;
     if (ref !== undefined && target.size <= 64 * 1024 * 1024 && globalThis.crypto?.subtle !== undefined) {
-      sha256Matches = (await sha256Hex(await folder.readFile(target.path))) === ref.sha256.toLowerCase();
+      const whole = bytes === target.size ? range : await folder.readFile(target.path);
+      sha256Matches = (await sha256Hex(whole)) === ref.sha256.toLowerCase();
     }
     read = { path: target.path, bytes, readMs, sha256Matches };
   }
 
   return {
-    folder: folder.name,
-    method: folder.method,
+    folder: opened.name,
+    method: opened.method,
     files: listing.length,
     totalBytes: listing.reduce((sum, f) => sum + f.size, 0),
     listMs,
+    bundleRoot,
+    bundleCandidates,
     manifest,
     read,
   };
