@@ -4,7 +4,7 @@ Author: Claude (Opus 5.5, ``claude-opus-5-5``), working as developer C, 2026-12-
 C2).
 
 ``inspect`` describes an analysis folder; ``model`` builds the shape-to-stack/track/frame
-mapping and checks the files agree. Conversion to a bundle arrives with C3.
+mapping and checks the files agree; ``convert`` writes a bundle (C3, updated 2026-12-22).
 """
 
 from __future__ import annotations
@@ -13,31 +13,101 @@ import argparse
 import json
 import logging
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 from . import __version__
+from .bundle import BundleError
 from .inspection import inspect_folder, peak_rss_mb, print_report, write_json
 from .model import EXPERIMENT1_GROUPS, Group, ModelError, build_model
+from .writer import LAYERS, ConvertError, Options, convert
 
 
-def _run_model(args: argparse.Namespace) -> int:
-    # Our own handler, not logging.basicConfig: basicConfig does nothing when the root logger
-    # already has a handler (as under pytest or when embedded), and the log is part of the output.
+def _logged(run: Callable[[argparse.Namespace], int], args: argparse.Namespace) -> int:
+    """Run a command with the package log printed to stdout.
+
+    Our own handler, not ``logging.basicConfig``: basicConfig does nothing when the root logger
+    already has a handler (as under pytest or when embedded), and the log is part of the output.
+
+    :param run: the command.
+    :param args: its parsed arguments.
+    :returns: the command's exit code.
+    """
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(logging.Formatter("%(levelname)s %(message)s"))
     logger = logging.getLogger("sse_convert")
     logger.addHandler(handler)
     logger.setLevel(logging.INFO)
     try:
-        return _run_model_logged(args)
+        return run(args)
     finally:
         logger.removeHandler(handler)
 
 
-def _run_model_logged(args: argparse.Namespace) -> int:
+def _groups(args: argparse.Namespace) -> list[Group]:
+    """The groups from ``--group`` and ``--experiment1-groups``.
+
+    :param args: parsed arguments.
+    :returns: the groups, in the order given.
+    """
     groups = [Group.parse(spec) for spec in args.group]
     if args.experiment1_groups:
         groups += list(EXPERIMENT1_GROUPS)
+    return groups
+
+
+def _run_convert(args: argparse.Namespace) -> int:
+    """``sse-convert convert``: write a bundle.
+
+    :param args: parsed arguments.
+    :returns: 0 on success, 1 when the input or options are refused.
+    """
+    source = {
+        k: v
+        for k, v in (("doi", args.doi), ("url", args.source_url), ("citation", args.citation))
+        if v
+    }
+    dataset = {
+        "id": args.dataset_id,
+        "revision": args.dataset_revision,
+        "title": args.title,
+        "licence": args.licence,
+        **({"description": args.description} if args.description else {}),
+        **({"source": source} if source else {}),
+    }
+    calibration = {
+        k: v
+        for k, v in (
+            ("pixel_size_um", args.pixel_size_um),
+            ("frame_interval_min", args.frame_interval_min),
+            ("image_size_px", args.image_size_px),
+        )
+        if v is not None
+    }
+    try:
+        options = Options(
+            dataset=dataset,
+            calibration=calibration,
+            groups=_groups(args),
+            layers=[s.strip() for s in args.layers.split(",") if s.strip()],
+            chunk_size=args.chunk_size,
+            check_contours=not args.skip_contours,
+            check_med=not args.skip_med,
+        )
+        convert(args.folder, args.out, options)
+    except (ConvertError, BundleError, ModelError, ValueError) as exc:
+        print(f"ERROR {exc}")
+        return 1
+    return 0
+
+
+def _run_model(args: argparse.Namespace) -> int:
+    """``sse-convert model``: build the mapping and print a summary.
+
+    :param args: parsed arguments.
+    :returns: 0 on success, 1 when the files do not fit together.
+    """
+    groups = _groups(args)
     try:
         model = build_model(
             args.folder, check_contours=not args.skip_contours, check_med=not args.skip_med
@@ -110,6 +180,47 @@ def main(argv: list[str] | None = None) -> int:
     )
     m.add_argument("--json", metavar="FILE", help="also write the summary as JSON")
 
+    c = sub.add_parser("convert", help="write a bundle for the web viewer")
+    c.add_argument("folder", help="analysis folder with CellShapeData_slim.mat and friends")
+    c.add_argument("out", help="bundle folder to create, or a bundle to replace")
+    d = c.add_argument_group("dataset (manifest 'dataset'; required)")
+    d.add_argument("--dataset-id", required=True, help="for example sse-experiment-1")
+    d.add_argument("--dataset-revision", required=True, help="the data's own version, e.g. 1")
+    d.add_argument("--title", required=True)
+    d.add_argument("--licence", required=True, help="SPDX id, for example CC-BY-4.0")
+    d.add_argument("--description")
+    d.add_argument("--doi", help="for example 10.5281/zenodo.14999396")
+    d.add_argument("--source-url")
+    d.add_argument("--citation")
+    k = c.add_argument_group("calibration (optional; never guessed)")
+    k.add_argument("--pixel-size-um", type=float, metavar="P")
+    k.add_argument("--frame-interval-min", type=float, metavar="T")
+    k.add_argument("--image-size-px", type=int, nargs=2, metavar=("W", "H"))
+    c.add_argument(
+        "--group",
+        action="append",
+        default=[],
+        metavar="NAME=RANGES",
+        help="a group of stacks, for example siKif1C=1-45 (repeatable)",
+    )
+    c.add_argument(
+        "--experiment1-groups",
+        action="store_true",
+        help="add Experiment 1's groups: siKif1C=1-45, siControl=46-88",
+    )
+    c.add_argument(
+        "--layers",
+        default=",".join(LAYERS),
+        help=f"comma-separated layers to write (development); default {','.join(LAYERS)}",
+    )
+    c.add_argument("--chunk-size", type=int, default=1024, help="shapes per outline chunk")
+    c.add_argument(
+        "--skip-contours", action="store_true", help="do not check Contours against BigCellArray"
+    )
+    c.add_argument(
+        "--skip-med", action="store_true", help="do not compare CellShapeData_med.mat with _slim"
+    )
+
     args = parser.parse_args(argv)
     if args.command == "inspect":
         report = inspect_folder(
@@ -120,7 +231,9 @@ def main(argv: list[str] | None = None) -> int:
             write_json(report, args.json)
         return 0 if report.ok else 1
     if args.command == "model":
-        return _run_model(args)
+        return _logged(_run_model, args)
+    if args.command == "convert":
+        return _logged(_run_convert, args)
     return 2
 
 
