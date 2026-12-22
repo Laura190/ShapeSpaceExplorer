@@ -228,3 +228,38 @@ On a clean copy of the branch:
 
 - **With V1:** merges cleanly. On the merged tree, 34 unit tests pass, and both tsc configs, ESLint and the build are clean.
 - **With L1:** clashes in `vite.config.ts` `build.rolldownOptions.input`. Keep both `check-folder` and `check-workers`, which B's log already expects.
+
+## Re-review of B's fixes (2026-12-22, after #32, #33 and #34 merged)
+
+**L1 (`183bef4`) and E3 (`71ed3b0`): all points fixed; approved.**
+
+L1 changes, checked in the code:
+
+- `findBundleRoot` looks at the top of the chosen folder and in its immediate subfolders.
+  - It names the bundle's subfolder, or lists them when several hold a bundle.
+- `asNotFound` maps only `NotFoundError`, `TypeMismatchError` and `TypeError` to "file not found".
+  - Anything else becomes `FolderReadError`, with the path and the original error as its cause.
+- The sha256 check now hashes the buffer `readRange` returned when that is the whole file.
+
+E3 changes, checked in the code:
+
+- `dispatch()` marks a slot busy only after `postMessage` succeeds.
+- Workers post `ready` once loaded. A worker or spare that crashes before `ready` stops the pool with `WorkerStartError`, instead of being replaced without end.
+- `messageerror` is handled like a crash.
+- `readyWorkers` is a `WeakSet`, so stopped workers are not kept alive.
+
+**`matlab-behaviour.md` (`6a994bd`): all points fixed, but not on `master`.**
+
+- #34 merged `0e18d33`. The corrections were pushed after the merge, so they need a new PR from `matlab-behaviour`.
+- On T1, B is right and the review was wrong: a missing `Bigcellarrayandindex.mat` does print a message (`filleDoesNotexist`, `CellTrackViewer.m:331`, `:401-405`). Loading still carries on, as the review said. The corrected entry says both.
+
+**`master` was broken by a merge of `master` into `e3-worker-pool`.**
+
+- `d01d9d5`, the merge of `master` into `e3-worker-pool`, was made on GitHub through its web conflict editor (committer GitHub, 17:04), not by B. It left both sides of the `build.rolldownOptions.input` conflict in `web/viewer/vite.config.ts`, with the branch names as bare lines. #33 brought this to `master`.
+- tsc, ESLint and the build failed on `master`. CI did catch it: the run on `d01d9d5` failed. But #33 was merged while that run was red.
+- Repaired on branch `fix-vite-config-merge`. On the repaired tree, the 75 unit tests pass, typecheck and lint are clean, and the build has all three pages.
+
+**Still open:**
+
+- E3: a second cancel while the spares are still reloading, and a pool of 8, are not yet measured.
+- WebKit has been checked only on B's machine and in CI.
