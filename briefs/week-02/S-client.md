@@ -1,6 +1,6 @@
 # Week 2 brief: client
 
-- **Author:** Claude (Opus 5.5, `claude-opus-5-5`), as technical lead. **Date:** 2026-12-21.
+- **Author:** Claude (Opus 5.5, `claude-opus-5-5`), as technical lead. **Date:** 2026-12-21. **Updated 2026-12-22:** task 1 now asks for both Slicer tables, not one.
 
 Thank you for running the MATLAB reference script so quickly last week: every case worked first time, and the team now has MATLAB's own results to test against. This week we need about **30 minutes** of your time.
 
@@ -15,7 +15,7 @@ To check our Space Slicer against yours, please run the MATLAB Space Slicer once
 - 5 slices along x and 5 along y, and
 - groups on: **siKif1C = stacks 1-45**, **siControl = stacks 46-88**. The Slicer reads these from a `groups.mat` file in the analysis folder, made with the group set-up tool, as you would normally.
 
-It writes `4_Table_Square_Histograms.csv` into `Figures/SpaceSlicer/Slicer_5x_5y/` inside the analysis folder. Please send that file to the tech lead (A), and the `groups.mat` you used, so we know exactly which groups produced it.
+It writes its tables into `Figures/SpaceSlicer/Slicer_5x_5y/` inside the analysis folder. Please send **all the `.csv` files in that folder** to the tech lead (A), and the `groups.mat` you used, so we know exactly which groups produced them. We need at least `4_Table_Square_Histograms.csv` (counts for all shapes) and `4_Table_Group_Histograms.csv` (counts per group, written only when groups are on).
 
 ### 2. Put two meetings in the diary (5 minutes)
 - **Spike review, end of week 3** (half an hour to an hour): you'll see Experiment 3's 37,818 shapes in a web browser, opened from a folder on a computer, and we'll ask for your go-ahead for the next stage.

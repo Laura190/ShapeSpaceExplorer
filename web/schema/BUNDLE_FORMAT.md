@@ -132,7 +132,7 @@ Example, for Experiment 1 (shortened: one chunk, one block and one feature shown
 | `format_version` | yes | Integer; this document describes `1`. See [§10 Versions](#10-versions) |
 | `dataset` | yes | `id` (lowercase letters, digits and `-`; names the folder when hosted), `revision` (the data's own version, a string), `title`, `licence` (SPDX id). Optional: `description`, `source` (`doi`, `url`, `citation`) |
 | `created` | yes | When the converter wrote the bundle (ISO 8601, UTC) |
-| `converter` | yes | `name`, `version`, `options` (as given), `source_files` (name and byte size of each input file; not hashed, because the inputs are up to 7 GB). Optional: `dropped_entries` (each dropped empty entry, 0-based, with its stack or `null`) |
+| `converter` | yes | `name`, `version`, `options` (as given), `source_files` (name and byte size of each input file; not hashed, because the inputs are up to 7 GB). Optional: `dropped_entries` (each dropped empty entry, 0-based, with its stack or `null`); `skipped_fields` (source fields left out because the converter does not know their kind and unit, §8; added 2026-12-22 at A's request, so that nothing disappears silently) |
 | `counts` | yes | `shapes` (N) and `stacks` (distinct labels); `tracks` and `chunks` when those layers are present |
 | `calibration` | no | `pixel_size_um`, `frame_interval_min`, `image_size_px` ([width, height]); each optional. Experiments 1 and 3: 0.322, 5, [1024, 1024] (client, 2026-12-21). From converter options only, never guessed. `frame_interval_min` describes the dataset; the viewer does not turn frames into times (§2) |
 | `layers` | yes | The layers present. Only `points` is required |
@@ -234,7 +234,7 @@ So `raw.bytes` = 8n + 2n + 4 ΣP_f + padding, and a reader can make typed-array 
 
 ## 8. `features`: scalar shape features
 
-- One `f32` file of N values per feature, from the scalar fields of `Morphframe.mat` (D5). In Experiments 1 and 3 these are the 19 listed in `SOURCE_FIELDS.md`; `PerimeterOld`, `Centroid` and `BoundingBox` are dropped (client, 2026-12-21). Other datasets may have other features, so **the viewer must not hard-code feature names**.
+- One `f32` file of N values per feature, from the scalar fields of `Morphframe.mat` (D5). In Experiments 1 and 3 these are the 19 listed in `SOURCE_FIELDS.md`; `PerimeterOld`, `Centroid` and `BoundingBox` are dropped (client, 2026-12-21). Other datasets may have other features, so **the viewer must not hard-code feature names**. A field whose kind and unit the converter does not know is left out, logged by name and listed in `converter.skipped_fields` (none in Experiments 1 and 3; A, 2026-12-22).
 - An empty MATLAB value becomes `NaN` and is counted in `missing`.
 - Values are stored **in pixel units, as MATLAB computed them**. Each item says what it is, so the viewer can convert with `calibration.pixel_size_um` when the user asks:
 
