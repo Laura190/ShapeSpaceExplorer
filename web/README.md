@@ -132,6 +132,12 @@ chunks; `--points 40960 --shapes` gives 40 chunks of 4 MiB (162 MiB in all). `--
 `--broken version` writes a bundle a reader must reject. Tests can import `makeTestBundle` from the
 same file. The options are listed at the top of the script.
 
+**Real data in the browser tests.** `SSE_EXP3_BUNDLE=<folder> npm run test:e2e` also opens that
+Experiment 3 bundle (on the development machine: `/home/camdu/Documents/sse_example_data/bundles/exp3`);
+without the variable that test is skipped, as in CI. Headless browsers may have no WebGL (headless
+Firefox here): the tests then check the viewer's "could not start WebGL" message instead of the
+drawing. Add `--headed` to draw on the real GPU.
+
 ### Data
 
 Never commit `.mat` files or bundles; `.gitignore` excludes them. The example datasets are on

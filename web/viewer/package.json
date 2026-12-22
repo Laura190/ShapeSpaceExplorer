@@ -12,7 +12,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json && tsc --noEmit -p tsconfig.node.json",
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -31,8 +31,8 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "@deck.gl/core": "^9.4.3",
-    "@deck.gl/layers": "^9.4.3",
+    "@preact/signals": "^2.12.0",
+    "preact": "^11.3.0",
     "regl-scatterplot": "^1.16.0"
   }
 }

@@ -1,12 +1,16 @@
 // TypeScript settings for the viewer's browser code (src/).
 // Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-21 (ticket F2).
-// Config files and Playwright tests run in Node and use tsconfig.node.json instead.
+// Config files and Playwright tests run in Node and use tsconfig.node.json instead; unit tests
+// (src/**/*.test.ts) run in Vitest under Node and use tsconfig.test.json, so that browser code
+// cannot use Node's types.
 {
   "compilerOptions": {
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "bundler",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact",
     "types": ["vite/client"],
     "strict": true,
     "noUnusedLocals": true,
@@ -19,5 +23,6 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "bakeoff"]
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts"]
 }
