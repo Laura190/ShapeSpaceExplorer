@@ -81,6 +81,9 @@ At the project owner's request, C checked A's `web/viewer/scripts/make-test-bund
 - Two tests added (157 pass); ruff clean. The real bundles are unaffected (neither change alters what is written).
 - **A's nit:** the main checkout's `.venv` lacks `jsonschema`, so its pytest fails at collection until `uv pip install -r requirements-dev.txt` is re-run. To be added to the PR description.
 
+### CI review (project owner's request)
+- C reviewed CI (F3) on 2026-12-22. It fits today's code (all runs pass, about a minute per job), but six gaps matter for later tickets. The biggest are: the converter is tested on Linux only (P1 needs Windows), the Jekyll docs aren't built (H1), and there's no converter-to-viewer contract test (F6). No CI change, per the project owner. The gaps are recorded in the implementation plan, §7.3 and the F3, F6, H1 and P1 rows (branch `plan-ci-gaps`, committed locally).
+
 ### Open items
 - **Tell A and B** that both full bundles are in `/home/camdu/Documents/sse_example_data/bundles/` (the project owner relays the message). A's V1 needs only `points/score.f64` and `points/stack.u16`; `sse-convert check <bundle>` verifies a bundle.
 - ~~For A: unknown `Morphframe` fields~~ settled: A agreed to skipping them, and they are now named in the log and in `converter.skipped_fields`.
