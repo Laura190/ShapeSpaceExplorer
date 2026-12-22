@@ -10,7 +10,7 @@
 |---|---|---|---|
 | 2026-12-22 | **Full bundles on day 2, not points-only.** Every layer was written and tested by the end of day 2, so the bundles in the shared folder have all five layers from the start. A and B can still read only the points layer. | C | None (the brief's targets are met early) |
 | 2026-12-22 | **New command `sse-convert check <bundle>`**: re-runs the §11 checks, with hashes, on a finished bundle. Not asked for; useful to A (V1) and B (L1) for a bundle they were handed. | C | None; for the P3 converter guide |
-| 2026-12-22 | **`Morphframe` fields with no known kind are skipped with a warning.** §8 needs a `kind` and `unit` for every feature and does not say what to do with an unknown one. Experiments 1 and 3 have none. P1 may add an option for other datasets. | C; for A to confirm | None yet |
+| 2026-12-22 | **`Morphframe` fields with no known kind are skipped, logged by name, and listed in the new optional manifest key `converter.skipped_fields`.** §8 needs a `kind` and `unit` for every feature and does not say what to do with an unknown one. Experiments 1 and 3 have none, so their bundles are unchanged. P1 may add an option for other datasets. | C; A agreed and asked that nothing disappear silently (2026-12-22); A raises it formally in the review | `BUNDLE_FORMAT.md` §4.1 and §8; `manifest.schema.json` |
 | 2026-12-22 | **Converter version 0.1.0** (was 0.0.1), as in the §4 example manifest. | C | `pyproject.toml`, `sse_convert/__init__.py` |
 
 The brief itself is not edited here: its revision is on `week-02-briefs`, which is not merged yet, so editing it on `c3-writer` would conflict.
@@ -33,7 +33,7 @@ The brief itself is not edited here: its revision is on `week-02-briefs`, which 
 - **Points columns:** `track` and `frame` are written with the tracks layer, and `chunk` and `slot` with the shapes layer (§4.2). A `--layers points` bundle has only `score`, `stack` and `piece` (tested).
 - **Track blocks:** a new block starts when the current one holds 100 tracks or the next record would take it past 1 MB (1,048,576 bytes), so a block exceeds 1 MB only if one track does.
 - **Docstrings** are reStructuredText (`:param:`, `:returns:`, `:raises:`), at the project owner's request.
-- **Tests:** 145 pass (57 before C3, 88 new), and ruff is clean. They cover the round trip on the three synthetic format mixes, the three JSON schemas, the §11 checks on good and damaged bundles, every refusal, the output-folder rules, both CLI commands, Hilbert order and `bbox`, and the `poly2mask` port.
+- **Tests:** 151 pass (57 before C3, 94 new), and ruff is clean. They cover the round trip on the three synthetic format mixes, the three JSON schemas, the §11 checks on good and damaged bundles, every refusal, the output-folder rules, both CLI commands, Hilbert order and `bbox`, and the `poly2mask` port.
 - **Golden test (MATLAB):** on Experiment 1's real contours, the port gives MATLAB's mask pixel count for **every frame** of the three golden tracks (30, 5 and 71 frames) and the same centres of mass within 1e-9 (about 1e-13 in practice; the difference is summation order). The test is skipped when the data folder is missing, so CI skips it.
 - **Development dependency:** `jsonschema` 4.26.0 (MIT) and five transitive packages (`attrs`, `jsonschema-specifications`, `referencing`, `rpds-py`: MIT; `typing-extensions`: PSF-2.0), pinned in `requirements-dev.txt`. The converter itself does not import it. `check_licences.py python` passes.
 
@@ -62,6 +62,7 @@ Both with licence CC-BY-4.0, DOI 10.5281/zenodo.14999396 (both experiments are i
 
 ### Open items
 - **Tell A and B** that both full bundles are in `/home/camdu/Documents/sse_example_data/bundles/` (the project owner relays the message). A's V1 needs only `points/score.f64` and `points/stack.u16`; `sse-convert check <bundle>` verifies a bundle.
-- **For A:** confirm that unknown `Morphframe` fields are skipped rather than refused (table above).
+- ~~For A: unknown `Morphframe` fields~~ settled: A agreed to skipping them, and they are now named in the log and in `converter.skipped_fields`.
+- **B** reports both bundles pass L1's browser check (Chromium, Firefox, WebKit; all files present with the right sizes, a chunk's sha256 matches, no network requests). **A** points V1 at `bundles/exp3/`; V1's bake-off chose regl-scatterplot.
 - ~~Licence report~~ done: `check_licences.py python` passes with the new packages (no policy change).
 - C3's remaining "done when": the round trip on the fixture bundle comes with F6 (week 3).

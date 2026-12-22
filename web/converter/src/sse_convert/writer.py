@@ -238,9 +238,11 @@ def convert(folder: str | Path, out: str | Path, options: Options) -> dict[str, 
         counts["stacks"] = int(np.unique(model.stack).size)
         manifest_layers["points"] = {"score_dims": int(score.shape[1]), "files": points}
 
+    skipped_fields: list[str] = []
     if "features" in layers:
         with _Stage("features"):
-            manifest_layers["features"] = {"items": _write_features(folder, files)}
+            items, skipped_fields = _write_features(folder, files)
+            manifest_layers["features"] = {"items": items}
 
     if "groups" in layers and options.groups:
         with _Stage("groups"):
@@ -274,6 +276,7 @@ def convert(folder: str | Path, out: str | Path, options: Options) -> dict[str, 
             "options": _recorded_options(options, layers),
             "source_files": _source_files(folder, options),
             "dropped_entries": [{"entry": e.index, "stack": e.stack} for e in model.dropped],
+            **({"skipped_fields": skipped_fields} if skipped_fields else {}),
         },
         "counts": counts,
         **({"calibration": options.calibration} if options.calibration else {}),
@@ -446,21 +449,23 @@ def _write_points(
     return score, refs
 
 
-def _write_features(folder: Path, files: FileWriter) -> list[dict[str, Any]]:
+def _write_features(folder: Path, files: FileWriter) -> tuple[list[dict[str, Any]], list[str]]:
     """Write one Float32 file per known scalar ``Morphframe`` feature (§8).
 
     Features are listed in the file's field order. Fields that are neither known features nor
-    known non-features are logged and left out: their kind and unit are unknown.
+    known non-features are left out, because their kind and unit are unknown; each one is
+    logged by name and returned, so the manifest can list it (A, 2026-12-22: nothing may
+    disappear silently).
 
-    :returns: the ``features.items`` list.
+    :returns: the ``features.items`` list, and the names of the fields left out.
     :raises ConvertError: if a feature holds an infinite value.
     """
     items = []
     with MorphData(folder / MORPH_FILE) as md:
         fields = md.fields
         unknown = [f for f in fields if f not in FEATURE_KINDS and f not in NOT_FEATURES]
-        if unknown:
-            log.warning("Morphframe fields with no known kind, not written: %s", unknown)
+        for name in unknown:
+            log.warning("Morphframe field %s has no known kind or unit: not written", name)
         for name in fields:
             if name not in FEATURE_KINDS:
                 continue
@@ -480,7 +485,7 @@ def _write_features(folder: Path, files: FileWriter) -> list[dict[str, Any]]:
             }
             items.append(item)
     log.info("%d features: %s", len(items), ", ".join(i["name"] for i in items))
-    return items
+    return items, unknown
 
 
 def _write_shapes(

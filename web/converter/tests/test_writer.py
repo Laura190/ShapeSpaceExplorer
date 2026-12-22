@@ -177,6 +177,21 @@ def test_points_only_bundle(synthetic, tmp_path):
     jsonschema.Draft7Validator(schema("manifest.schema.json")).validate(m)
 
 
+def test_unknown_fields_are_named_not_silently_dropped(synthetic, tmp_path, monkeypatch, caplog):
+    """A field with no known kind is skipped, logged by name and listed in the manifest (A)."""
+    kinds = {k: v for k, v in writer.FEATURE_KINDS.items() if k != "Solidity"}
+    monkeypatch.setattr(writer, "FEATURE_KINDS", kinds)
+    m = convert(synthetic.folder, tmp_path / "b", options())
+    assert [f["name"] for f in m["layers"]["features"]["items"]] == ["Area"]
+    assert m["converter"]["skipped_fields"] == ["Solidity"]
+    assert "Morphframe field Solidity has no known kind or unit: not written" in caplog.text
+    jsonschema.Draft7Validator(schema("manifest.schema.json")).validate(m)
+
+
+def test_no_skipped_fields_key_when_nothing_is_skipped(bundle):
+    assert "skipped_fields" not in bundle[2]["converter"]
+
+
 def test_no_groups_no_groups_file(synthetic, tmp_path):
     m = convert(synthetic.folder, tmp_path / "b", options(groups=[]))
     assert "groups" not in m["layers"]
