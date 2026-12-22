@@ -128,3 +128,15 @@ def test_both_backends_agree(tmp_path):
             np.testing.assert_array_equal(a.read(name), b.read(name))
         for x, y in zip(a.iter_field("sa", "a"), b.iter_field("sa", "a"), strict=True):
             np.testing.assert_array_equal(x, y)
+
+
+def test_scalar_field_reads_numbers_and_empties_as_nan(tmp_path, mat):
+    """Added 2026-12-22 by Claude (Opus 5.5, ``claude-opus-5-5``) as C (C4): the fast v7.3 path
+    and the generic path give the same values, including ``single`` and empty elements."""
+    values = [np.array([[1.5]]), np.zeros((0, 0)), np.array([[2.5]], dtype=np.float32)]
+    path = tmp_path / f"scalars_{mat.format}.mat"
+    write(path, {"s": StructArray({"v": values, "w": [np.ones((1, 2))] * 3})}, mat.format)
+    with open_mat(path) as m:
+        np.testing.assert_array_equal(m.scalar_field("s", "v"), [1.5, np.nan, 2.5])
+        with pytest.raises(ValueError, match="2 values"):
+            m.scalar_field("s", "w")

@@ -291,13 +291,7 @@ class MorphData:
 
     def read_scalar(self, name: str) -> np.ndarray:
         """One scalar field for every shape, as float64; empty elements become NaN."""
-        out = np.full(len(self), np.nan)
-        for i, value in enumerate(self._mat.iter_field(self.VAR, name)):
-            if np.size(value) == 1:
-                out[i] = float(np.asarray(value).ravel()[0])
-            elif np.size(value) != 0:
-                raise ValueError(f"morphframe({i + 1}).{name} has {np.size(value)} values")
-        return out
+        return self._mat.scalar_field(self.VAR, name)
 
 
 # --------------------------------------------------------------------------------------------
