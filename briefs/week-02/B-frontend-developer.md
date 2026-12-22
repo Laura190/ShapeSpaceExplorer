@@ -1,10 +1,10 @@
 # Week 2 brief: B, front-end developer
 
 - **Author:** Claude (Opus 5.5, `claude-opus-5-5`), as technical lead. **Date:** 2026-12-21.
-- **Updated 2026-12-22** by Claude (Opus 5.5, `claude-opus-5-5`), as technical lead, after reviewing this brief: B works on the development machine; Chrome and Edge are covered by Chromium in Playwright, and the client checks the real browsers (project owner's decisions); `make-dummy-bundle.mjs` is B's to write; E3's tests and cancellation design; L1's interface details and what "opens" means; which task gives way.
+- **Updated 2026-12-22** by Claude (Opus 5.5, `claude-opus-5-5`), as technical lead, after reviewing this brief: B works on the development machine; Chrome and Edge are covered by Chromium in Playwright, and the client checks the real browsers (project owner's decisions); the test-bundle script: first given to B, then (project owner, same day) **A writes it and B uses it**; E3's tests and cancellation design; L1's interface details and what "opens" means; which task gives way.
 - **Your week in one line:** your first full week. Get set up, prove local-folder reading in every browser engine (L1), build the worker pool (E3), and write down how the MATLAB Slicer and Track Viewer behave.
 
-Tickets: **L1** (#15) and **E3** (no GitHub issue yet; M2's issues aren't created), plus the behaviour inventory carried over from the week-1 brief (it wasn't started). About 5.5 days of work in 5 (L1 grew from 1.5 to about 2 days with the dummy-bundle script, the check page and the client's sheet): if you run over, the **inventory gives way** (finish it early in week 3; U3 and U4 don't start until M3). Release 1 is **local data only** (decided 2026-12-21), so L1 is now the only way data gets into the viewer: it matters more than before.
+Tickets: **L1** (#15) and **E3** (no GitHub issue yet; M2's issues aren't created), plus the behaviour inventory carried over from the week-1 brief (it wasn't started). About 5.25 days of work in 5 (L1 grew from 1.5 to about 1.75 days with the check page and the client's sheet; A writes the test-bundle script): if you run over, the **inventory gives way** (finish it early in week 3; U3 and U4 don't start until M3). Release 1 is **local data only** (decided 2026-12-21), so L1 is now the only way data gets into the viewer: it matters more than before.
 
 ## Where things are
 
@@ -29,7 +29,7 @@ You work on the **CAMDU development machine** (project owner, 2026-12-22): the b
 - **Firefox:** Playwright's Firefox, plus the installed Firefox for the manual checks.
 - **The real browsers are checked by the client** on their own computers (Chrome, Edge, Firefox, and Safari on their Mac), using a check page and a short instruction sheet you prepare (task 2). Real Safari is also part of R4 (weeks 6-7).
 
-**Disk:** about 8.4 GB free. The Playwright browsers take about 1.4 GB, the dummy bundle 160 MB and C's Experiment 3 bundle about 215 MB. Don't copy the raw `.mat` files.
+**Disk:** about 8.4 GB free. The Playwright browsers take about 1.4 GB, the generated test bundle about 160 MB and C's Experiment 3 bundle about 215 MB. Don't copy the raw `.mat` files.
 
 ## Tasks
 
@@ -44,7 +44,7 @@ Module `web/viewer/src/data/local-folder.ts`, as described in the week-1 brief, 
   - `listFiles(signal)` returns every file's path (relative to the folder root, with `/`) **and its size in bytes**: E1 checks sizes against the manifest (BUNDLE_FORMAT §1).
   - `readFile(path, signal)` and `readRange(path, start, end, signal)` return an `ArrayBuffer`; `end` is **exclusive**, like `File.slice()`.
   - On abort, every method rejects with the signal's reason (a `DOMException` named `AbortError` by default), and a missing path rejects with a clear error naming the path.
-- **Dummy bundle: write the script yourself.** `web/viewer/scripts/make-dummy-bundle.mjs` doesn't exist yet. It writes a folder shaped like a bundle: a `manifest.json` plus 40 files of 4 MB of random bytes under `shapes/` (4 MB is the real chunk size: 1,024 shapes × 512 points × 2 × 4 bytes). Write it under `bundles/`, which is git-ignored; never commit its output. Use it first, then C's real Experiment 3 bundle once it exists.
+- **Test bundle: A writes the generator, you use it** (project owner, 2026-12-22). `web/viewer/scripts/make-test-bundle.mjs` replaces the `make-dummy-bundle.mjs` from your week-1 brief; A has it ready by the end of day 1, while you do your set-up. It writes a **valid** bundle under git-ignored `bundles/` (never commit its output): `--points 40960 --shapes` gives a manifest plus 40 outline chunks of 4 MiB each (the real chunk size: 1,024 shapes × 512 points × 2 × 4 bytes), with sizes and sha256 in the manifest, so the "opens" check below works on it too. It can also be imported by your Playwright tests to make a bundle in a temporary folder. If you need an option it lacks, ask A rather than writing a second generator. Use it first, then C's real Experiment 3 bundle once it exists.
 - **Check page:** a small page in the viewer (for example `check-folder.html`, a second Vite entry so it is in the production build) that opens a folder by each method the browser supports, lists it, reads one 4 MB range, and shows the timings and the browser's name and version. The Playwright tests use it, and so does the client (below).
 - **What is automated and what is by hand:**
   - *Playwright (all three engines):* the `webkitdirectory` path with `setInputFiles` on the input, given a folder path; listing and reading times; and **no network request** after the page has loaded, asserted with `page.on('request')`.
