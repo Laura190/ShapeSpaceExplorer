@@ -29,5 +29,10 @@
     "typescript-eslint": "^8.76.0",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@deck.gl/core": "^9.4.3",
+    "@deck.gl/layers": "^9.4.3",
+    "regl-scatterplot": "^1.16.0"
   }
 }
