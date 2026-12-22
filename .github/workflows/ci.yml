@@ -92,8 +92,25 @@ jobs:
           cache: npm
           cache-dependency-path: web/viewer/package-lock.json
       - run: npm ci
+      # The Ubuntu mirror sometimes stalls mid-download with no error, and the job then sat until
+      # its 20-minute limit (2026-12-22, PRs #31, #33, #36). apt now gives up on a stalled
+      # connection after 30 s and retries; each attempt is capped at 5 minutes, with 3 attempts.
+      # (Claude, Opus 5.5, claude-opus-5-5, as A, 2026-12-22.)
+      - name: Make apt give up on a stalled mirror
+        run: |
+          printf 'Acquire::http::Timeout "30";\nAcquire::https::Timeout "30";\nAcquire::Retries "3";\nDPkg::Lock::Timeout "120";\n' \
+            | sudo tee /etc/apt/apt.conf.d/99-ci-timeouts
       - name: Install ${{ matrix.browser }} and its system libraries
-        run: npx playwright install --with-deps ${{ matrix.browser }}
+        timeout-minutes: 16
+        run: |
+          for attempt in 1 2 3; do
+            timeout 300 npx playwright install --with-deps ${{ matrix.browser }} && exit 0
+            echo "::warning::Browser install attempt $attempt failed or took over 5 minutes; retrying"
+            # timeout stops npx, not the apt-get it started; stop that too, so it frees the dpkg lock.
+            sudo pkill -f 'apt-get' || true
+            sleep 10
+          done
+          exit 1
       - name: Browser tests
         run: npm run test:e2e -- --project=${{ matrix.browser }}
       - name: Keep the Playwright report if the tests failed
