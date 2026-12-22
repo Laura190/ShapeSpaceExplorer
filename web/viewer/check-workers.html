@@ -1,0 +1,24 @@
+<!doctype html>
+<!-- E3 worker check page: runs the worker pool and measures cancellation.
+     Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-22 (ticket E3). -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ShapeSpaceExplorer: worker check</title>
+    <!-- An empty icon, so the browser requests no favicon. -->
+    <link rel="icon" href="data:," />
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
+      pre { background: #f4f4f4; padding: 0.75rem; overflow-x: auto; }
+    </style>
+  </head>
+  <body>
+    <h1>Worker check</h1>
+    <p>Runs background workers, then cancels jobs that never stop on their own and times how fast the
+    workers are free again (target: under 100 ms). Takes a few seconds.</p>
+    <button id="run" type="button">Run the check</button>
+    <pre id="output"></pre>
+    <script type="module" src="/src/check/check-workers.ts"></script>
+  </body>
+</html>

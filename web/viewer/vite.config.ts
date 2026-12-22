@@ -8,11 +8,19 @@ export default defineConfig({
   base: './',
   build: {
     rolldownOptions: {
+e3-worker-pool
+      // The viewer, plus B's check pages, so they ship with every build and deploy (H1).
+      // Updated by Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-22 (ticket E3).
+      input: {
+        main: 'index.html',
+        'check-workers': 'check-workers.html',
+
       // The viewer, plus B's check pages (L1, E3), so they ship with every build and deploy (H1).
       // Updated by Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-22 (ticket L1).
       input: {
         main: 'index.html',
         'check-folder': 'check-folder.html',
+master
       },
     },
   },
