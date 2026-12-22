@@ -8,7 +8,7 @@
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-22 (ticket E3).
  */
 import { afterEach, describe, expect, it } from 'vitest';
-import { WorkerJobError, WorkerPool, defaultPoolSize, type WorkerLike } from './pool';
+import { WorkerJobError, WorkerPool, WorkerStartError, defaultPoolSize, type WorkerLike } from './pool';
 import type { JobMessage, ReplyMessage } from './protocol';
 import { serveTasks, type TaskHandler, type WorkerScope } from './worker-runtime';
 
@@ -19,12 +19,25 @@ const tick = (ms = 0): Promise<void> => new Promise((resolve) => setTimeout(reso
 class FakeWorker implements WorkerLike {
   onmessage: ((event: MessageEvent<ReplyMessage>) => void) | null = null;
   onerror: ((event: ErrorEvent) => void) | null = null;
+  onmessageerror: ((event: MessageEvent) => void) | null = null;
   terminated = false;
   /** Jobs this worker received. */
   readonly received: JobMessage[] = [];
   private readonly scope: WorkerScope;
 
-  constructor(handlers: Record<string, TaskHandler>) {
+  /**
+   * @param handlers - The tasks the worker serves.
+   * @param loads - False for a worker whose script cannot load: it never says "ready" and crashes 1 ms
+   * after it starts.
+   */
+  constructor(handlers: Record<string, TaskHandler>, loads = true) {
+    if (!loads) {
+      this.scope = { onmessage: null, postMessage: () => undefined };
+      setTimeout(() => {
+        if (!this.terminated) this.crash('failed to load');
+      }, 1);
+      return;
+    }
     this.scope = {
       onmessage: null,
       postMessage: (message) =>
@@ -46,6 +59,11 @@ class FakeWorker implements WorkerLike {
 
   terminate(): void {
     this.terminated = true;
+  }
+
+  /** Simulates a reply that cannot be deserialised on the main thread. */
+  messageError(): void {
+    this.onmessageerror?.({} as MessageEvent);
   }
 
   /** Simulates an uncaught error in the worker. */
@@ -266,7 +284,7 @@ describe('WorkerPool spares', () => {
     expect(workers[2].received).toEqual([]); // the new spare waits
   });
 
-  it('starts a new worker when the spares run out', async () => {
+  it('refills the spare between two replacements', async () => {
     const { pool, workers } = makePool(2, 1);
     const controller = new AbortController();
     const jobs = [0, 1].map(() => pool.run({ task: 'hang' }, { signal: controller.signal }).catch(() => undefined));
@@ -278,13 +296,86 @@ describe('WorkerPool spares', () => {
     expect(workers.filter((w) => w.terminated)).toHaveLength(2);
   });
 
-  it('drops a spare that crashes before use, and terminate() stops the spares', () => {
+  it('starts a new worker in place of a cancelled one when there are no spares', async () => {
+    const { pool, workers } = makePool(1, 0);
+    const controller = new AbortController();
+    const job = pool.run({ task: 'hang' }, { signal: controller.signal });
+    await tick();
+    controller.abort();
+    await expect(job).rejects.toMatchObject({ name: 'AbortError' });
+    expect(workers).toHaveLength(2); // created on demand
+    expect(pool.spares).toBe(0);
+    expect(await pool.run({ task: 'double', payload: 2 })).toBe(4);
+    expect(workers[1].received.map((j) => j.payload)).toEqual([2]);
+  });
+
+  it('drops a spare that crashes after it is ready, and terminate() stops the spares', async () => {
     const { pool, workers } = makePool(1, 2);
-    workers[1].crash('failed to load');
+    await tick(); // the spares say "ready"
+    workers[1].crash('out of memory');
     expect(workers[1].terminated).toBe(true);
     expect(pool.spares).toBe(1);
     pool.terminate();
     expect(workers.every((w) => w.terminated)).toBe(true);
     expect(pool.spares).toBe(0);
+  });
+});
+
+describe('WorkerPool failures (A\'s review)', () => {
+  it('rejects a job whose payload cannot be cloned, and keeps the slot free', async () => {
+    const { pool } = makePool(1);
+    await expect(pool.run({ task: 'double', payload: () => 1 })).rejects.toMatchObject({ name: 'DataCloneError' });
+    expect(pool.running).toBe(0);
+    expect(await pool.run<number>({ task: 'double', payload: 3 })).toBe(6);
+  });
+
+  it('rejects the second of two queued jobs that transfer the same buffer, and runs the rest', async () => {
+    const { pool } = makePool(1);
+    const buffer = new Float64Array([1, 2]).buffer;
+    const first = pool.run<{ total: number }>({ task: 'sum', payload: buffer, transfer: [buffer] });
+    const second = pool.run({ task: 'sum', payload: buffer, transfer: [buffer] }); // detached by then
+    const third = pool.run<number>({ task: 'double', payload: 4 });
+    expect((await first).total).toBe(3);
+    await expect(second).rejects.toMatchObject({ name: 'DataCloneError' });
+    expect(await third).toBe(8);
+  });
+
+  it('stops, instead of starting workers without end, when a worker script cannot load', async () => {
+    let created = 0;
+    const pool = new WorkerPool({
+      size: 2,
+      createWorker: () => {
+        created++;
+        return new FakeWorker(HANDLERS, false);
+      },
+    });
+    pools.push(pool);
+    const running = pool.run({ task: 'double', payload: 1 });
+    const queued = [2, 3, 4].map((n) => pool.run({ task: 'double', payload: n }));
+    await expect(running).rejects.toBeInstanceOf(WorkerStartError);
+    for (const job of queued) await expect(job).rejects.toBeInstanceOf(WorkerStartError);
+    await tick(50);
+    expect(created).toBe(4); // 2 workers and 2 spares, never more
+    await expect(pool.run({ task: 'double', payload: 1 })).rejects.toThrow('cannot start (failed to load)');
+  });
+
+  it('still replaces a ready worker that crashes during a job', async () => {
+    const { pool, workers } = makePool(1);
+    await tick();
+    const job = pool.run({ task: 'hang' });
+    await tick();
+    workers[0].crash('stack overflow');
+    await expect(job).rejects.toThrow('Worker crashed: stack overflow');
+    expect(await pool.run({ task: 'double', payload: 1 })).toBe(2);
+  });
+
+  it('treats a reply that cannot be read (messageerror) as a crash', async () => {
+    const { pool, workers } = makePool(1);
+    const job = pool.run({ task: 'hang' });
+    await tick();
+    workers[0].messageError();
+    await expect(job).rejects.toThrow('could not be read');
+    expect(workers[0].terminated).toBe(true);
+    expect(await pool.run({ task: 'double', payload: 6 })).toBe(12);
   });
 });

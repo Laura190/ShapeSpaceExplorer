@@ -5,16 +5,28 @@
  * - Size: `hardwareConcurrency − 1`, at least 1 and at most 8 ({@link defaultPoolSize}).
  * - {@link WorkerPool.run} returns a promise, reports progress and can be cancelled with an
  *   `AbortSignal`. Jobs wait in a first-in, first-out queue when every worker is busy.
+ * - A job's payload is copied (structured clone) when the job is sent to a worker, not when
+ *   {@link WorkerPool.run} is called. A change the caller makes to a queued job's payload therefore
+ *   reaches the worker. A payload that cannot be cloned rejects that job only.
  * - Buffers listed in a job's `transfer` are moved to the worker, not copied: afterwards they are
  *   detached on the main thread (`byteLength` 0) and must not be used there again.
  * - **Cancelling a running job terminates its worker** and puts another in its place. A worker
  *   busy in a long loop (E6's medoid, for example) never reads a "cancel" message, so asking it to stop
  *   could take as long as the job; `terminate()` frees it at once. The same happens when a worker
- *   crashes.
+ *   crashes, or sends a reply that cannot be read (`messageerror`).
+ * - **A worker that cannot start stops the pool.** Each worker says "ready" once its script has
+ *   loaded ({@link serveTasks}). If a worker crashes before that, its script cannot load (a missing
+ *   file, a Content Security Policy block, an error at the top level), and every replacement would
+ *   fail the same way. So the pool terminates itself and rejects every job with
+ *   {@link WorkerStartError}, instead of starting workers without end.
  * - **Warm spares:** the pool keeps already-started workers in reserve (by default one per slot), so a
  *   replacement is ready at once instead of waiting 15-60 ms or more for a browser to start a worker
  *   (`briefs/week-02/B-engineering-log.md`, E3). A used spare is replaced in the background. Spares are
- *   idle threads: they cost memory, not processor time.
+ *   idle threads: they cost memory (a few MB each), not processor time. With the defaults a pool runs
+ *   `2 × size` threads: 16 on a machine with 9 or more logical processors, per pool. Pass a smaller
+ *   `spares` for pools whose jobs are rarely cancelled.
+ * - A cancelled job rejects with the signal's reason: an `AbortError` `DOMException` for a plain
+ *   `abort()`, or whatever was passed to `abort(reason)`.
  *
  * Workers run {@link serveTasks} from `./worker-runtime`; see `src/check/test.worker.ts`.
  *
@@ -29,6 +41,7 @@ export interface WorkerLike {
   terminate(): void;
   onmessage: ((event: MessageEvent<ReplyMessage>) => void) | null;
   onerror: ((event: ErrorEvent) => void) | null;
+  onmessageerror: ((event: MessageEvent) => void) | null;
 }
 
 /** How to build a {@link WorkerPool}. */
@@ -77,6 +90,16 @@ export class WorkerJobError extends Error {
   }
 }
 
+/** The pool's workers cannot start, so the pool has stopped. Every job rejects with this. */
+export class WorkerStartError extends Error {
+  override readonly name = 'WorkerStartError';
+
+  /** @param detail - What the browser reported for the failed worker. */
+  constructor(detail: string) {
+    super(`The workers cannot start (${detail}); the worker pool has stopped`);
+  }
+}
+
 /**
  * The default number of workers: one fewer than the logical processors, so the main thread keeps one,
  * at least 1 and at most 8.
@@ -113,6 +136,10 @@ export class WorkerPool {
   private readonly createWorker: () => WorkerLike;
   private readonly slots: Slot[] = [];
   private readonly spareWorkers: WorkerLike[] = [];
+  /** Workers that have said "ready". */
+  private readonly readyWorkers = new WeakSet<WorkerLike>();
+  /** Why the pool stopped, once it has. */
+  private stopReason: Error | null = null;
   private readonly queue: Pending[] = [];
   private nextId = 1;
   private closed = false;
@@ -157,10 +184,13 @@ export class WorkerPool {
    * @returns The handler's result.
    * @throws The signal's reason (by default a `DOMException` named `AbortError`) if cancelled.
    * @throws {@link WorkerJobError} if the handler throws.
+   * @throws `DataCloneError` (a `DOMException`) if the payload cannot be cloned or a buffer in
+   * `transfer` is already detached.
    * @throws `Error` if the worker crashes or the pool is terminated first.
+   * @throws {@link WorkerStartError} if the pool's workers cannot start.
    */
   run<R>(job: Job, options: RunOptions = {}): Promise<R> {
-    if (this.closed) return Promise.reject(new Error('The worker pool has been terminated'));
+    if (this.closed) return Promise.reject(this.stopReason ?? new Error('The worker pool has been terminated'));
     const { signal } = options;
     if (signal?.aborted) return Promise.reject(signal.reason as Error);
 
@@ -184,9 +214,14 @@ export class WorkerPool {
    * Stops every worker and rejects every queued and running job. The pool cannot be used afterwards.
    */
   terminate(): void {
+    this.stop(new Error('The worker pool has been terminated'));
+  }
+
+  /** Stops every worker and rejects every job with `error`. */
+  private stop(error: Error): void {
     if (this.closed) return;
     this.closed = true;
-    const error = new Error('The worker pool has been terminated');
+    this.stopReason = error;
     for (const slot of this.slots) {
       slot.worker.terminate();
       if (slot.job !== null) this.settle(slot.job, () => slot.job!.reject(error));
@@ -208,23 +243,35 @@ export class WorkerPool {
     slot.worker.onmessage = (event) => this.onReply(slot, event.data);
     slot.worker.onerror = (event) => {
       event.preventDefault();
-      this.replaceWorker(slot, new Error(`Worker crashed: ${event.message || 'unknown error'}`));
+      const detail = event.message || 'unknown error';
+      if (!this.readyWorkers.has(slot.worker)) this.stop(new WorkerStartError(detail));
+      else this.replaceWorker(slot, new Error(`Worker crashed: ${detail}`));
     };
+    slot.worker.onmessageerror = () => this.replaceWorker(slot, new Error('A reply from the worker could not be read'));
   }
 
-  /** Gives queued jobs to free workers. */
+  /** Gives queued jobs to free workers. A job whose message cannot be sent rejects, and the slot stays free. */
   private dispatch(): void {
-    for (const slot of this.slots) {
-      if (this.queue.length === 0) return;
-      if (slot.job !== null) continue;
+    for (;;) {
+      if (this.closed || this.queue.length === 0) return;
+      const slot = this.slots.find((s) => s.job === null);
+      if (slot === undefined) return;
       const pending = this.queue.shift()!;
-      slot.job = pending;
       const message: JobMessage = { id: pending.id, task: pending.job.task, payload: pending.job.payload };
-      slot.worker.postMessage(message, pending.job.transfer ?? []);
+      try {
+        slot.worker.postMessage(message, pending.job.transfer ?? []);
+        slot.job = pending;
+      } catch (error) {
+        this.settle(pending, () => pending.reject(error));
+      }
     }
   }
 
   private onReply(slot: Slot, reply: ReplyMessage): void {
+    if (reply.kind === 'ready') {
+      this.readyWorkers.add(slot.worker);
+      return;
+    }
     const pending = slot.job;
     if (pending === null || reply.id !== pending.id) return; // a late reply from a cancelled job
     if (reply.kind === 'progress') {
@@ -257,6 +304,7 @@ export class WorkerPool {
     if (this.closed) return;
     slot.worker.onmessage = null;
     slot.worker.onerror = null;
+    slot.worker.onmessageerror = null;
     slot.worker.terminate();
     const pending = slot.job;
     slot.worker = this.spareWorkers.shift() ?? this.createWorker();
@@ -267,17 +315,27 @@ export class WorkerPool {
     this.refillSpares();
   }
 
-  /** Starts spare workers until there are {@link WorkerPool.spareTarget}. A spare that crashes is dropped. */
+  /**
+   * Starts spare workers until there are {@link WorkerPool.spareTarget}. A spare that crashes before it
+   * is ready stops the pool, as a slot's worker would; one that crashes later is dropped, not replaced.
+   */
   private refillSpares(): void {
     while (!this.closed && this.spareWorkers.length < this.spareTarget) {
       const spare = this.createWorker();
-      spare.onmessage = null;
-      spare.onerror = (event) => {
-        event.preventDefault();
+      const drop = (): void => {
         spare.terminate();
         const at = this.spareWorkers.indexOf(spare);
         if (at >= 0) this.spareWorkers.splice(at, 1);
       };
+      spare.onmessage = (event) => {
+        if (event.data.kind === 'ready') this.readyWorkers.add(spare);
+      };
+      spare.onerror = (event) => {
+        event.preventDefault();
+        if (this.readyWorkers.has(spare)) drop();
+        else this.stop(new WorkerStartError(event.message || 'unknown error'));
+      };
+      spare.onmessageerror = drop;
       this.spareWorkers.push(spare);
     }
   }

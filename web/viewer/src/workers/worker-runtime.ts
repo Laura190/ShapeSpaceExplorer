@@ -48,7 +48,12 @@ export interface WorkerScope {
 }
 
 /**
- * Starts answering the pool's jobs. Call once, at the top level of a worker module.
+ * Starts answering the pool's jobs, and tells the pool the worker is ready. Call once, at the top
+ * level of a worker module.
+ *
+ * @remarks
+ * The pool uses the "ready" message to tell a worker that cannot start (its script fails to load or
+ * throws at the top level) from one that crashes during a job: see `WorkerPool`.
  *
  * @param handlers - The handlers, by task name.
  * @param scope - The worker's global scope; tests pass a fake.
@@ -60,6 +65,7 @@ export function serveTasks(
   scope.onmessage = (event) => {
     void runJob(handlers, scope, event.data);
   };
+  scope.postMessage({ kind: 'ready' }, []);
 }
 
 async function runJob(handlers: Readonly<Record<string, TaskHandler>>, scope: WorkerScope, job: JobMessage): Promise<void> {

@@ -15,8 +15,14 @@ export interface JobMessage {
   readonly payload: unknown;
 }
 
-/** Worker to pool: news about one job. */
+/** Worker to pool: the worker's module has loaded and it is ready for jobs. Sent once, first. */
+export interface ReadyMessage {
+  readonly kind: 'ready';
+}
+
+/** Worker to pool: news about one job, or {@link ReadyMessage}. */
 export type ReplyMessage =
+  | ReadyMessage
   | { readonly id: number; readonly kind: 'progress'; readonly value: number }
   | { readonly id: number; readonly kind: 'done'; readonly result: unknown }
   | { readonly id: number; readonly kind: 'error'; readonly name: string; readonly message: string };
