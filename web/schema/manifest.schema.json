@@ -46,6 +46,12 @@
             }
           }
         },
+        "skipped_fields": {
+          "description": "Source fields left out because their kind and unit are unknown (BUNDLE_FORMAT 4.1, 8). Added 2026-12-22 by Claude (Opus 5.5, claude-opus-5-5), working as developer C.",
+          "type": "array",
+          "items": { "type": "string" },
+          "uniqueItems": true
+        },
         "dropped_entries": {
           "type": "array",
           "items": {

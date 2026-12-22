@@ -10,7 +10,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sse-convert"
-version = "0.0.1"
+version = "0.1.0"
 description = "Convert ShapeSpaceExplorer MATLAB results into web viewer bundles"
 license = "GPL-2.0-or-later"
 requires-python = ">=3.12"
@@ -24,6 +24,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
+    "jsonschema>=4.26",
     "pytest>=9.2",
     "ruff>=0.17",
 ]
