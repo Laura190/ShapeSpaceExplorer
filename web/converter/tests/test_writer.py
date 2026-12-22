@@ -350,6 +350,15 @@ def test_cli_convert(synthetic, tmp_path, capsys):
     assert check_bundle(out) == []
 
 
+def test_cli_check(bundle, capsys):
+    _, out, m = bundle
+    assert main(["check", str(out)]) == 0
+    assert "passes every check" in capsys.readouterr().out
+    (out / m["layers"]["points"]["files"]["score"]["path"]).write_bytes(b"short")
+    assert main(["check", str(out)]) == 1
+    assert "FAIL points.score: 5 bytes" in capsys.readouterr().out
+
+
 def test_cli_convert_reports_refusals(synthetic, tmp_path, capsys):
     code = main(
         [

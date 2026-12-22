@@ -4,7 +4,8 @@ Author: Claude (Opus 5.5, ``claude-opus-5-5``), working as developer C, 2026-12-
 C2).
 
 ``inspect`` describes an analysis folder; ``model`` builds the shape-to-stack/track/frame
-mapping and checks the files agree; ``convert`` writes a bundle (C3, updated 2026-12-22).
+mapping and checks the files agree; ``convert`` writes a bundle and ``check`` re-runs a bundle's
+cross-file checks (C3, updated 2026-12-22).
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from . import __version__
-from .bundle import BundleError
+from .bundle import BundleError, check_bundle
 from .inspection import inspect_folder, peak_rss_mb, print_report, write_json
 from .model import EXPERIMENT1_GROUPS, Group, ModelError, build_model
 from .writer import LAYERS, ConvertError, Options, convert
@@ -99,6 +100,24 @@ def _run_convert(args: argparse.Namespace) -> int:
         print(f"ERROR {exc}")
         return 1
     return 0
+
+
+def _run_check(args: argparse.Namespace) -> int:
+    """``sse-convert check``: the §11 checks on a finished bundle.
+
+    :param args: parsed arguments.
+    :returns: 0 if the bundle passes, 1 if not.
+    """
+    try:
+        problems = check_bundle(Path(args.bundle), verify_hashes=not args.no_hashes)
+    except (OSError, ValueError, KeyError) as exc:
+        print(f"ERROR cannot read the bundle: {exc}")
+        return 1
+    for problem in problems:
+        print(f"FAIL {problem}")
+    if not problems:
+        print(f"ok   {args.bundle} passes every check" + (" (hashes not checked)" * args.no_hashes))
+    return 1 if problems else 0
 
 
 def _run_model(args: argparse.Namespace) -> int:
@@ -221,7 +240,13 @@ def main(argv: list[str] | None = None) -> int:
         "--skip-med", action="store_true", help="do not compare CellShapeData_med.mat with _slim"
     )
 
+    k = sub.add_parser("check", help="run BUNDLE_FORMAT's section 11 checks on a bundle")
+    k.add_argument("bundle", help="bundle folder (with manifest.json)")
+    k.add_argument("--no-hashes", action="store_true", help="skip recomputing sha256")
+
     args = parser.parse_args(argv)
+    if args.command == "check":
+        return _run_check(args)
     if args.command == "inspect":
         report = inspect_folder(
             args.folder, compare_med=not args.skip_med, classify_morph=not args.skip_morph
