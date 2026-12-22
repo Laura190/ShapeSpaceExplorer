@@ -3,7 +3,9 @@
 // five, as the project owner decided on 2026-12-22).
 //
 // Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-22 (ticket E3).
-import { expect, test, type Page } from '@playwright/test';
+// Updated by Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-22 (week 3): a second cancel
+// while the spares reload, and a pool of 8 forced on a machine with fewer cores (week-2 review, problem 5).
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
 
 // The page's `window.workerCheck` (src/check/check-workers.ts), declared again here because the
 // Playwright tests are compiled without the browser code.
@@ -18,8 +20,12 @@ interface TransferCheck {
   returnedByteLength: number;
   progressReports: number;
 }
+interface SecondCancelMeasurement extends CancelMeasurement {
+  gapMs: number;
+}
 interface WorkerCheckApi {
   measureCancel(size?: number, spares?: number): Promise<CancelMeasurement>;
+  measureSecondCancel(size?: number, spares?: number): Promise<SecondCancelMeasurement>;
   checkTransfer(n?: number): Promise<TransferCheck>;
   hardwareConcurrency: number;
 }
@@ -53,23 +59,70 @@ const TARGET_MS = 100;
 //   warm spare. Under TARGET_MS in every run.
 // - freedMs: the replacement workers have each finished a new job. Under TARGET_MS as the median of the
 //   five runs, since a browser now and then takes longer to settle after terminating threads.
-test(`cancelling running jobs frees their workers within ${TARGET_MS} ms`, async ({ page, browserName }, testInfo) => {
-  await openCheckPage(page);
-  const runs = [];
-  for (let i = 0; i < 5; i++) runs.push(await page.evaluate(() => (globalThis as unknown as PageScope).workerCheck.measureCancel()));
+/** Rounds to 0.1 ms for the log. */
+const tenths = (ms: number): number => Math.round(ms * 10) / 10;
+
+/**
+ * Logs five measurements (a line starting `E3 ` for the engineering log, and an attachment), then checks
+ * them, unless `check` is false: every rejection under TARGET_MS, and the median "freed" time under
+ * TARGET_MS.
+ */
+async function reportAndCheck(
+  label: string,
+  runs: (CancelMeasurement & { gapMs?: number })[],
+  page: Page,
+  browserName: string,
+  testInfo: TestInfo,
+  check = true,
+): Promise<void> {
   const hardwareConcurrency = await page.evaluate(() => (globalThis as unknown as PageScope).workerCheck.hardwareConcurrency);
   const line = {
+    case: label,
     browser: browserName,
     version: page.context().browser()?.version(),
     hardwareConcurrency,
     poolSize: runs[0].poolSize,
-    rejectMs: runs.map((r) => Math.round(r.rejectMs * 10) / 10),
-    freedMs: runs.map((r) => Math.round(r.freedMs * 10) / 10),
+    rejectMs: runs.map((r) => tenths(r.rejectMs)),
+    freedMs: runs.map((r) => tenths(r.freedMs)),
+    ...(runs[0].gapMs === undefined ? {} : { gapMs: runs.map((r) => tenths(r.gapMs ?? 0)) }),
   };
   console.log(`E3 ${JSON.stringify(line)}`);
-  await testInfo.attach('cancel timings', { body: JSON.stringify(line, null, 2), contentType: 'application/json' });
+  await testInfo.attach(`${label} timings`, { body: JSON.stringify(line, null, 2), contentType: 'application/json' });
+  if (!check) return;
 
   for (const run of runs) expect(run.rejectMs).toBeLessThan(TARGET_MS);
   const freed = runs.map((r) => r.freedMs).sort((a, b) => a - b);
   expect(freed[2]).toBeLessThan(TARGET_MS); // the median of five
+}
+
+test(`cancelling running jobs frees their workers within ${TARGET_MS} ms`, async ({ page, browserName }, testInfo) => {
+  await openCheckPage(page);
+  const runs = [];
+  for (let i = 0; i < 5; i++) runs.push(await page.evaluate(() => (globalThis as unknown as PageScope).workerCheck.measureCancel()));
+  await reportAndCheck('default pool', runs, page, browserName, testInfo);
+});
+
+// The spares that replace the first cancel's workers are started then, and need 15-60 ms or more to
+// load. A second cancel straight away gets spares that may not have loaded yet.
+test(`a second cancel while the spares reload frees the workers within ${TARGET_MS} ms`, async ({ page, browserName }, testInfo) => {
+  await openCheckPage(page);
+  const runs = [];
+  for (let i = 0; i < 5; i++) runs.push(await page.evaluate(() => (globalThis as unknown as PageScope).workerCheck.measureSecondCancel()));
+  await reportAndCheck('second cancel', runs, page, browserName, testInfo);
+});
+
+// defaultPoolSize gives 8 workers only with 9 or more logical processors. The size is forced here, so
+// it is measured on every machine. With fewer processors, 8 spinning workers, 8 spares and their refills
+// share too few cores: Chromium on the 4-core development machine took 85-130 ms (median) to free them
+// (briefs/week-03/B-engineering-log.md, E3 follow-up). So the target is checked only where a pool of 8
+// is what the app would really run; elsewhere the numbers are logged and attached.
+test(`a pool of 8 frees its workers within ${TARGET_MS} ms`, async ({ page, browserName }, testInfo) => {
+  await openCheckPage(page);
+  const runs = [];
+  for (let i = 0; i < 5; i++) runs.push(await page.evaluate(() => (globalThis as unknown as PageScope).workerCheck.measureCancel(8)));
+  expect(runs[0].poolSize).toBe(8);
+  const hardwareConcurrency = await page.evaluate(() => (globalThis as unknown as PageScope).workerCheck.hardwareConcurrency);
+  const check = hardwareConcurrency >= 9;
+  if (!check) testInfo.annotations.push({ type: 'not checked', description: `${hardwareConcurrency} logical processors; the target applies from 9` });
+  await reportAndCheck('pool of 8', runs, page, browserName, testInfo, check);
 });

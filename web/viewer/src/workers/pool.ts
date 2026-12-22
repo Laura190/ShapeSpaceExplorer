@@ -25,6 +25,11 @@
  *   idle threads: they cost memory (a few MB each), not processor time. With the defaults a pool runs
  *   `2 × size` threads: 16 on a machine with 9 or more logical processors, per pool. Pass a smaller
  *   `spares` for pools whose jobs are rarely cancelled.
+ * - **Spares wait for the slots.** New spares are started only once every slot's worker is ready, at
+ *   creation and after a replacement, and a replacement takes a ready spare before one still loading.
+ *   Starting spares while a slot's replacement is still loading made them compete for the processors:
+ *   a second cancel straight after the first then took 120-230 ms in Chromium to free its workers
+ *   (`briefs/week-03/B-engineering-log.md`, E3 follow-up).
  * - A cancelled job rejects with the signal's reason: an `AbortError` `DOMException` for a plain
  *   `abort()`, or whatever was passed to `abort(reason)`.
  *
@@ -32,6 +37,8 @@
  *
  * @packageDocumentation
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-22 (ticket E3).
+ * Updated by Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-22 (week 3): spares wait
+ * for the slots' workers to be ready, and ready spares are used first.
  */
 import type { JobMessage, ReplyMessage } from './protocol';
 
@@ -165,6 +172,11 @@ export class WorkerPool {
     return this.spareWorkers.length;
   }
 
+  /** Number of spare workers that have loaded and said "ready". */
+  get readySpares(): number {
+    return this.spareWorkers.filter((w) => this.readyWorkers.has(w)).length;
+  }
+
   /** Number of jobs running now. */
   get running(): number {
     return this.slots.filter((s) => s.job !== null).length;
@@ -270,6 +282,7 @@ export class WorkerPool {
   private onReply(slot: Slot, reply: ReplyMessage): void {
     if (reply.kind === 'ready') {
       this.readyWorkers.add(slot.worker);
+      this.refillSpares(); // waits for every slot's worker to be ready
       return;
     }
     const pending = slot.job;
@@ -307,7 +320,7 @@ export class WorkerPool {
     slot.worker.onmessageerror = null;
     slot.worker.terminate();
     const pending = slot.job;
-    slot.worker = this.spareWorkers.shift() ?? this.createWorker();
+    slot.worker = this.takeSpare() ?? this.createWorker();
     this.wire(slot);
     slot.job = null;
     if (pending !== null) this.settle(pending, () => pending.reject(reason));
@@ -315,11 +328,21 @@ export class WorkerPool {
     this.refillSpares();
   }
 
+  /** Removes and returns a spare: the first one that is ready, else the first still loading, else none. */
+  private takeSpare(): WorkerLike | undefined {
+    if (this.spareWorkers.length === 0) return undefined;
+    const ready = this.spareWorkers.findIndex((w) => this.readyWorkers.has(w));
+    return this.spareWorkers.splice(Math.max(ready, 0), 1)[0];
+  }
+
   /**
-   * Starts spare workers until there are {@link WorkerPool.spareTarget}. A spare that crashes before it
-   * is ready stops the pool, as a slot's worker would; one that crashes later is dropped, not replaced.
+   * Starts spare workers until there are {@link WorkerPool.spareTarget}, but only once every slot's
+   * worker is ready, so spares never slow down the loading of a worker that has jobs to run. Called
+   * again whenever a slot's worker says "ready". A spare that crashes before it is ready stops the pool,
+   * as a slot's worker would; one that crashes later is dropped, not replaced.
    */
   private refillSpares(): void {
+    if (!this.slots.every((s) => this.readyWorkers.has(s.worker))) return;
     while (!this.closed && this.spareWorkers.length < this.spareTarget) {
       const spare = this.createWorker();
       const drop = (): void => {

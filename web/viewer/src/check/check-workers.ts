@@ -8,6 +8,8 @@
  *
  * @packageDocumentation
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-22 (ticket E3).
+ * Updated by Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-22 (week 3): a second cancel
+ * while the spares reload, and a forced pool size.
  */
 import { WorkerPool, type WorkerLike } from '../workers/pool';
 
@@ -36,6 +38,7 @@ export interface TransferCheck {
 /** The functions the page offers to Playwright. */
 export interface WorkerCheckApi {
   measureCancel: typeof measureCancel;
+  measureSecondCancel: typeof measureSecondCancel;
   measureStartup: typeof measureStartup;
   checkTransfer: typeof checkTransfer;
   hardwareConcurrency: number;
@@ -51,46 +54,129 @@ declare global {
 const createWorker = (): WorkerLike =>
   new Worker(new URL('./test.worker.ts', import.meta.url), { type: 'module' });
 
+/** Result of {@link measureSecondCancel}. Times are in milliseconds. */
+export interface SecondCancelMeasurement extends CancelMeasurement {
+  /** From the first abort to the second: the spares started by the first cancel had this long to load. */
+  gapMs: number;
+}
+
+/**
+ * Starts a never-yielding job on every worker and resolves once all of them are running.
+ *
+ * @param pool - The pool; all its workers must be free.
+ * @param signal - Cancels the jobs.
+ * @returns The jobs' promises, each settling to its error (a cancelled job rejects).
+ */
+async function spinAll(pool: WorkerPool, signal: AbortSignal): Promise<Promise<unknown>[]> {
+  const started: Promise<void>[] = [];
+  const jobs: Promise<unknown>[] = [];
+  for (let i = 0; i < pool.size; i++) {
+    let markStarted!: () => void;
+    started.push(new Promise<void>((resolve) => (markStarted = resolve)));
+    jobs.push(pool.run({ task: 'spin', payload: 30_000 }, { signal, onProgress: () => markStarted() }).catch((error: unknown) => error));
+  }
+  await Promise.all(started); // every worker is now stuck in its loop
+  return jobs;
+}
+
+/**
+ * Aborts `controller` and times until every job has rejected with `AbortError`.
+ *
+ * @param controller - Controls the jobs' signal.
+ * @param jobs - From {@link spinAll}.
+ * @returns The time of the abort, and milliseconds until the last rejection.
+ * @throws `Error` if a job settled with anything but `AbortError`.
+ */
+async function abortAll(controller: AbortController, jobs: Promise<unknown>[]): Promise<{ t0: number; rejectMs: number }> {
+  const t0 = performance.now();
+  controller.abort();
+  const errors = await Promise.all(jobs);
+  const rejectMs = performance.now() - t0;
+  if (!errors.every((e) => e instanceof DOMException && e.name === 'AbortError')) {
+    throw new Error(`Cancelled jobs did not all reject with AbortError: ${String(errors)}`);
+  }
+  return { t0, rejectMs };
+}
+
+/**
+ * Runs a `ping` on every worker; resolves when all have answered.
+ *
+ * @param pool - The pool.
+ */
+async function pingAll(pool: WorkerPool): Promise<void> {
+  await Promise.all(Array.from({ length: pool.size }, () => pool.run({ task: 'ping' })));
+}
+
+/**
+ * Warms a new pool up: every worker has loaded its module and answered once, and every spare has loaded
+ * too, as in a pool that has been running for a while. Gives up waiting for the spares after 5 s.
+ *
+ * @param size - Pool size, or the default.
+ * @param spares - Spare workers, or the default.
+ * @returns The pool.
+ */
+async function warmPool(size?: number, spares?: number): Promise<WorkerPool> {
+  const pool = new WorkerPool({ createWorker, size, spares });
+  await pingAll(pool);
+  const deadline = performance.now() + 5_000;
+  while (pool.readySpares < pool.spareTarget && performance.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  return pool;
+}
+
 /**
  * Fills every worker with a job that never yields, cancels them all, and times how long until the
  * workers can run new jobs.
  *
- * @param size - Pool size; defaults to `hardwareConcurrency − 1` (at least 1, at most 8).
+ * @param size - Pool size; defaults to `hardwareConcurrency − 1` (at least 1, at most 8). A larger size
+ * than the machine has processors can be forced (the brief's pool of 8 on a 4-core machine).
  * @param spares - Spare workers; defaults to the pool's default (one per slot).
  * @returns The timings.
  */
 export async function measureCancel(size?: number, spares?: number): Promise<CancelMeasurement> {
-  const pool = new WorkerPool({ createWorker, size, spares });
+  const pool = await warmPool(size, spares);
   try {
-    // Warm up: every worker has loaded its module and answered once. Then wait a moment so the spares,
-    // which take no jobs, have loaded too, as they would have in a pool that has been running.
-    await Promise.all(Array.from({ length: pool.size }, () => pool.run({ task: 'ping' })));
-    await new Promise((resolve) => setTimeout(resolve, 250));
-
     const controller = new AbortController();
-    const started: Promise<void>[] = [];
-    const jobs: Promise<unknown>[] = [];
-    for (let i = 0; i < pool.size; i++) {
-      let markStarted!: () => void;
-      started.push(new Promise<void>((resolve) => (markStarted = resolve)));
-      jobs.push(
-        pool
-          .run({ task: 'spin', payload: 30_000 }, { signal: controller.signal, onProgress: () => markStarted() })
-          .catch((error: unknown) => error),
-      );
-    }
-    await Promise.all(started); // every worker is now stuck in its loop
-
-    const t0 = performance.now();
-    controller.abort();
-    const errors = await Promise.all(jobs);
-    const rejectMs = performance.now() - t0;
-    if (!errors.every((e) => e instanceof DOMException && e.name === 'AbortError')) {
-      throw new Error(`Cancelled jobs did not all reject with AbortError: ${String(errors)}`);
-    }
-    await Promise.all(Array.from({ length: pool.size }, () => pool.run({ task: 'ping' })));
+    const jobs = await spinAll(pool, controller.signal);
+    const { t0, rejectMs } = await abortAll(controller, jobs);
+    await pingAll(pool);
     const freedMs = performance.now() - t0;
     return { poolSize: pool.size, rejectMs, freedMs };
+  } finally {
+    pool.terminate();
+  }
+}
+
+/**
+ * Cancels every worker twice in quick succession: the second cancel comes while the spares started to
+ * replace the first cancel's workers are still loading (week-2 review, problem 5). Times the second.
+ *
+ * @remarks
+ * After the first cancel the slots hold the old (loaded) spares, and the pool starts new spares in the
+ * background. The new jobs are started at once, and aborted as soon as every one is running, so the
+ * replacements for the second cancel are spares that have had only `gapMs` to load.
+ *
+ * @param size - Pool size, or the default.
+ * @param spares - Spare workers, or the default.
+ * @param delayMs - Extra wait between the first cancel and starting the second batch of jobs (0: none).
+ * With 250 ms or more the spares have loaded and the second cancel is as fast as the first.
+ * @returns The second cancel's timings, and the time between the two aborts.
+ */
+export async function measureSecondCancel(size?: number, spares?: number, delayMs = 0): Promise<SecondCancelMeasurement> {
+  const pool = await warmPool(size, spares);
+  try {
+    const first = new AbortController();
+    const firstJobs = await spinAll(pool, first.signal);
+    const { t0: firstAbort } = await abortAll(first, firstJobs);
+    if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
+
+    const second = new AbortController();
+    const secondJobs = await spinAll(pool, second.signal);
+    const { t0, rejectMs } = await abortAll(second, secondJobs);
+    await pingAll(pool);
+    const freedMs = performance.now() - t0;
+    return { poolSize: pool.size, rejectMs, freedMs, gapMs: t0 - firstAbort };
   } finally {
     pool.terminate();
   }
@@ -141,7 +227,7 @@ export async function measureStartup(size?: number): Promise<number> {
   }
 }
 
-window.workerCheck = { measureCancel, measureStartup, checkTransfer, hardwareConcurrency: navigator.hardwareConcurrency };
+window.workerCheck = { measureCancel, measureSecondCancel, measureStartup, checkTransfer, hardwareConcurrency: navigator.hardwareConcurrency };
 
 const button = document.querySelector<HTMLButtonElement>('#run');
 const output = document.querySelector<HTMLElement>('#output');
