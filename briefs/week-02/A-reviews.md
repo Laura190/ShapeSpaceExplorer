@@ -253,9 +253,9 @@ E3 changes, checked in the code:
 - #34 merged `0e18d33`. The corrections were pushed after the merge, so they need a new PR from `matlab-behaviour`.
 - On T1, B is right and the review was wrong: a missing `Bigcellarrayandindex.mat` does print a message (`filleDoesNotexist`, `CellTrackViewer.m:331`, `:401-405`). Loading still carries on, as the review said. The corrected entry says both.
 
-**`master` was broken by the E3 merge.**
+**`master` was broken by a merge of `master` into `e3-worker-pool`.**
 
-- `d01d9d5`, the merge of `master` into `e3-worker-pool`, left both sides of the `build.rolldownOptions.input` conflict in `web/viewer/vite.config.ts`, with the branch names as bare lines. #33 brought this to `master`.
+- `d01d9d5`, the merge of `master` into `e3-worker-pool`, was made on GitHub through its web conflict editor (committer GitHub, 17:04), not by B. It left both sides of the `build.rolldownOptions.input` conflict in `web/viewer/vite.config.ts`, with the branch names as bare lines. #33 brought this to `master`.
 - tsc, ESLint and the build failed on `master`. CI did catch it: the run on `d01d9d5` failed. But #33 was merged while that run was red.
 - Repaired on branch `fix-vite-config-merge`. On the repaired tree, the 75 unit tests pass, typecheck and lint are clean, and the build has all three pages.
 
