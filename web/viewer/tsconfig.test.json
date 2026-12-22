@@ -1,0 +1,11 @@
+// TypeScript settings for the unit tests in src/: browser code plus Node's types, because Vitest
+// runs them in Node (they read generated bundles from disk).
+// Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-22 (ticket V1).
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["vite/client", "node"]
+  },
+  "include": ["src"],
+  "exclude": []
+}
