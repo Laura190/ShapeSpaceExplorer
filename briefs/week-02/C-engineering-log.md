@@ -60,6 +60,19 @@ Both with licence CC-BY-4.0, DOI 10.5281/zenodo.14999396 (both experiments are i
 - **Features are the slowest step** (68% of Experiment 3's time): 19 fields × 37,818 separate HDF5 reads. Reading each field in one go would help; for C4.
 - **Disk:** 5.2 GB free after both bundles (8.4 GB this morning). The bundles take 270 MB, so about 3 GB went elsewhere today; not investigated (other sessions are working on this machine).
 
+### Cross-check of A's test-bundle generator (for A)
+At the project owner's request, C checked A's `web/viewer/scripts/make-test-bundle.mjs` (branch `test-bundle-generator`, `3d28c43`) against C's Python implementation of the spec. The script was run from a scratch copy; nothing of A's was edited.
+
+| Bundle (generator options) | Schema | §11 checks (`check_bundle`, hashes on) | Shapes: Hilbert order and `bbox` vs `sse_convert.hilbert` |
+|---|---|---|---|
+| default (50 points); `--points 1`; `--stacks 1 --points 20`; `--dims 2` | pass | pass | (no shapes) |
+| `--shapes` (50); `--shapes --points 3000` (1,024 + 1,024 + 952); `--shapes --points 100 --chunk-size 7`; `--shapes --points 40960` (40 × 4 MiB) | pass | pass | **identical** |
+| `--broken bytes`; `--shapes --points 300 --broken bytes` | pass | fail as intended: `points.score: N bytes, manifest N+1` | — |
+| `--broken version` | fails as intended (`format_version` must be 1) | fail as intended: `format_version 2` | — |
+
+- Two independent implementations of §6 (A's JavaScript, C's Python) give the same chunk order and boxes, including partial last chunks and a chunk size of 7. `sse-convert check` exits 1 on both broken variants.
+- No problem found. Scratch output (162 MB) deleted.
+
 ### Open items
 - **Tell A and B** that both full bundles are in `/home/camdu/Documents/sse_example_data/bundles/` (the project owner relays the message). A's V1 needs only `points/score.f64` and `points/stack.u16`; `sse-convert check <bundle>` verifies a bundle.
 - ~~For A: unknown `Morphframe` fields~~ settled: A agreed to skipping them, and they are now named in the log and in `converter.skipped_fields`.
