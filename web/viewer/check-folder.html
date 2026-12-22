@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- L1 folder check page: opens a folder from disk and times listing and reading it.
+     Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-22 (ticket L1). -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ShapeSpaceExplorer: folder check</title>
+    <!-- An empty icon, so the browser requests no favicon. -->
+    <link rel="icon" href="data:," />
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.45; }
+      .ways { display: grid; gap: 1rem; }
+      .way { border: 1px solid #bbb; border-radius: 6px; padding: 0.75rem 1rem; }
+      #drop-zone { border: 2px dashed #888; border-radius: 6px; padding: 1.5rem; text-align: center; }
+      #drop-zone.over { background: #eef4ff; border-color: #3366cc; }
+      table { border-collapse: collapse; margin-top: 1rem; }
+      th, td { text-align: left; padding: 0.25rem 0.75rem 0.25rem 0; vertical-align: top; }
+      pre { background: #f4f4f4; padding: 0.75rem; overflow-x: auto; }
+      .fail { color: #b00020; font-weight: 600; }
+      .ok { color: #1b5e20; font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <main id="check"></main>
+    <script type="module" src="/src/check/check-folder.ts"></script>
+  </body>
+</html>
