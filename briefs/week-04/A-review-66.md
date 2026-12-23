@@ -40,3 +40,12 @@
 
 ## Merge
 After 1 and 2, with CI green, merge from GitHub. No re-review is needed for the nits.
+
+## Follow-up, 2026-12-23: fixes checked
+B pulled the Copilot commits (a fast-forward, nothing force-pushed) and pushed `918e3aa` (code) and `66c9a36` (log).
+- **Change 1:** tests now cover bad tables (one entry short, unknown chunk, slot past the end) and `NotReadableError` from `readFile` and `readRange`.
+- **Change 2:** the table checks run once in `openOutlineCache` and throw `BundleError` naming the file and the shape. The loop in `planReads` is gone.
+- **Nits 3-5:** done. `NotReadableError` is handled in `LocalFolder` (`readBytes` goes through `asNotFound`), so `LocalDirSource` keeps only the shorter-file case.
+- **Checked locally on `66c9a36`:** 183 tests pass, 1 skipped; typecheck and lint clean. The new `bundle` import makes no cycle (`bundle.ts` imports only `source`).
+
+**Approved:** merge when CI is green, then #68.
