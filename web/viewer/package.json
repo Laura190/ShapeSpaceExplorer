@@ -16,7 +16,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "validate": "node scripts/validate.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

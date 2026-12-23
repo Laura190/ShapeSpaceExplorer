@@ -50,3 +50,46 @@
   - *Nit 2:* `checkGroups` now keys stacks by group index, so two groups with the same name still get an overlap message.
   - *Nit 3:* names are compared trimmed, so `siKif1C` and ` siKif1C ` count as a repeat.
   - *Nit 4:* the converter doesn't refuse repeated group names. That goes to C, with the `groups.mat` reader work.
+
+## 3. E7 scaffold (branch `e7-validate`, on `u6-groups`)
+
+- **Stacked on U6:** the harness runs the U6 group cases, so it needs `groups.ts`. Merge order: #66, #68, then E7. I made the branch from `master` first, then moved it onto `u6-groups` (`git reset --keep`) before its first commit.
+- **Files:**
+  - `web/viewer/src/validate/cases.ts` computes, with no Node imports.
+  - `src/validate/cli.node.ts` reads either `--bundle <dir> --golden <json[.gz]> [--group-csv <csv>]` through A's `FsSource` and `readPoints`, or `--fixture <dir>` (the committed fixture, for CI).
+  - `scripts/validate.mjs` is the launcher, run by `npm run validate`.
+- **Running TypeScript in Node without a new package:** Node 24 strips types, but not A's constructor parameter properties, and it needs `.ts` import extensions. Vite 8 (already a dependency) exports `runnerImport`, which loads a TypeScript module through Vite's module runner. That works, and starts in about 0.5 s. No `tsx`.
+- **Cases (20, plus 1 skipped):**
+  - Slicer bins: bounds bit for bit, each shape's slice, counts, step, centres, per axis; plus the square counts. Exact: the error is the number of values that differ.
+  - References: x and y slices, squares, each of the 5 index sets (with the medoid distance sum to 1e-12 relative), and the 2 groups' medoids.
+  - Display: per axis and for the squares, "strict" (`afterSign`, `normalised`, `display`) and "up to sign" (`signTerm`, θ mod π, `afterRotation` up to −1), as plan E7 says; tolerance 1e-12 relative.
+  - Groups: names, counts, no group, overlaps; the client's CSV, compared both on its counts and byte for byte.
+  - `averages`: skipped, with a comment in `cases.ts` marking where A's E4 cases go.
+- **Results:**
+  - Fixture: 20 passed, 1 skipped, exit 0, 0.4 s of work.
+  - `bundles/exp1` with the full `golden_exp1.json` and the client's CSV: the same 20 pass. Without the CSV, 19 pass and 2 are skipped.
+  - Largest display errors: 2.2e-15 (squares, `normalised`) and 1.2e-15 (x strips).
+  - `bundles/exp3` against the Experiment 1 golden file: exit 2 with "is it the golden file's dataset?". The first version crashed there with a stack trace and exit 1; fixed.
+- **Tests (`cases.test.ts`, 7):**
+  - every case passes on the fixture;
+  - ten kinds of damage each fail exactly the cases expected (one bound one bit off, a wrong slice, set or group reference, a display stage 1e-9 off, `afterSign` negated, a wrong square angle, a shape moved to another stack, one CSV count changed);
+  - a full PCA sign flip of the x slices (θ ± π, `afterRotation` negated, `signTerm` negated) still passes;
+  - a CSV with `\r\n` line endings fails as "not byte-identical", with 0 differing counts;
+  - exit codes 0 and 2 (missing, conflicting and unknown options, an unreadable fixture).
+  - *My mistake in a first draft:* I expected moving one shape to another stack to fail `references.groups` too. It doesn't: neither group's medoid moves, so the harness was right and the test was wrong.
+- **CI:** a step in the viewer job, `npm run validate -- --fixture ../fixtures/golden-exp1`. It is a new step in an existing job, so the required check names are unchanged.
+- **Plan:** added to the E7 row: B owns the scaffold, where it lives, how it runs, and where A's averages go.
+- Checks: 187 tests pass, 1 skipped; typecheck, lint and build clean.
+- **Pushed** on 2026-12-23 at the project owner's request: `u6-groups` (`9a1319a`, `master` merged in after #66 for the log conflict; a merge, not a rebase, so nothing pushed was rewritten) and `e7-validate` (`f301a0d`), with PR [#73](https://github.com/Laura190/ShapeSpaceExplorer/pull/73). #73 is stacked on #68.
+- **Handed on:**
+  - The converter accepted two groups with the same name. I sent this to C, from A's review of #68. C fixed `check_groups` (trimmed names, overlaps tracked by group index) and added the rule to BUNDLE_FORMAT §9, on `c6-groups-mat` / `c7-pipx`. C found that MATLAB's `GroupMaking.m` doesn't check for repeated names either.
+  - **A's plan for the averages:** A will add `averages.*` on top of #73 after #68 and #73 merge. Bundle mode runs all five index sets through `openOutlineCache`. Fixture mode runs `first_50`, `stack_1` and `random_500_seed_42` from E4's committed `web/fixtures/bam-exp1/outlines.f32` (2.3 MB) and skips the two larger sets with the reason. Averages get their own `AVERAGE_TOLERANCE = 1e-5` (plan §7.2), since `within()` uses the display tolerance.
+- **A's review of #73 (2026-12-23): approve after five changes.** A found that the harness could pass when it shouldn't:
+  - *Point 1:* with the golden file's `slices`, `squares.cells` and `index_sets.sets` emptied, it gave 14 passed, exit 0. Now every slice and square of the grid must appear exactly once; a missing, repeated or out-of-range one counts as differing; and no index sets is a failure. A slice numbered 99 used to crash with a `TypeError`; now it counts as differing.
+  - *Point 2:* the sign-free check forgave a flip of θ, `afterRotation` or `signTerm` each on its own (and `signTerm` is ±1, so `min(|a−b|, |a+b|)` was always 0). Now the three flip together or not at all: the error is taken with no flip and with one full flip, the smaller wins, and the report says how many slices flipped (0 on Experiment 1).
+  - *Point 3:* a crash exited 1, like a fidelity failure, and any `RangeError` was reported as the wrong dataset. Now `DatasetMismatchError` gives exit 2, any other error in a run gives **exit 3** ("the harness crashed"), and `validate.mjs` catches loading errors with exit 3.
+  - *Point 4:* there's now a test for exit 1, on a damaged copy of the fixture. *Point 5:* fixed the README command (`../fixtures/golden-exp1`, from `web/viewer`).
+  - *Nits:* (a) the docs say the M2 sign-off passes `--group-csv`; (b) a different index-set medoid is reported as an infinite error, with both indices; (c) exact cases print `differ N`; (d) a zero distance sum is compared absolutely; (e) commented: the CSV's counts compare NaN as equal, which is harmless with the byte check; (f) see the count below.
+  - **`348409a` on #68** (added on GitHub with Copilot Autofix): a `groups.json` whose size differs from the manifest gives `GroupError`. I merged `origin/u6-groups` into `e7-validate` and added its test here, as A asked.
+  - New tests: 6 of them fail on the harness before these fixes. The exit-1 test passes before and after: that path already worked and only lacked a test.
+  - Checks: **220 tests pass**, 1 skipped (the log said 187 at the first E7 commit; 213 after merging U6). Typecheck, lint and build clean. `validate` gives 20 passed and 1 skipped on `bundles/exp1` with the CSV and on the fixture; exit 2 for `bundles/exp3`.
