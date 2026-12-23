@@ -220,6 +220,9 @@ export async function readBundleGroups(source: DataSource, manifest: Manifest, s
   let bytes: ArrayBuffer;
   try {
     bytes = await source.readFile(path, signal);
+    if (isObject(layer) && isObject(layer.file) && typeof layer.file.bytes === 'number' && bytes.byteLength !== layer.file.bytes) {
+      throw new GroupError(`${path} is ${bytes.byteLength} bytes but the manifest says ${layer.file.bytes}: the file is incomplete or from another bundle.`);
+    }
   } catch (error) {
     if (error instanceof FileNotFoundError) throw new GroupError(`The manifest lists ${path}, but the bundle has no such file.`);
     throw error;
