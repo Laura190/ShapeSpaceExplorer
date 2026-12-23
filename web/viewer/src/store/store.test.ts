@@ -16,8 +16,15 @@ import {
   activeTab,
   bundle,
   clearSelection,
+  applyGroups,
   filters,
+  forgetSavedGroups,
+  groupPalette,
   groups,
+  membership,
+  pointColouring,
+  saveGroupsInBrowser,
+  setColourBy,
   hiddenSelected,
   openFolder,
   select,
@@ -162,5 +169,49 @@ describe('selection and filters', () => {
 
   it('rejects indices outside the bundle', () => {
     expect(() => select([132], 'list')).toThrow(RangeError);
+  });
+});
+
+// Added 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5) as B (ticket U6).
+describe('groups: apply, save, forget, and the colours', () => {
+  it('counts the fixture\'s groups, colours them as MATLAB, and colours the points by group', async () => {
+    await openFolder(await fixtureFolder(), environment());
+    expect(membership.value?.counts).toEqual([74, 58]);
+    expect(membership.value?.nNoGroup).toBe(0);
+    expect(groupPalette.value).toEqual(['#00bfbf', '#0000ff', '#808080']);
+    const colouring = pointColouring.value!;
+    const stack = bundle.value.kind === 'ready' ? bundle.value.points.stack : new Uint16Array();
+    expect(Array.from(colouring.category).every((c, i) => c === (stack[i] <= 45 ? 0 : 1))).toBe(true);
+    setColourBy({ kind: 'stack' });
+    expect(pointColouring.value).toBeNull();
+  });
+
+  it('applies for the visit, saves for the dataset, and forgets back to the bundle\'s groups', async () => {
+    const env = environment();
+    await openFolder(await fixtureFolder(), env);
+    const one = [{ name: 'early', stacks: [1, 2, 3, 4, 5] }];
+    applyGroups(one);
+    expect(groups.value).toEqual({ groups: one, origin: 'edited', problem: null });
+    expect(membership.value?.nNoGroup).toBeGreaterThan(0);
+
+    saveGroupsInBrowser(one);
+    expect(groups.value.origin).toBe('saved');
+    // Reopened with the same storage: the saved groups come back.
+    await openFolder(await fixtureFolder(), env);
+    expect(groups.value).toEqual({ groups: one, origin: 'saved', problem: null });
+
+    forgetSavedGroups();
+    expect(groups.value.origin).toBe('bundle');
+    expect(groups.value.groups.map((g) => g.name)).toEqual(['siKif1C', 'siControl']);
+    await openFolder(await fixtureFolder(), env);
+    expect(groups.value.origin).toBe('bundle');
+  });
+
+  it('refuses to save groups that fail the checks, or where storage is blocked', async () => {
+    const env = environment();
+    await openFolder(await fixtureFolder(), env);
+    expect(() => saveGroupsInBrowser([{ name: 'a', stacks: [1] }, { name: 'a', stacks: [2] }])).toThrow('Two groups are called');
+    await openFolder(await fixtureFolder(), { ...env, storage: null });
+    expect(() => saveGroupsInBrowser([{ name: 'a', stacks: [1] }])).toThrow('does not allow saving');
   });
 });

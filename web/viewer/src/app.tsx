@@ -12,9 +12,13 @@
  * ways in replace V1's minimal folder input.
  * Updated 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5), working as B (ticket U1): tabs, the shared
  * store, the URL hash and recently opened folders.
+ * Updated 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5), working as B (ticket U6): the group editor,
+ * colour by stack or group, and the legend.
  */
 import { useSignal } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
+import { GroupEditor } from './components/GroupEditor';
+import { Legend } from './components/Legend';
 import { Scatter } from './components/Scatter';
 import { folderFromDrop, folderFromFileList, folderFromHandle, pickDirectoryHandle, supportsDirectoryPicker, type LocalFolder } from './data/local-folder';
 import { TABS, type TabId } from './store/hash';
@@ -24,9 +28,13 @@ import {
   bundle,
   clearSelection,
   hiddenSelected,
+  groups,
   openFolder,
+  pointColouring,
   ready,
   select,
+  setColourBy,
+  settings,
   selection,
   selectedVisible,
   setTab,
@@ -246,6 +254,7 @@ function Tabs({ onDrawn, onDrawError }: { onDrawn: (ms: number) => void; onDrawE
             {TAB_LABELS[t]}: {problems[t]}
           </span>
         ))}
+        <GroupEditor />
         <SelectionStatus />
       </nav>
       <section id="panel-explorer" role="tabpanel" aria-labelledby="tab-explorer" class="panel" hidden={active !== 'explorer'}>
@@ -281,17 +290,36 @@ function SelectionStatus() {
   );
 }
 
-/** The Explorer for now: the scatter, linked to the shared selection (shift-drag for a lasso). U2 builds the rest. */
+/** The Explorer for now: colour by stack or group, the legend, and the scatter linked to the shared selection (shift-drag for a lasso). U2 builds the rest. */
 function ExplorerPanel({ onDrawn, onDrawError }: { onDrawn: (ms: number) => void; onDrawError: (message: string) => void }) {
   const b = ready.value;
   if (b === null) return null;
+  const colourBy = settings.value.colourBy.kind;
   return (
-    <Scatter
-      points={b.points}
-      selected={selection.value.indices}
-      onSelect={(indices) => (indices.length === 0 ? clearSelection() : select(indices, 'lasso'))}
-      onDrawn={onDrawn}
-      onError={onDrawError}
-    />
+    <>
+      <div class="toolbar">
+        <label>
+          Colour by{' '}
+          <select
+            value={colourBy}
+            onChange={(e) => setColourBy({ kind: e.currentTarget.value === 'group' ? 'group' : 'stack' })}
+          >
+            <option value="stack">Stack</option>
+            <option value="group" disabled={groups.value.groups.length === 0}>
+              Group
+            </option>
+          </select>
+        </label>
+        {colourBy === 'group' && <Legend />}
+      </div>
+      <Scatter
+        points={b.points}
+        selected={selection.value.indices}
+        colouring={pointColouring.value ?? undefined}
+        onSelect={(indices) => (indices.length === 0 ? clearSelection() : select(indices, 'lasso'))}
+        onDrawn={onDrawn}
+        onError={onDrawError}
+      />
+    </>
   );
 }

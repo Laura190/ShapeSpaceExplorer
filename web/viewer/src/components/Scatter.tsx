@@ -12,6 +12,8 @@
  * Updated 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5), working as B (ticket U1): never resized to
  * 0 × 0 while its tab is hidden (that loses the WebGL drawing buffer), and redrawn once when shown
  * again; the selection is linked to the store (`selected`, `onSelect`): shift-drag draws a lasso.
+ * Updated 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5), working as B (ticket U6): `colouring`
+ * recolours the points (by group) without rebuilding the plot, so the camera and selection stay.
  */
 import { useEffect, useRef } from 'preact/hooks';
 import createScatterplot from 'regl-scatterplot';
@@ -32,12 +34,20 @@ interface Props {
   selected?: Uint32Array;
   /** Called when the user selects points (a lasso, a click), and with `[]` when they deselect. */
   onSelect?: (indices: number[]) => void;
+  /** Each point's category and the colours by category; by stack when not given. */
+  colouring?: Colouring;
+}
+
+/** Points' categories (0, 1, …) and one `#rrggbb` per category. */
+export interface Colouring {
+  category: Float32Array;
+  colours: string[];
 }
 
 /** A regl-scatterplot instance. */
 export type Scatterplot = ReturnType<typeof createScatterplot>;
 
-export function Scatter({ points, onDrawn, onError, onPlot, drawing = VIEWER_DRAWING, selected, onSelect }: Props) {
+export function Scatter({ points, onDrawn, onError, onPlot, drawing = VIEWER_DRAWING, selected, onSelect, colouring }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const plotRef = useRef<Scatterplot | null>(null);
@@ -46,6 +56,10 @@ export function Scatter({ points, onDrawn, onError, onPlot, drawing = VIEWER_DRA
   onSelectRef.current = onSelect;
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
+  const colouringRef = useRef(colouring);
+  colouringRef.current = colouring;
+  /** The positions drawn, kept for recolouring. */
+  const xyRef = useRef<{ x: Float32Array; y: Float32Array } | null>(null);
 
   useEffect(() => {
     const container = box.current!;
@@ -61,7 +75,8 @@ export function Scatter({ points, onDrawn, onError, onPlot, drawing = VIEWER_DRA
       // A hidden tab's box is 0 × 0 (U1 view rule): keep the last size until it is shown again.
       const shown = () => container.clientWidth > 0 && container.clientHeight > 0;
       const { x, y } = normalisePositions(points.score, points.n, points.dims);
-      const { category, colours } = stackColours(points.stack);
+      xyRef.current = { x, y };
+      const { category, colours } = colouringRef.current ?? stackColours(points.stack);
       plot = createScatterplot({
         canvas: canvas.current!,
         ...size(),
@@ -110,6 +125,19 @@ export function Scatter({ points, onDrawn, onError, onPlot, drawing = VIEWER_DRA
       plot?.destroy();
     };
   }, [points, drawing]);
+
+  // New colours (group edits, colour-by): redraw the same points, keeping the camera and selection.
+  useEffect(() => {
+    const p = plotRef.current;
+    const xy = xyRef.current;
+    if (p === null || xy === null) return;
+    const { category, colours } = colouring ?? stackColours(points.stack);
+    void p.set({ pointColor: colours });
+    p.draw({ x: xy.x, y: xy.y, valueA: category }, { zDataType: 'categorical' }).then(
+      () => showSelection(p, selectedRef.current),
+      (e: unknown) => onError?.(`Drawing failed: ${String(e)}`),
+    );
+  }, [colouring]);
 
   // A new selection from the store (another tab, a cleared bundle): show it without an event back.
   useEffect(() => {
