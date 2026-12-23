@@ -3,8 +3,10 @@
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
-  // Relative asset paths, so the same build works under the GitHub Pages sub-path and when the
-  // viewer is opened from a local folder (tickets H1 and L1).
+  // Relative asset paths, so the same build works under the GitHub Pages sub-path and from any other
+  // path it is served from, such as `vite preview` or a local web server (tickets H1 and L1). It is
+  // not opened as a file:// page: module workers need a server. (Reworded 2026-12-23 by Claude, Opus
+  // 5.5, claude-opus-5-5, as A: the data is opened from a local folder, the viewer is not.)
   base: './',
   build: {
     rolldownOptions: {

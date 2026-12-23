@@ -67,22 +67,8 @@ HPND-style licence. Pillow comes in through scikit-image."""
 decided_by = "A (Claude); accepted by the project owner"
 date = "2026-12-21"
 
-[[exception]]
-ecosystem = "npm"
-package = "minimatch"
-licences = ["BlueOak-1.0.0"]
-reason = """A short permissive licence (Blue Oak Model License). A development tool only (pulled in by ESLint and \
-Playwright); nothing from it ships in the viewer."""
-decided_by = "A (Claude); accepted by the project owner"
-date = "2026-12-21"
-
-[[exception]]
-ecosystem = "npm"
-package = "@isaacs/nonrecursive-glob-match"
-licences = ["BlueOak-1.0.0"]
-reason = "As for minimatch, which depends on it. Development tool only."
-decided_by = "A (Claude); accepted by the project owner"
-date = "2026-12-21"
+# minimatch and @isaacs/nonrecursive-glob-match (BlueOak-1.0.0) were excepted here on 2026-12-21; only
+# ESLint brought them in, so they went with it on 2026-12-23 (Claude, Opus 5.5, claude-opus-5-5, as A).
 
 # P1 executables (added 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5), working as C): the
 # build tools, installed only in the executables workflow (web/converter/packaging/
