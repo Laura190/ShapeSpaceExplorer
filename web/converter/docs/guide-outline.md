@@ -16,7 +16,7 @@
 
 ## 3. Install
 - One command: `pipx install "git+https://github.com/Laura190/ShapeSpaceExplorer#subdirectory=web/converter"` (about 15 s on the development machine; P1 may change this to a release). Then `sse-convert --version`.
-- **Update:** `pipx upgrade sse-convert`. Note: while the version number stays the same, `pipx install --force` does **not** reinstall (pip sees the same version). Use `pipx reinstall sse-convert`, or uninstall and install. P1 should raise the version with every release so that upgrades work.
+- **Update:** `pipx upgrade sse-convert`. Then `sse-convert --version` shows the new version. *Updated 2026-12-23 (C, week 5, P1 versioning):* every change to the converter now raises its version, and CI checks this, so `pipx upgrade` always finds a change (`docs/versioning.md`). If a developer asks you to try a fix that has not been given a new version yet, use `pipx reinstall sse-convert`, which rebuilds whatever the version.
 - **Uninstall:** `pipx uninstall sse-convert`.
 - Screenshot or text of a good install on each system (P1: Windows first, since P1's "done when" is a non-developer on Windows).
 
@@ -48,7 +48,7 @@ One line per message, what it means, what to do. Each message is a single line, 
 - "close any program using it" (Windows): a file of the old bundle is open, for example in the viewer or Explorer's preview. Close it and run again; the old bundle is kept.
 - Ctrl-C prints "Stopped." and removes the unfinished bundle.
 - **pipx refuses to install ("Cannot save pipx metadata … another account can change …").** pipx 1.22 refuses a folder that other accounts could write to. On Linux with a `umask` of 002, `~/.local` is group-writable. pipx then refuses when it cannot prove the group is yours alone, as on machines that get their accounts from a university directory (`sss` in `/etc/nsswitch.conf`; seen on the development machine, 2026-12-23). Fix: `chmod g-w ~/.local ~/.local/bin`, then install again.
-- Anything else, especially a traceback, is a bug. How to report it: the command, the full output, and `sse-convert --version`.
+- Anything else, especially a traceback, is a bug. How to report it: the command, the full output, and the whole line `sse-convert --version` prints (version, commit, Python and system).
 
 ## 7. Reference
 - Every option of `convert`, `check`, `inspect` and `model`, from `--help` (generate it, so that it cannot drift).
@@ -56,7 +56,7 @@ One line per message, what it means, what to do. Each message is a single line, 
 - Privacy: the bundle holds the dataset's own data and the options given. Only the file name of `groups.mat` is recorded, not its path.
 
 ## Open points for P1 and P3
-- Release or git install? Versioning (see the `--force` note in section 3).
+- Release or git install? (Versioning is settled: `docs/versioning.md`.)
 - Windows `py` launcher versus `python`, and the PATH after `pipx ensurepath` (a new terminal is needed).
 - Whether a simple launcher (a double-click script) is worth it for users who never open a terminal.
 - Screenshots: from a real Windows run (P1's "done when"), not from CI.

@@ -98,9 +98,25 @@ def test_fixture_is_what_the_converter_writes(tmp_path):
         ),
     )
     for p in sorted(FIXTURE.rglob("*")):
-        if p.is_file():
+        if p.is_file() and p.name != "manifest.json":
             rel = p.relative_to(FIXTURE)
             assert (out / rel).read_bytes() == p.read_bytes(), f"{rel} differs"
+    # The manifest too, except which build wrote it: the version is raised on every converter
+    # change and the commit differs every time, so neither may make the fixture stale (P1
+    # versioning; updated 2026-12-23 by Claude (Opus 5.5, ``claude-opus-5-5``) as C).
+    assert without_build(read_manifest(out)) == without_build(m)
+
+
+def without_build(manifest: dict) -> dict:
+    """A manifest without the fields that say which converter build wrote it.
+
+    :param manifest: a manifest.
+    :returns: a copy without ``converter.version``, ``commit`` and ``uncommitted_changes``.
+    """
+    copy = json.loads(json.dumps(manifest))
+    for key in ("version", "commit", "uncommitted_changes"):
+        copy["converter"].pop(key, None)
+    return copy
 
 
 @pytest.mark.skipif(
