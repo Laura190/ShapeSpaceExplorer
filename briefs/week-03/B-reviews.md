@@ -59,6 +59,11 @@ finding says whether it was verified by running something or inferred from readi
    - **Suggestion:** this is my code. I'll make `readRange` give `FolderReadError` when the file
      is shorter than its listed size, in E2 or a follow-up.
    - *Read; not run.*
+   - *Fixed 2026-12-23 (week 4, on `e2-outline-cache`):* both sources now keep the size they
+     first measured and give `FolderReadError` for a file shorter than that. `FsSource` needed
+     the change too: it measured again at each call, so a file that shrank before `readRange`
+     gave `RangeError` there as well. The shared suite has the case. See
+     `briefs/week-04/B-engineering-log.md` §1.
 2. **`FsSource` follows symbolic links.** `resolve` blocks `..`, but a link inside the bundle
    that points outside it would still be read. The suite's test is named "never reads outside
    the bundle".
