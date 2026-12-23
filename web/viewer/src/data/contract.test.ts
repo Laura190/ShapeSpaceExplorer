@@ -11,7 +11,8 @@
  * Each bundle is opened the way a user's folder is: Node `File`s go through B's `folderFromFileList` (L1)
  * and are read with `LocalFolder.readFile` and `readRange`. The test checks the manifest against V1's
  * `parseManifest` and the JSON schemas, every file's size and sha256 against the manifest, and reads the
- * points with V1's `readPoints`. So a format change on either side fails CI.
+ * points with V1's `readPoints` through E1's `openLocalBundle` (a `LocalDirSource`, as the app opens a
+ * folder). So a format change on either side fails CI.
  *
  * Values and layout, too (added 2026-12-23 after A's review): beside each bundle `<dir>` is
  * `<dir>.expected.json`, with a few values the converter's test code read from the source `.mat` files, not
@@ -19,6 +20,8 @@
  * transposed score table, a reversed column or a changed contour layout fails, though sizes and hashes agree.
  *
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as C, 2026-12-22 (ticket F6).
+ * Updated by Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-23 (E1): `readPoints` takes a
+ * `DataSource`, so the points are read through `openLocalBundle`.
  */
 import { openAsBlob } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
@@ -27,9 +30,10 @@ import { fileURLToPath } from 'node:url';
 import { Ajv } from 'ajv';
 import addFormatsModule from 'ajv-formats';
 import { describe, expect, it } from 'vitest';
-import { expectedBytes, parseManifest, readPoints, type ArrayFile, type BundleFiles } from './bundle';
+import { expectedBytes, parseManifest, readPoints, type ArrayFile } from './bundle';
 import { compareWithManifest, manifestFiles, sha256Hex } from './folder-check';
 import { findBundleRoot, folderFromFileList, type LocalFolder } from './local-folder';
+import { openLocalBundle } from './source';
 
 // ajv-formats is CommonJS; under Node's ESM loader its default export is the module object.
 const addFormats = addFormatsModule as unknown as (ajv: Ajv) => Ajv;
@@ -51,18 +55,16 @@ async function walk(dir: string, root = dir): Promise<string[]> {
  * Opens a folder on disk as the browser's `<input webkitdirectory>` would give it: one `File` per file,
  * with `webkitRelativePath` starting with the folder's name. Contents stay on disk until read.
  */
-async function openFolder(dir: string): Promise<{ folder: LocalFolder; files: BundleFiles }> {
+async function openFolder(dir: string): Promise<{ folder: LocalFolder }> {
   const name = dir.split(sep).pop() ?? 'bundle';
   const list: File[] = [];
-  const files = new Map<string, Blob>();
   for (const path of await walk(dir)) {
     const blob = await openAsBlob(join(dir, path));
     const file = new File([blob], path.split('/').pop() ?? path);
     Object.defineProperty(file, 'webkitRelativePath', { value: `${name}/${path}` });
     list.push(file);
-    files.set(path, file);
   }
-  return { folder: folderFromFileList(list), files };
+  return { folder: folderFromFileList(list) };
 }
 
 async function schemas() {
@@ -139,8 +141,8 @@ describe.each(await bundles())('converter output read by the viewer: %s', (_labe
   });
 
   it('reads the points, and finds each outline through points.chunk and points.slot', async () => {
-    const { folder, files } = await openFolder(dir);
-    const pts = await readPoints(files);
+    const { folder } = await openFolder(dir);
+    const pts = await readPoints(await openLocalBundle(folder));
     expect(pts.n).toBe(pts.manifest.counts.shapes);
     expect(pts.score.length).toBe(pts.n * pts.dims);
     expect(pts.score.every(Number.isFinite)).toBe(true);
@@ -168,8 +170,8 @@ describe.each(await bundles())('converter output read by the viewer: %s', (_labe
 
   it('holds the values read from the source files, in the right places', async () => {
     const expected = JSON.parse(await readFile(`${dir}.expected.json`, 'utf8')) as Expected;
-    const { folder, files } = await openFolder(dir);
-    const pts = await readPoints(files);
+    const { folder } = await openFolder(dir);
+    const pts = await readPoints(await openLocalBundle(folder));
     expect(pts.n).toBe(expected.shapes);
     for (const [row, values] of Object.entries(expected.score)) {
       expect(Array.from(pts.score.subarray(Number(row) * pts.dims, (Number(row) + 1) * pts.dims)), `score row ${row}`).toEqual(values);
