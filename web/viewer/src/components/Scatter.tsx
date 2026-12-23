@@ -7,11 +7,13 @@
  *
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-22 (ticket V1).
  * Updated 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5), working as A (week 4): `onPlot` hands
- * the plot to the drawing check page, which moves its camera.
+ * the plot to the drawing check page, which moves its camera; `drawing` lets that page try other
+ * drawing settings (X0 decision 2). The viewer uses the defaults.
  */
 import { useEffect, useRef } from 'preact/hooks';
 import createScatterplot from 'regl-scatterplot';
 import { normalisePositions, stackColours, type Points } from '../data/bundle';
+import { VIEWER_DRAWING, type DrawingSettings } from './drawing';
 
 interface Props {
   points: Points;
@@ -21,12 +23,14 @@ interface Props {
   onError?: (message: string) => void;
   /** Called with the plot once its points are drawn, and with null when it is destroyed. */
   onPlot?: (plot: Scatterplot | null) => void;
+  /** How to draw the points; the viewer's settings by default. A different object redraws the plot. */
+  drawing?: DrawingSettings;
 }
 
 /** A regl-scatterplot instance. */
 export type Scatterplot = ReturnType<typeof createScatterplot>;
 
-export function Scatter({ points, onDrawn, onError, onPlot }: Props) {
+export function Scatter({ points, onDrawn, onError, onPlot, drawing = VIEWER_DRAWING }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
 
@@ -46,7 +50,9 @@ export function Scatter({ points, onDrawn, onError, onPlot }: Props) {
       plot = createScatterplot({
         canvas: canvas.current!,
         ...size(),
-        pointSize: 3,
+        pointSize: drawing.pointSize,
+        renderPointsAsSquares: drawing.renderPointsAsSquares,
+        disableAlphaBlending: drawing.disableAlphaBlending,
         pointScaleMode: 'constant',
         backgroundColor: '#ffffff',
         colorBy: 'valueA',
@@ -74,7 +80,7 @@ export function Scatter({ points, onDrawn, onError, onPlot }: Props) {
       observer?.disconnect();
       plot?.destroy();
     };
-  }, [points]);
+  }, [points, drawing]);
 
   return (
     <div ref={box} class="scatter" aria-label="Shape space scatter plot, dimensions 1 and 2, coloured by stack">

@@ -1,8 +1,12 @@
 // Unit tests for the drawing check's measurement helpers (no DOM).
 // Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-23 (week 4, X0 decision 2).
+// Updated the same day: drawing variants and the comparison table.
 import { describe, expect, it } from 'vitest';
+import { VIEWER_DRAWING } from '../components/drawing';
 import {
   browserFromUserAgent,
+  DRAWING_VARIANTS,
+  drawingFromSearch,
   formatReport,
   isGenericRenderer,
   isSoftwareRenderer,
@@ -169,5 +173,54 @@ describe('formatReport', () => {
       webgl: { version: 2, renderer: 'Apple GPU', vendor: 'Apple Inc.', unmasked: true, software: null },
     });
     expect(text).toContain('Acceleration: unknown');
+  });
+
+  it('names the drawing settings of a single run: the viewer\'s unless another was asked for', () => {
+    expect(formatReport(base)).toContain("Drawing: viewer's: 3 px round, blended");
+    expect(formatReport({ ...base, drawing: DRAWING_VARIANTS[2] })).toContain('Drawing: 3 px square, blended');
+  });
+
+  it('gives a comparison as one table, with the client\'s numbers in it', () => {
+    const pan = (medianFps: number, slowest5PctFps: number, frames: number) => ({
+      frames,
+      medianFps,
+      slowest5PctFps,
+      worstFrameMs: 50,
+      seconds: 10,
+    });
+    const text = formatReport({
+      ...base,
+      pan: null,
+      drawMs: null,
+      comparison: [
+        { variant: DRAWING_VARIANTS[0], pan: pan(29.9, 20, 261), drawMs: 270.2 },
+        { variant: DRAWING_VARIANTS[5], pan: pan(60, 58.1, 598), drawMs: 180 },
+      ],
+    });
+    const lines = text.split('\n');
+    expect(lines[0]).toBe('ShapeSpaceExplorer drawing check: drawing settings compared');
+    expect(lines[2]).toMatch(/^Drawing +\| Median fps \| Slowest 5% \| Frames +\| Time to draw$/);
+    expect(lines[3]).toMatch(/^viewer's: 3 px round, blended +\| +29\.9 \| +20 \| 261 in 10 s +\| 270 ms$/);
+    expect(lines[4]).toMatch(/^2 px square, no blending +\| +60 \| +58\.1 \| 598 in 10 s +\| 180 ms$/);
+    // The columns line up.
+    expect(new Set(lines.slice(2, 5).map((l) => l.indexOf('|'))).size).toBe(1);
+    expect(text).not.toContain('Median frame rate');
+    expect(text).not.toContain('Time to draw:');
+    expect(text).toContain('Graphics: Apple M2');
+  });
+});
+
+describe('drawing variants', () => {
+  it('start with the viewer\'s settings and have distinct names and settings', () => {
+    expect(DRAWING_VARIANTS[0].settings).toBe(VIEWER_DRAWING);
+    expect(new Set(DRAWING_VARIANTS.map((v) => v.name)).size).toBe(DRAWING_VARIANTS.length);
+    expect(new Set(DRAWING_VARIANTS.map((v) => JSON.stringify(v.settings))).size).toBe(DRAWING_VARIANTS.length);
+  });
+
+  it('are chosen by ?drawing=, falling back to the viewer\'s', () => {
+    expect(drawingFromSearch('?drawing=squares-opaque').name).toBe('squares-opaque');
+    expect(drawingFromSearch('?seconds=1&drawing=small').settings.pointSize).toBe(2);
+    expect(drawingFromSearch('')).toBe(DRAWING_VARIANTS[0]);
+    expect(drawingFromSearch('?drawing=nonsense')).toBe(DRAWING_VARIANTS[0]);
   });
 });

@@ -8,11 +8,16 @@
  * the folder upload button, a **Start the 10-second test** button (nothing runs on load), and a
  * *Results to copy* box. A browser that cannot start WebGL gets the box too, saying so.
  *
+ * **Compare drawing settings** (added after the client's laptop check) redraws the plot with each of
+ * {@link DRAWING_VARIANTS} in turn, pans each for the same time, and fills the box with one table.
+ * `?drawing=NAME` draws with one variant for the single test.
+ *
  * `?seconds=N` shortens the run (the end-to-end test uses 1). The last report is kept in
  * `window.checkScatter` for the tests.
  *
  * @packageDocumentation
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-23 (week 4, X0 decision 2).
+ * Updated the same day: drawing settings compared.
  */
 import { render } from 'preact';
 import { useSignal } from '@preact/signals';
@@ -22,12 +27,16 @@ import { folderFromFileList, pickFolder, supportsDirectoryPicker } from '../data
 import { load, openFolder } from '../state';
 import {
   browserFromUserAgent,
+  DRAWING_VARIANTS,
+  drawingFromSearch,
   formatReport,
   measureFrames,
   PAN_DISTANCE,
   panTarget,
   webglInfo,
   type CheckScatterReport,
+  type ComparisonRow,
+  type DrawingVariant,
   type FrameSummary,
 } from './frame-rate';
 import '../style.css';
@@ -83,6 +92,11 @@ function CheckScatter() {
   const running = useSignal(false);
   const report = useSignal<CheckScatterReport | null>(null);
   const hasPlot = useSignal(false);
+  const drawing = useSignal<DrawingVariant>(drawingFromSearch(location.search));
+  /** Which variant the comparison is on, for the status line. */
+  const comparing = useSignal<number | null>(null);
+  /** Settled by the next plot drawn, or by a drawing error. */
+  const plotWaiter = useRef<{ resolve: (p: Scatterplot) => void; reject: (e: Error) => void } | null>(null);
   const state = load.value;
 
   const show = (r: CheckScatterReport) => {
@@ -99,28 +113,63 @@ function CheckScatter() {
     void openFolder(folder);
   };
 
-  const start = async () => {
-    const p = plot.current;
-    if (p === null || running.value) return;
+  /** Pans `p` along the bake-off's path for SECONDS and puts the camera back. */
+  const pan = async (p: Scatterplot): Promise<FrameSummary & { seconds: number }> => {
+    await p.set({ cameraTarget: [0, 0], cameraDistance: PAN_DISTANCE });
+    const summary = await measureFrames(SECONDS * 1000, (t) => {
+      void p.set({ cameraTarget: panTarget(t), cameraDistance: PAN_DISTANCE });
+    });
+    await p.set({ cameraTarget: [0, 0], cameraDistance: 1 });
+    return { ...summary, seconds: SECONDS };
+  };
+
+  /** Draws with `variant` (unless already drawn with it) and resolves with the new plot. */
+  const drawWith = (variant: DrawingVariant): Promise<Scatterplot> => {
+    if (drawing.value === variant && plot.current !== null) return Promise.resolve(plot.current);
+    const drawn = new Promise<Scatterplot>((resolve, reject) => (plotWaiter.current = { resolve, reject }));
+    drawMs.value = null;
+    drawing.value = variant;
+    return drawn;
+  };
+
+  /** Runs `body` as a test: one at a time, noting whether the window was hidden. */
+  const asTest = async (body: (isHidden: () => boolean) => Promise<void>) => {
+    if (plot.current === null || running.value) return;
     running.value = true;
     message.value = null;
     let hidden = document.hidden;
     const onHide = () => (hidden ||= document.hidden);
     document.addEventListener('visibilitychange', onHide);
     try {
-      await p.set({ cameraTarget: [0, 0], cameraDistance: PAN_DISTANCE });
-      const summary: FrameSummary = await measureFrames(SECONDS * 1000, (t) => {
-        void p.set({ cameraTarget: panTarget(t), cameraDistance: PAN_DISTANCE });
-      });
-      await p.set({ cameraTarget: [0, 0], cameraDistance: 1 });
-      show(makeReport(p, canvas(), drawMs.value, drawError.value, { ...summary, seconds: SECONDS }, hidden));
+      await body(() => hidden);
     } catch (error) {
       message.value = `The test failed: ${String(error)}`;
     } finally {
       document.removeEventListener('visibilitychange', onHide);
       running.value = false;
+      comparing.value = null;
     }
   };
+
+  const start = () =>
+    asTest(async (isHidden) => {
+      const p = plot.current!;
+      const summary = await pan(p);
+      show({ ...makeReport(p, canvas(), drawMs.value, drawError.value, summary, isHidden()), drawing: drawing.value });
+    });
+
+  const compare = () =>
+    asTest(async (isHidden) => {
+      const first = drawing.value;
+      const rows: ComparisonRow[] = [];
+      for (const [k, variant] of DRAWING_VARIANTS.entries()) {
+        comparing.value = k;
+        const p = await drawWith(variant);
+        rows.push({ variant, pan: await pan(p), drawMs: drawMs.value });
+      }
+      const p = await drawWith(first);
+      show({ ...makeReport(p, canvas(), null, drawError.value, null, isHidden()), comparison: rows });
+    });
 
   let status: string;
   if (message.value) status = message.value;
@@ -129,7 +178,11 @@ function CheckScatter() {
   else if (state.kind === 'error') status = state.message;
   else if (drawError.value) status = drawError.value;
   else if (drawMs.value === null) status = `Drawing ${state.points.n.toLocaleString('en-GB')} points…`;
-  else if (running.value) status = `Running the ${SECONDS}-second test: don't touch the mouse or keyboard…`;
+  else if (running.value && comparing.value !== null) {
+    status =
+      `Comparing drawing settings, ${comparing.value + 1} of ${DRAWING_VARIANTS.length} ` +
+      `(${DRAWING_VARIANTS[comparing.value].label}): don't touch the mouse or keyboard…`;
+  } else if (running.value) status = `Running the ${SECONDS}-second test: don't touch the mouse or keyboard…`;
   else {
     status =
       `${state.points.n.toLocaleString('en-GB')} points drawn in ${Math.round(drawMs.value)} ms. ` +
@@ -177,6 +230,9 @@ function CheckScatter() {
         <button type="button" id="start" disabled={!hasPlot.value || running.value} onClick={() => void start()}>
           Start the {SECONDS}-second test
         </button>
+        <button type="button" id="compare" disabled={!hasPlot.value || running.value} onClick={() => void compare()}>
+          Compare drawing settings (about {Math.ceil((DRAWING_VARIANTS.length * (SECONDS + 1)) / 10) * 10} seconds)
+        </button>
         <p role="status" class={state.kind === 'error' || drawError.value || message.value ? 'error' : undefined}>
           {status}
         </p>
@@ -184,15 +240,22 @@ function CheckScatter() {
       {state.kind === 'ready' && (
         <Scatter
           points={state.points}
+          drawing={drawing.value.settings}
           onDrawn={(ms) => (drawMs.value = ms)}
           onError={(text) => {
             drawError.value = text;
+            plotWaiter.current?.reject(new Error(text));
+            plotWaiter.current = null;
             // No plot to pan: the box still goes back, saying why.
             show(makeReport(null, null, null, text, null, false));
           }}
           onPlot={(p) => {
             plot.current = p;
             hasPlot.value = p !== null;
+            if (p !== null) {
+              plotWaiter.current?.resolve(p);
+              plotWaiter.current = null;
+            }
           }}
         />
       )}
