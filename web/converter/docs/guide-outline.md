@@ -2,7 +2,7 @@
 
 - **Author:** Claude (Opus 5.5, `claude-opus-5-5`), working as C. **Date:** 2026-12-23 (week 4, P1 groundwork).
 - **Status:** headings and notes only. P3 writes the guide; P1's packaging may change the install steps.
-- **Reader:** a biologist who has run ShapeSpaceExplorer in MATLAB and wants to see their results in the web viewer. They may not use a terminal. Every step names the screen or command, and what they should see.
+- **Reader:** a biologist who has run ShapeSpaceExplorer in MATLAB and wants to see their results in the web viewer. They may not use a terminal. Every step names the screen or command, and what they should see. *Updated 2026-12-23 (C, week 5):* the first reader is the client, who converts Experiment 1 in week 9 (P1's "done when"; project owner).
 
 ## 1. What the converter does, in one paragraph
 - MATLAB results folder in, viewer bundle folder out. Nothing is uploaded: the viewer opens the bundle from the user's own disk.

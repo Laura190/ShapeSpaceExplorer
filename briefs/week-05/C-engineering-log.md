@@ -114,3 +114,12 @@
     - The reference is the members' medoid, and the mean is `shapemean`, **not conjugated**. Only the Space Slicer's display conjugates (`avshape = shapemean(...)'`), and that is B's half.
   - **Shape order:** golden index i is `CSD.point(i)`, which is the bundle's point i. Its outline is found through `points.chunk` and `points.slot`, not by its position in the chunks, which are in Hilbert order.
   - **Tolerance:** plan §7.2's gate, and each case's largest error, go into the E7 report for M2.
+
+### Task 4 and a licence question (project owner, 2026-12-23)
+- **Who converts Experiment 1 in week 9:** the client. The guide outline now names the client as its first reader.
+  - Open: P1's "done when" says Windows. The client's laptop check (X0) ran Chrome and Firefox on Linux, and the client also has a Mac. Which system the client will convert on is still to confirm, and if it is the Mac, whether it is Apple silicon (the only Mac build so far).
+- **The owner asked whether the executables can have a different licence from the repository.** My answer, which is not legal advice:
+  - **Not needed for week 9.** The GPL sets conditions on distributing the program, not on running it. The client can convert their data with a GPL executable, and their data and bundles are not affected.
+  - **Possible only by relicensing the converter's own code.** The executable contains `sse_convert`, which is GPL-2.0-or-later, so a copy of it must be passed on under the GPL. A different licence needs every copyright holder of `web/converter` to agree. It also needs the converter not to be derived from the GPL MATLAB code.
+  - **The bundled parts would not block it:** numpy, h5py, SciPy and HDF5 are permissive. PyInstaller's bootloader exception and the GCC runtime exception both allow any licence for the combined program. PyInstaller's run-time hooks are Apache-2.0.
+  - If the owner wants that, it is a decision for the owner and the copyright holders (A records it in plan §3), not a P1 change.
