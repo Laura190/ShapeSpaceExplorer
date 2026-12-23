@@ -101,6 +101,24 @@ describe('runSlicerAverageCases on the committed fixture', async () => {
     expect(results['averages.slicer.squares'].status).toBe('pass');
   });
 
+  it('fails a mean with a NaN in it, and reports where (A\'s review of #80)', async () => {
+    const exact = perSetAverager(pool(), source, layout);
+    const broken: Averager = async (sets, signal) =>
+      (await exact(sets, signal)).map((m, i) => {
+        if (sets[i].indices.length !== 47) return m; // y1
+        const re = Float64Array.from(m.re);
+        re[100] = NaN;
+        return { re, im: m.im };
+      });
+    const results = byName(await runSlicerAverageCases(fixture(), broken, { available }));
+    for (const name of ['y', 'y.display']) {
+      expect(results[`averages.slicer.${name}`].status, name).toBe('fail');
+      expect(results[`averages.slicer.${name}`].maxError, name).toBe(Infinity);
+      expect(results[`averages.slicer.${name}`].detail, name).toContain('worst y1');
+    }
+    expect(results['averages.slicer.squares'].status).toBe('pass');
+  });
+
   it('fails an empty square that gets a mean', async () => {
     const exact = perSetAverager(pool(), source, layout);
     const filled: Averager = async (sets, signal) =>
@@ -189,4 +207,23 @@ describe.skipIf(!haveData)('runSlicerAverageCases on the Experiment 1 bundle (SS
       expect(r.detail).not.toContain('skipped');
     }
   }, 60_000);
+
+  it('the committed slicer_outlines.f32 still equals the bundle\'s outlines, byte for byte (A\'s review of #80)', async () => {
+    const source = await openFsBundle(BUNDLE);
+    const points = await readPoints(source);
+    const layout = await readOutlineLayout(source, points.manifest);
+    const list = JSON.parse(readFileSync(join(FIXTURE, 'slicer_outlines.json'), 'utf8')) as { points_per_outline: number; shapes: number[] };
+    const committed = new Uint8Array(own(readFileSync(join(FIXTURE, 'slicer_outlines.f32'))));
+    const slotBytes = 2 * list.points_per_outline * 4;
+    expect(list.points_per_outline).toBe(layout.pointsPerOutline);
+    expect(committed.byteLength).toBe(list.shapes.length * slotBytes);
+    let differing = 0;
+    for (const [k, shape] of list.shapes.entries()) {
+      const start = layout.slotOf[shape] * slotBytes;
+      const stored = new Uint8Array(await source.readRange(layout.chunks[layout.chunkOf[shape]].path, start, start + slotBytes));
+      const ours = committed.subarray(k * slotBytes, (k + 1) * slotBytes);
+      if (!stored.every((byte, i) => byte === ours[i])) differing++;
+    }
+    expect(differing, 'outlines that differ from the bundle: rerun make_golden_fixture.py').toBe(0);
+  });
 });

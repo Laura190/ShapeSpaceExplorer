@@ -209,11 +209,16 @@ function compare(got: ComplexArray | undefined, want: GoldenComplex | null): num
   return relErr(got, want);
 }
 
-/** The largest error over the items, and where. */
+/**
+ * The largest error over the items, and where. A NaN error (a NaN in our mean) counts as Infinity:
+ * `>` is false for NaN, so it would otherwise be dropped and the case would pass. *Added 2026-12-23 by
+ * Claude (Opus 5.5, claude-opus-5-5) as A, review of #80.*
+ */
 function worst(items: readonly Item[], error: (item: Item) => number): { error: number; at: string } {
   let best = { error: 0, at: '—' };
   for (const item of items) {
-    const e = error(item);
+    const measured = error(item);
+    const e = Number.isNaN(measured) ? Infinity : measured;
     if (e > best.error || (best.at === '—' && e >= best.error)) best = { error: e, at: item.label };
   }
   return best;

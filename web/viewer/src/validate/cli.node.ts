@@ -39,7 +39,7 @@ import { readOutlineLayout, type OutlineLayout } from '../data/outline-cache';
 import { SHAPEMEAN_CHUNK_TASK, shapeMeanChunk } from '../engine/stream-mean';
 import { inProcessPool } from '../workers/in-process-worker';
 import type { WorkerPool } from '../workers/pool';
-import { perSetAverager, runSlicerAverageCases, type Averager, type SlicerAverageOptions } from './averages';
+import { AVERAGE_TOLERANCE, perSetAverager, runSlicerAverageCases, type Averager, type SlicerAverageOptions } from './averages';
 import { allPassed, DatasetMismatchError, formatReport, runGoldenCases, type CaseResult, type GoldenFile, type ValidationInput } from './cases';
 
 const USAGE = `Usage:
@@ -187,7 +187,7 @@ async function averageCases(read: Inputs, makeAverager: AveragerFactory): Promis
       name: `averages.slicer.${name}`,
       status: 'skip',
       maxError: null,
-      tolerance: 0,
+      tolerance: AVERAGE_TOLERANCE,
       detail: `no outlines (${FIXTURE_FILES.outlines} is missing)`,
     }));
   }
