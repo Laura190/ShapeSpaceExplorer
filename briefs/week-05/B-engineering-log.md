@@ -139,3 +139,10 @@ Built to the note and A's review above.
   4. **Design (A's own rule in the store-note review):** a camera centre at 4 significant figures in data units drifts by much of the view when zoomed in. `Camera` is now in the scatter's normalised [-1, 1] coordinates, written to 3 + ⌈log10 zoom⌉ decimals. The view is 2/zoom wide, so that is within about 1/4,000 of it at any zoom. Nothing uses the camera yet (U2 will).
 - After the fixes: 348 tests pass with the example data; typecheck and lint are clean; `validate --fixture` gives 24 passed and 3 skipped.
 - **A's notes, no change made:** a feature name containing a comma would break `ax` (none of the Morphframe names has one; U2 can escape it if it offers axis choice). An FNV fallback key never matches a SHA key, which is harmless where the app always runs in a secure context.
+
+## 2026-12-23: the lasso e2e test was flaky in WebKit; branch `e2e-lasso-webkit`
+
+- A found `app-shell.spec.ts` "switching tabs keeps the selection…" failing now and then in WebKit, on `master` (runs 51446399411, 51448578210): after the shift-drag the status still read "Nothing selected", through every retry.
+- **Cause, from regl-scatterplot's source:** the lasso's `extend` is throttled to one point per `lassoMinDelay` (10 ms), and moves in between are dropped. My test fired 32 `mouse.move`s back to back. When the browser dispatches them faster than 10 ms apiece, the lasso keeps one or two points and selects nothing. WebKit is the fastest to dispatch here, hence flaky, not broken.
+- **Fix:** a `lasso()` helper paces the drag: 6 steps per side, 25 ms after each, so every corner is kept. Shift is still the modifier, read from `shiftKey` on mousedown, which Playwright sets in all three browsers. The app is unchanged.
+- Not run locally (no browsers installed); CI's WebKit job is the check. A rerun is a fair test only after a few green runs, since the failure was intermittent.
