@@ -1,14 +1,45 @@
 # Q11: the client's MATLAB Space Slicer tables (check)
 
-- **Author:** Claude (Opus 5.5, `claude-opus-5-5`), as technical lead. **Date:** 2026-12-22.
+- **Author:** Claude (Opus 5.5, `claude-opus-5-5`), as technical lead. **Date:** 2026-12-22. **Updated 2026-12-23:** the client's re-run matches (next section).
 - **Received 2026-12-22,** via the project owner: `4_Table_Square_Histograms.csv` and `4_Table_Group_Histograms.csv` (Experiment 1, 5 × 5, groups siKif1C and siControl). `groups.mat` was not included.
 - **Stored as received** (outside git) in `/home/camdu/Documents/sse_example_data/golden/slicer_exp1_5x5_received_2026-12-22/`, with `SHA256SUMS`:
   - `1e6bd52e…c081e` for `4_Table_Square_Histograms.csv`;
   - `603fb4b2…8efd` for `4_Table_Group_Histograms.csv`.
 
-## Result: the tables count only 928 of Experiment 1's 7,845 shapes
+## Update 2026-12-23: the re-run matches; this is U3's reference
 
-**Do not use them as U3's reference yet.** Rows 1 and 2 agree with the golden file exactly. Row 3 is low, and rows 4 and 5 are all zeros:
+The client reported **a bug in `compSliceGrouping`**, fixed it in their local copy, and re-ran the Slicer. Their zip `Slicer_5x_5y.zip` holds the two CSVs and 21 figure files (`.fig` and `.eps`). It has no code and no `groups.mat`.
+
+- **Stored** (outside git) in `/home/camdu/Documents/sse_example_data/golden/slicer_exp1_5x5_received_2026-12-23/`, with `SHA256SUMS`. The zip as received is next to it.
+  - `4_Table_Square_Histograms.csv`: sha256 `22c8847e…95a7`.
+  - `4_Table_Group_Histograms.csv`: sha256 `9458a3c3…7e97`.
+- **The 2026-12-22 folder** now holds a `README.txt` saying it is not a reference.
+
+**Checks, all passing:**
+- **Square counts:** they total 7,845 and equal `golden_exp1.json` `slicer.squares.counts` in all 25 cells.
+- **Group counts:** they total 5,009 (siKif1C) and 2,836 (siControl), the same as the golden groups. They equal the Python port cell for cell, and add up to the square counts in every cell.
+- **Square names:** `y_1_x_1` to `y_5_x_5`, in MATLAB's order.
+
+**These two CSVs are U3's reference** for "both CSVs diff clean against MATLAB output".
+
+### The client's fix: we need to see it
+
+The `compSliceGrouping` in this repository gives the right counts as it stands. Its body is the same in:
+- every version of `SpaceSlicer.m` in the fork's history;
+- the canonical `cmcb-warwick/ShapeSpaceExplorer` `master` (`5a01eef`);
+- the copy inside `export_golden.m`.
+
+That copy ran in the client's own MATLAB R2024a for the golden file and counted all 7,845 shapes. So the fault was in the copy of the code that produced the first run, not in the code in this repository.
+
+**Asked of the client:**
+1. **The change:** a diff, or the file before and after the fix, and where that copy came from.
+2. **`groups.mat`**, still not sent.
+
+If the change shows a real fault that the repository's code also has, it is recorded here and in `web/viewer/docs/matlab-behaviour.md`, and upstream is told. Until then, **nothing in the MATLAB code is changed.**
+
+## First run (2026-12-22): the tables count only 928 of Experiment 1's 7,845 shapes
+
+**Not a reference** (superseded by the re-run above). Rows 1 and 2 agree with the golden file exactly. Row 3 is low, and rows 4 and 5 are all zeros:
 
 | Row (y slice) | Client's CSV | `golden_exp1.json` `slicer.squares.counts` | Python, from the bundle |
 |---|---|---|---|
@@ -39,7 +70,7 @@ The check is a Python port of `compSliceGrouping` and `calculateAllHistos`, with
 
 The cause has to be on the client's side, in how this run was set up or which code ran. We can't tell which from here.
 
-## Asked of the client (the project owner sends this)
+## Asked of the client on 2026-12-22 (answered by the re-run, except `groups.mat`)
 
 1. Does the figure `4_ShapeSlicer_combined.fig` (or `.eps`) in the same folder show the whole cloud of points, with points above the middle horizontal line? Please send it.
 2. Which copy of ShapeSpaceExplorer ran: the folder, and its version or download date? Was anything changed in `SpaceSlicer.m` or `Run_SpaceSlicer.m`?
@@ -47,6 +78,6 @@ The cause has to be on the client's side, in how this run was set up or which co
 4. Please send `groups.mat`.
 5. Please run it once more with the same settings and send both CSVs.
 
-## Effect on the plan
+## Effect on the plan (2026-12-22; superseded: Q11 resolved 2026-12-23)
 - **Q11 stays open.** Needed by week 6. It blocks only U3's CSV comparison, not U3's development.
 - U3 can be built and tested against `golden_exp1.json` (`slicer.squares.counts`, which gives all 7,845 shapes) in the meantime. If the client's second run still shows 928, that is a MATLAB behaviour to understand before U3 copies anything from it.
