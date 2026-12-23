@@ -75,6 +75,16 @@
   - a synthetic test that needs no data;
   - the line-number and formatting nits.
 
+- **#43's conflict with `master` resolved by A** (the plan's E5-E7 rows; `53daa33`, a fast-forward on top of the project owner's merge of #59). 112 unit tests pass.
+- **B approved #48 (E1) at `1897fb7`** (`B-reviews.md` on `b-week3-reviews`). B's findings 2 and 3 and the nits go into a small A follow-up early in week 4:
+  - a realpath check in `FsSource`;
+  - the status line after a drop or picker message;
+  - the `Promise.resolve` nit;
+  - a note on `kind: 'http'`.
+
+  Finding 1 (a file shortened after opening) is B's.
+- **macOS again:** #48's macOS job was never given a machine, like #49's. #48 changes no converter code.
+
 ### Problems met
 
 - **I switched the shared main checkout's branch under another session.** C's session had switched it to `c4-size-report` a minute before; `git switch master` moved C's three uncommitted converter files onto my branch. Found when they showed in `git status`, and switched back with the files intact. From now on, A works in its own worktree (`.claude/worktrees/a-week3`).
