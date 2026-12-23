@@ -153,3 +153,17 @@ Stacked on `u1-app-shell` (#81), because it uses the U1 store. Not pushed.
 - **Scatter:** a `colouring` prop recolours with `draw` on the same positions, without rebuilding the plot, so the camera and selection stay.
 - **Tests:** 10 for colours and the editor model, 3 store tests (fixture counts 74/58, colours, apply → save → reopen → forget → reopen, refusals). New `e2e/group-editor.spec.ts`: a clash shown at its field, apply, legend "no group", export checked as JSON, save survives a reload, forget, import. **Not run locally:** Chromium was deleted after U1, and downloading it again needs the owner's OK. CI will be its first run.
 - Checks: 356 unit tests pass (plus 5 that skip without the data); typecheck, lint and build clean.
+
+## 2026-12-23: PRs #87 (U6) and #88 (one-pass Averager); A's review
+
+- **Pushed** at the owner's request, both against `master` (#81 had merged): [#87](https://github.com/Laura190/ShapeSpaceExplorer/pull/87) and [#88](https://github.com/Laura190/ShapeSpaceExplorer/pull/88). CI: 11 of 12 checks pass on both (macOS still queued). `group-editor.spec.ts` passed on its first run in Chromium, Firefox and WebKit.
+- **A's review of #88:** nothing to change. A checked it merged with `master` `be21687`: 367 tests pass, and Experiment 1 gives 26 passed and 1 skipped, with the same errors.
+- **A's review of #87:** one fix commit, `ad04da0`, which A pushed at the owner's request:
+  1. `pointColouring` read `settings.value`, so any setting change (a tab, xs/ys, and with U2 the camera on every pan frame) built a new colouring and redrew every point. It now reads a `colourKind` computed signal. The store test fails without the fix.
+  2. Scatter: a colouring that changed during the first draw was dropped. There is now one `recolour()` and a `drawnColouringRef`. The aria-label names the colouring.
+  3. The export's blob URL is revoked after 10 s, not at once (Safari and older Firefox can cancel the download).
+- **A's notes, which I then did (`6de9763`):**
+  - (a) After Save then Apply, "Forget saved groups" was disabled although saved groups exist. It now follows `hasSavedGroups()`, which reads the storage.
+  - (b) Removing every group while colouring by group left a disabled option selected. `setGroups` now falls back to colouring by stack.
+  - Two store tests cover these. I also moved `pointColouring`'s doc comment back above it (the `colourKind` insert had separated them). 364 tests pass with the data; typecheck, lint and build clean.
+  - That commit was made and pushed from my worktree by another session (the reflog shows a commit I didn't run), with my message and files; the content is what I tested.
