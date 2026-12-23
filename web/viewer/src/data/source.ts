@@ -111,8 +111,10 @@ export class LocalDirSource implements DataSource {
     try {
       return await this.folder.readRange(path, start, end, signal);
     } catch (error) {
-      // The range fits the listed size, so the file got shorter after the folder was opened.
+      if (signal?.aborted && error === signal.reason) throw error;
+      // A fresh file can be shorter; a snapshot can instead become unreadable.
       if (error instanceof RangeError) throw new FolderReadError(path, new Error('the file is shorter than when the folder was opened'));
+      if (error instanceof DOMException && error.name === 'NotReadableError') throw new FolderReadError(path, error);
       throw error;
     }
   }
