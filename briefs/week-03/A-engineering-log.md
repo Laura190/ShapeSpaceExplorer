@@ -58,6 +58,8 @@
 - **Dependabot works:** #47 merged at 07:33. #55 (docs gems) is green. #56 (TypeScript 6 → 7, `@types/node` 24 → 26) fails the viewer checks and is blocked, as it should be. The TypeScript 7 move is A's, later.
 - **E6 golden checks in CI:** with the project owner's agreement, #57 (`e6-golden-ci`, stacked on #44) commits a 1.1 MB Experiment 1 fixture (CC BY 4.0, with the creators named) and makes `golden.test.ts` read it everywhere.
 
+- **#51 merged (B's chunk read times):** `B-chunk-read-times.md` is on `master` (`24b7958`), so the X0 paper's link to it works once #50 merges. My review's optional point (put `window.chunkReads` behind a URL flag) was not taken; the hook only reads the folder the user opened, so this is acceptable. The Pages run on `master` deploys it with the check page.
+
 ### Problems met
 
 - **I switched the shared main checkout's branch under another session.** C's session had switched it to `c4-size-report` a minute before; `git switch master` moved C's three uncommitted converter files onto my branch. Found when they showed in `git status`, and switched back with the files intact. From now on, A works in its own worktree (`.claude/worktrees/a-week3`).
