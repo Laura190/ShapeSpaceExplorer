@@ -1,8 +1,10 @@
 # Continuous integration for the web viewer (ticket F3).
 # Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-21.
 #
-# Jobs: the converter and the repository tools (Python); the viewer (lint, types, unit tests,
-# build); the viewer in each browser (Playwright); the large-file guard; the licence report.
+# Jobs: the converter (on Linux, Windows and macOS) and the repository tools (Python); the viewer
+# (lint, types, unit tests, build); the converter-to-viewer contract test; the viewer in each
+# browser (Playwright); the Jekyll docs site (CI gap 2, added 2026-12-22); the large-file guard;
+# the licence report.
 # No real data is used: tests build their own small inputs. Actions are pinned to full commit SHAs,
 # with the release in a comment; update both together.
 
@@ -22,12 +24,21 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # CI gap 1 (plan §7.3): the converter's tests also run on Windows and macOS, well before P1
+  # packages it for them. Lint and the tools tests run once, on Linux. Bash on every system, so a
+  # failing command fails the step (PowerShell would carry on to the next line). Added by Claude
+  # (Opus 5.5, claude-opus-5-5), working as C, 2026-12-23.
   python:
-    name: Converter and tools (Python)
-    runs-on: ubuntu-24.04
+    name: Converter and tools (Python, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest, macos-latest]
     defaults:
       run:
+        shell: bash
         working-directory: web/converter
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -41,12 +52,14 @@ jobs:
       - name: Install the pinned environment and the converter
         run: python -m pip install -r requirements-dev.txt
       - name: Lint (ruff)
+        if: runner.os == 'Linux'
         run: |
           ruff check . ../tools
           ruff format --check . ../tools
       - name: Converter tests
         run: pytest
       - name: Tools tests (large-file guard, licence report)
+        if: runner.os == 'Linux'
         run: pytest ../tools
 
   viewer:
@@ -70,6 +83,44 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  # CI gap 3 (plan §7.3): the converter writes bundles from its synthetic analysis folders (all
+  # three .mat format mixes), and the viewer's own reader opens them in Node. The committed fixture
+  # (web/fixtures/exp1-subset) is checked by the same test in the viewer job. A format change on
+  # either side fails here. Added by Claude (Opus 5.5, claude-opus-5-5), working as C, 2026-12-23
+  # (ticket F6).
+  contract:
+    name: Converter output read by the viewer (contract)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: web/converter/.python-version
+          cache: pip
+          cache-dependency-path: web/converter/requirements-dev.txt
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/viewer/.nvmrc
+          cache: npm
+          cache-dependency-path: web/viewer/package-lock.json
+      - name: Install the converter
+        working-directory: web/converter
+        run: python -m pip install -r requirements-dev.txt
+      - name: Convert the synthetic analysis folders
+        working-directory: web/converter
+        run: python tests/make_contract_bundles.py "$RUNNER_TEMP/contract"
+      - name: Install the viewer
+        working-directory: web/viewer
+        run: npm ci
+      - name: Open every bundle with the viewer's reader
+        working-directory: web/viewer
+        run: npx vitest run src/data/contract.test.ts
+        env:
+          SSE_CONTRACT_BUNDLES: ${{ runner.temp }}/contract
 
   browsers:
     name: Viewer in ${{ matrix.browser }}
@@ -120,6 +171,37 @@ jobs:
           name: playwright-report-${{ matrix.browser }}
           path: web/viewer/playwright-report/
           retention-days: 7
+
+  # CI gap 2 (plan §7.3): build the Jekyll docs site on every PR, so a change that breaks it is
+  # caught before the Pages workflow (H1) deploys it. Added by Claude (Opus 5.5, claude-opus-5-5),
+  # working as A, 2026-12-22.
+  docs:
+    name: Docs site (Jekyll build)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: docs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          # The Ruby that GitHub Pages' own builder uses with github-pages 232 (docs/Gemfile).
+          ruby-version: '3.3'
+          bundler-cache: true
+          working-directory: docs
+      - name: Build the site
+        run: bundle exec jekyll build --destination "$RUNNER_TEMP/site"
+        env:
+          JEKYLL_ENV: production
+      - name: Check that every page is there
+        run: |
+          for page in index.html 404.html about/index.html getting_started/index.html \
+            cell_segmentation/index.html shape_manifold_embedding/index.html; do
+            test -s "$RUNNER_TEMP/site/$page" || { echo "missing: $page"; exit 1; }
+          done
 
   large-files:
     name: Large-file guard (5 MB)
