@@ -22,7 +22,7 @@
 
 ## 3b. Or download the converter as one file (no Python needed)
 *Added 2026-12-23 (C, week 5, P1).* Actions builds `sse-convert` as one executable file for Windows, macOS (Apple silicon) and Linux. Until P5 makes releases, it is a workflow artifact on GitHub, which needs a GitHub login to download. P5 replaces this with a release page.
-- **Size and speed** (C's week-5 log has the figures for each system): about 70 MB. Each start takes 1-2 s, because the file unpacks itself into a temporary folder every time. Converting Experiment 1 took 76 s on the development machine, against 69 s with the pipx install.
+- **Size and speed** (C's week-5 log has the figures for each system, from Actions' runners): Windows 65 MB, macOS 40 MB, Linux 84 MB. The file unpacks itself into a temporary folder on every start. So each command waits a moment before it prints anything: about 3 s on Windows, under 1 s on macOS and about 1.5 s on Linux. Tell the client this, so a pause doesn't look like a hang. Converting Experiment 1 took 76 s on the development machine, against 69 s with the pipx install.
 - **Which file:** `sse-convert.exe` on Windows; `sse-convert.tar.gz` on macOS and Linux. Unpack it (double-click on macOS, `tar -xzf` on Linux) and it stays executable.
 - **Run it from a terminal:** `.\sse-convert.exe --version` (PowerShell), `./sse-convert --version` (macOS, Linux). Double-clicking opens a window that closes at once, because the converter needs arguments. The P1 open point on a double-click launcher still applies.
 - **Linux:** needs glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora 36, or newer), because the file is built on Ubuntu 22.04.
