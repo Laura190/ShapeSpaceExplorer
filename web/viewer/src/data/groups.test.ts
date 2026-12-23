@@ -31,6 +31,7 @@ import {
   parseRanges,
   readBundleGroups,
   saveGroups,
+  savedGroupsOrNull,
   squareGroupCounts,
   storageKey,
   type Group,
@@ -70,6 +71,12 @@ describe('parseRanges, as the converter parse_ranges', () => {
 });
 
 describe('checkGroups', () => {
+  // Added 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5) as B: A's review of #68, points 2 and 3.
+  it('compares names trimmed, and reports an overlap between two groups of the same name', () => {
+    expect(checkGroups([{ name: 'siKif1C', stacks: [1] }, { name: ' siKif1C ', stacks: [2] }])).toEqual(['Two groups are called "siKif1C"']);
+    expect(checkGroups([{ name: 'a', stacks: [1, 2] }, { name: 'a', stacks: [2] }])).toEqual(['Two groups are called "a"', 'Stack 2 is in groups "a" and "a"']);
+  });
+
   it('accepts Experiment 1 and names each problem', () => {
     expect(checkGroups(EXPERIMENT1_GROUPS)).toEqual([]);
     expect(
@@ -196,6 +203,27 @@ describe('saved groups and where groups come from', () => {
     expect(storage.map.size).toBe(0);
     storage.map.set(storageKey('d'), '{"groups": 3');
     expect(() => loadGroups(storage, 'd')).toThrow(/The saved groups is not valid JSON/);
+  });
+
+  // Added 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5) as B: A's review of #68, point 1.
+  it('gives a problem, not an error, for a bad saved entry or a refused storage', () => {
+    const storage = memory();
+    expect(savedGroupsOrNull(storage, 'd')).toEqual({ groups: null, problem: null });
+    saveGroups(storage, 'd', [{ name: 'a', stacks: [1] }]);
+    expect(savedGroupsOrNull(storage, 'd')).toEqual({ groups: [{ name: 'a', stacks: [1] }], problem: null });
+    // Cut short (as by a full quota), then in an older shape.
+    storage.map.set(storageKey('d'), storage.map.get(storageKey('d'))!.slice(0, 20));
+    expect(savedGroupsOrNull(storage, 'd')).toEqual({ groups: null, problem: 'The saved groups is not valid JSON.' });
+    storage.map.set(storageKey('d'), '[{"name": "a", "tracks": [1]}]');
+    expect(savedGroupsOrNull(storage, 'd')).toEqual({ groups: null, problem: 'The saved groups has no "groups" list.' });
+    const refused: GroupStorage = {
+      getItem: () => {
+        throw new DOMException('storage is off', 'SecurityError');
+      },
+      setItem: () => undefined,
+      removeItem: () => undefined,
+    };
+    expect(savedGroupsOrNull(refused, 'd')).toEqual({ groups: null, problem: 'storage is off' });
   });
 
   it('starts from the saved groups, then the bundle, then Experiment 1 defaults, then none', () => {

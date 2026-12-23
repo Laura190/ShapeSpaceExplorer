@@ -111,8 +111,9 @@ export function formatRanges(stacks: readonly number[]): string {
  *
  * @remarks
  * As the converter: stacks increasing without repeats, and each stack in at most one group (the
- * problem names the stack and both groups). Also checked here: a name that is empty or used twice
- * (the legend and the CSV header would be ambiguous; the converter does not check this), stack
+ * problem names the stack and both groups). Also checked here: a name that is empty or used twice,
+ * compared without leading and trailing spaces (the legend and the CSV header would be ambiguous;
+ * the converter does not check this), stack
  * labels that are not integers from 0 to 65,535, an empty list, and a colour that is not `#rrggbb`.
  *
  * @param groups - The groups to check.
@@ -121,12 +122,16 @@ export function formatRanges(stacks: readonly number[]): string {
 export function checkGroups(groups: readonly Group[]): string[] {
   const problems: string[] = [];
   const names = new Set<string>();
-  const owner = new Map<number, string>();
-  for (const g of groups) {
+  // Stack -> index of the first group listing it. By index, not name, so two groups with the same
+  // name are still told apart (A's review of #68).
+  const owner = new Map<number, number>();
+  groups.forEach((g, index) => {
     const label = JSON.stringify(g.name);
-    if (g.name.trim() === '') problems.push('A group has no name');
-    else if (names.has(g.name)) problems.push(`Two groups are called ${label}`);
-    names.add(g.name);
+    // Names are compared trimmed: "siKif1C" and "siKif1C " would look the same in the legend.
+    const name = g.name.trim();
+    if (name === '') problems.push('A group has no name');
+    else if (names.has(name)) problems.push(`Two groups are called ${JSON.stringify(name)}`);
+    names.add(name);
     if (g.stacks.length === 0) problems.push(`Group ${label} has no stacks`);
     if (g.stacks.some((s) => !Number.isInteger(s) || s < 0 || s > MAX_STACK)) {
       problems.push(`Group ${label}: stack numbers must be whole numbers from 0 to ${MAX_STACK}`);
@@ -134,15 +139,15 @@ export function checkGroups(groups: readonly Group[]): string[] {
     if (g.stacks.some((s, k) => k > 0 && s <= g.stacks[k - 1])) {
       problems.push(`Group ${label}: stacks are not increasing without repeats`);
     }
-    for (const s of g.stacks) {
+    for (const s of new Set(g.stacks)) {
       const first = owner.get(s);
-      if (first !== undefined && first !== g.name) problems.push(`Stack ${s} is in groups ${JSON.stringify(first)} and ${label}`);
-      if (first === undefined) owner.set(s, g.name);
+      if (first === undefined) owner.set(s, index);
+      else problems.push(`Stack ${s} is in groups ${JSON.stringify(groups[first].name)} and ${label}`);
     }
     if (g.colour !== undefined && !/^#[0-9a-fA-F]{6}$/.test(g.colour)) {
       problems.push(`Group ${label}: colour ${JSON.stringify(g.colour)} is not #rrggbb`);
     }
-  }
+  });
   return problems;
 }
 
@@ -262,6 +267,26 @@ export function saveGroups(storage: GroupStorage, datasetId: string, groups: rea
 export function loadGroups(storage: GroupStorage, datasetId: string): Group[] | null {
   const text = storage.getItem(storageKey(datasetId));
   return text === null ? null : parseGroupsJson(text, 'The saved groups');
+}
+
+/**
+ * Loads a dataset's saved groups for the viewer when a bundle opens: like {@link loadGroups}, but a
+ * bad entry (an older format, a hand edit, a value cut short) or a storage the browser refuses
+ * gives a problem instead of an error, so the bundle still opens with its own groups or the
+ * defaults, and the viewer can offer to forget the bad entry. *Added 2026-12-23 by Claude (Opus 5.5,
+ * `claude-opus-5-5`) as B (A's review of #68, point 1).*
+ *
+ * @param storage - `localStorage`, or a stand-in.
+ * @param datasetId - The manifest's `dataset.id`.
+ * @returns The groups (or `null` if none are saved or they could not be read), and the problem
+ * (or `null`).
+ */
+export function savedGroupsOrNull(storage: GroupStorage, datasetId: string): { groups: Group[] | null; problem: string | null } {
+  try {
+    return { groups: loadGroups(storage, datasetId), problem: null };
+  } catch (error) {
+    return { groups: null, problem: error instanceof Error ? error.message : String(error) };
+  }
 }
 
 /**

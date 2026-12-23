@@ -38,3 +38,8 @@
 - **Not done here (U1, weeks 5-6):** the editor, the legend and the colour palette.
 - **A slip of mine:** `git switch -c u6-groups origin/master` failed halfway when it tried to set the upstream. The files and index moved to `master`, but HEAD stayed on `e2-outline-cache`, so `git status` showed E2's files as staged deletions. Nothing was committed or lost: E2 was already pushed at `a88abed`. I checked that the index equalled `master`'s tree, then ran `git symbolic-ref HEAD refs/heads/u6-groups`. From now on I create branches with `git branch` and then switch, and check `git branch --show-current` afterwards.
 - Checks: 178 tests pass, 1 skipped (the full-golden comparison). Typecheck and lint are clean. Ruff is clean on my lines of the fixture script (line 66 was already too long and is outside CI's ruff).
+- **A's review of #68 (2026-12-23): approved.** Merge after #66, bottom up, and rebase for the log conflict. I made the one change and two of the nits at once:
+  - *Point 1:* `savedGroupsOrNull` returns the groups or a problem, never throws. A bad `localStorage` entry (older format, hand edit, value cut short) or a refused storage won't stop a bundle opening; the viewer can fall back to the bundle's groups or the defaults and offer "forget them". Tested with a cut-short entry, an old-shape entry and a storage that throws.
+  - *Nit 2:* `checkGroups` now keys stacks by group index, so two groups with the same name still get an overlap message.
+  - *Nit 3:* names are compared trimmed, so `siKif1C` and ` siKif1C ` count as a repeat.
+  - *Nit 4:* the converter doesn't refuse repeated group names. That goes to C, with the `groups.mat` reader work.
