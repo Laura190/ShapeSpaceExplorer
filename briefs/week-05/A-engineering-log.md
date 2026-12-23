@@ -171,3 +171,29 @@ The project owner asked through B ("ask A to auto fix and review both"). Under t
 - B's harness through the new worker payload: Experiment 1 gives 26 passed and 1 skipped; the fixture gives 24 passed and 3 skipped.
 
 The project owner asked for the PR, so I pushed `e5-many` (`64dec85`) and opened #82, with the heap-profile chart in the description. Told B; their one-pass Averager follows once #82 merges. The `.git/config.lock` placeholder in the main repo is gone.
+
+## 2026-12-23, E7, my half: index-set and group means, FFT fields (branch `e7-sets-groups-fft`, `505f2d3`)
+
+- **Branch:** from `origin/master` at `efb0c43` (#80 and #81 merged). It does not need E5's one-pass function: it uses B's `Averager` interface, in one call for every set, so B's one-pass Averager (after #82) speeds it up with no change here.
+- **`validate/golden-averages.ts`, `runGoldenAverageCases`:**
+  - `averages.index_set.<name>` for the five golden sets: shapes in the golden order, aligned to the golden reference, against the golden `mean`, within the gate;
+  - `averages.group.<name>`, paired by name: members by U6's rule, against the golden reference and `mean`;
+  - `fft.from_coords`: `bamFields` on the golden `coords_comp`, within 1e-12;
+  - `fft.from_outlines`: `bamFields` on the bundle's Float32 outlines, within the gate;
+  - `fft.matlab_stored`: MATLAB's stored fields against its own computed ones, within 1e-12.
+  - A golden file without the means or the FFT section fails, rather than passing empty.
+- **Deviation from the brief:** the brief named `cases.ts`, but the cases need outlines, so they run from `cli.node.ts` after B's slicer cases, on the same pool. I removed the skip from `cases.ts` (the agreed "single call"), and added the `fft` types and the `'fft'` kind there.
+- **Fixture:** the golden subset now keeps the `fft` section (+478 KB, 1.41 MB in all; the limit is 5 MB). `make_golden_fixture.py` was changed and rerun; the other fixture files and sections came out byte-identical. In fixture mode, the three small sets and the FFT shapes come from E4's `bam-exp1/outlines.f32`.
+- **Results, Experiment 1 bundle (with B's cases and `--group-csv`): 36 passed, 0 failed, 0 skipped, 3.7 s.** That's the E7 "done when".
+
+  | Case | Largest error | Limit |
+  |---|---|---|
+  | index sets: first_50, stack_1, random_500, siKif1C_stacks_1_45, all | 9.4e-9, 8.8e-9, 3.0e-9, 8.1e-10, 1.3e-9 | 1e-5 |
+  | groups: siKif1C, siControl | 8.1e-10, 1.3e-9 | 1e-5 |
+  | fft.from_coords | 1.8e-15 (shape 8) | 1e-12 |
+  | fft.from_outlines | 3.8e-9 (shape 1) | 1e-5 |
+  | fft.matlab_stored | 1.8e-15 (shape 8) | 1e-12 |
+
+  Fixture: 30 passed, 0 failed, 6 skipped. The skips are B's x strips and large squares (2), my two large sets and both groups.
+- **Checks:** typecheck and lint clean; 353 unit tests pass with the data, 347 pass and 6 skip without it; build clean; file sizes within the limit. Mutation checks: dropping `fft_flip` from the comparison, and a 0-based/1-based index mix-up, are each caught.
+- **To do:** C reviews (brief). The project owner pushes the branch.
