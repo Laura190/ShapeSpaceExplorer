@@ -1,6 +1,7 @@
 // Playwright end-to-end tests: the production build, served by `vite preview`, in Chromium,
 // Firefox and WebKit (the engine behind Safari).
 // Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-21 (ticket F2).
+// Updated by Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-23: one worker in CI.
 import { defineConfig, devices } from '@playwright/test';
 
 const inCI = Boolean(process.env.CI);
@@ -9,6 +10,10 @@ const port = 4173;
 export default defineConfig({
   testDir: './e2e',
   forbidOnly: inCI,
+  // One test at a time in CI: E3's timing tests measure the machine as much as the code, and on CI's
+  // 4 vCPUs two browsers spinning workers side by side pushed Chromium's second cancel over 100 ms in
+  // 1 to 4 of 10 runs (briefs/week-03/B-engineering-log.md). Costs about 10 s (24 s to 35 s here).
+  workers: inCI ? 1 : undefined,
   retries: inCI ? 2 : 0,
   reporter: inCI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {

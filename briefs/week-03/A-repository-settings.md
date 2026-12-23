@@ -6,6 +6,12 @@
 
 ## Status on 2026-12-23 (last checked later that day)
 
+> **Update, 2026-12-23 (after #52 merged):** the rule now requires the per-OS Python checks for **ubuntu-24.04 and windows-latest** and the contract check. **`Converter and tools (Python, macos-latest)` still runs on every PR, but is not required.** The project owner took it out of the rule because GitHub was short of macOS (arm64) machines: on #49 the macOS job waited 15 minutes and then failed with "The job was not acquired by Runner of type hosted", without running a test. A re-run passed.
+>
+> **Before merging a PR, look at its macOS result:**
+> - A real macOS test failure must be fixed before merging, even though it doesn't block the button.
+> - "Not acquired by Runner" is not a test failure: re-run the job, or merge if the other checks are green.
+
 *Read from GitHub's API by A, 2026-12-23, after each of the project owner's changes.*
 
 > **Lesson from today: swap the check names at #54's merge, not before.** The rule was briefly switched to C's new names (three per-OS Python checks and the contract check). Only #54's `ci.yml` runs those, and #54 isn't on `master`, so every PR into `master` was blocked. Dependabot's up-to-date #55 went **BLOCKED**. "Update branch" couldn't help, because `master`'s own `ci.yml` still had the old names. The rule is back to the original 8, and #55 is **CLEAN** again.
