@@ -244,6 +244,12 @@ export class OutlineCache {
   private planReads(chunkId: number, shapes: number[]): Read[] {
     const chunk = this.layout.chunks[chunkId];
     if (chunk === undefined) throw new RangeError(`The bundle has no chunk ${chunkId}`);
+    for (const shape of shapes) {
+      const slot = this.layout.slotOf[shape];
+      if (!Number.isInteger(slot) || slot < 0 || slot >= chunk.count) {
+        throw new RangeError(`Invalid slot ${slot} for shape ${shape} in chunk ${chunkId}`);
+      }
+    }
     const threshold = (this.wholeChunkPer1024 * chunk.count) / 1024;
     if (shapes.length >= threshold) {
       return [
