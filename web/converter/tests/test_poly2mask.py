@@ -78,7 +78,7 @@ def test_a_single_point_covers_nothing():
 
 @pytest.mark.skipif(not (GOLDEN.is_file() and EXP1.is_dir()), reason="needs the example data")
 def test_matches_matlab_on_three_experiment1_tracks():
-    golden = json.loads(GOLDEN.read_text())["tracks"]["tracks"]
+    golden = json.loads(GOLDEN.read_text(encoding="utf-8"))["tracks"]["tracks"]
     model = build_model(EXP1, check_contours=False, check_med=False)
     tracks = {t.id: t for t in model.tracks}
     wanted = {g["entry_index"] - 1: g for g in golden}  # 1-based entry -> 0-based track id

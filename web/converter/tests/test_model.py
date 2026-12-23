@@ -138,7 +138,7 @@ def test_cli_model(tmp_path, capsys):
     )
     text = capsys.readouterr().out
     assert "dropped 2 empty entries of 5" in text and "FAIL" not in text
-    data = json.loads(out.read_text())
+    data = json.loads(out.read_text(encoding="utf-8"))
     assert data["group counts"] == {"two": 4, "late": 2}
     assert data["dropped"] == [{"entry": 2, "stack": None}, {"entry": 4, "stack": 3}]
 

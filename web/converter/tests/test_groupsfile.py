@@ -166,8 +166,10 @@ def convert_args(folder: Path, out: Path, *extra: str) -> list[str]:
 
 
 def read_groups_json(out: Path) -> tuple[list, dict]:
-    manifest = json.loads((out / "manifest.json").read_text())
-    groups = json.loads((out / manifest["layers"]["groups"]["file"]["path"]).read_text())
+    manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+    groups = json.loads(
+        (out / manifest["layers"]["groups"]["file"]["path"]).read_text(encoding="utf-8")
+    )
     return groups["groups"], manifest["converter"]["options"]
 
 
@@ -242,6 +244,11 @@ def test_groups_mat_before_the_folders_gets_a_hint(synthetic, tmp_path, capsys):
     assert (
         "put --groups-mat after the folders, or write --groups-mat=FILE" in capsys.readouterr().err
     )
+    # Last, or followed by a file: the error is about something else, so no note.
+    for groups_args in (["--groups-mat"], ["--groups-mat", str(tmp_path / "g.mat")]):
+        with pytest.raises(SystemExit):
+            main([*args[:3], *groups_args])  # the dataset options are missing
+        assert "note:" not in capsys.readouterr().err
 
 
 def test_stacks_without_shapes_are_a_warning(synthetic, tmp_path, capsys):

@@ -473,8 +473,9 @@ def check_groups(groups: list[dict[str, Any]]) -> list[str]:
             problems.append(f"group {g['name']!r}: stacks are not increasing without repeats")
         for s in stacks:
             if s in owner and owner[s] != i:
-                problems.append(
-                    f"stack {s} is in groups {groups[owner[s]]['name']!r} and {g['name']!r}"
-                )
+                first = groups[owner[s]]["name"]
+                # Same-named groups are told apart by number (A's review of #71).
+                which = f" (groups {owner[s] + 1} and {i + 1})" if first == g["name"] else ""
+                problems.append(f"stack {s} is in groups {first!r} and {g['name']!r}{which}")
             owner.setdefault(s, i)
     return problems

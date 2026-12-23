@@ -294,8 +294,11 @@ def main(argv: list[str] | None = None) -> int:
     try:
         args = parser.parse_args(argv)
     except SystemExit:
-        given = sys.argv[1:] if argv is None else argv
-        if "--groups-mat" in given:  # it took the next word as FILE (A's review of #71)
+        given = list(sys.argv[1:] if argv is None else argv)
+        # The note only when --groups-mat took a folder as its FILE (A's reviews of #71); when it
+        # is last, or took a file, the error is about something else.
+        at = given.index("--groups-mat") if "--groups-mat" in given else -1
+        if 0 <= at < len(given) - 1 and Path(given[at + 1]).is_dir():
             print(
                 "note: put --groups-mat after the folders, or write --groups-mat=FILE",
                 file=sys.stderr,

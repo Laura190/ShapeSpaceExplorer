@@ -60,3 +60,10 @@ Copilot's three inline points are the same as A's items 1, 2 and 4. All were che
   - `--groups-mat` before the folders now gets a note on how to write it, after argparse's error.
   - The writer names repeated names instead of printing a Python list, and says when a name is empty.
 - Local run, Python 3.12, data present (real-data tests ran): **262 passed, 3 skipped** (Windows-only). ruff clean.
+
+### After A's approval (2026-12-23)
+- **Windows failure in my emoji test** (A, runs 51377371684 and 51379210139): the test's `read_groups_json` read `groups.json` with `read_text()` and no encoding, so Windows decoded the UTF-8 file as cp1252. The bundle was right; the converter writes UTF-8. All `json.loads(… .read_text())` calls in the tests now pass `encoding="utf-8"` (6 files). The other bare `read_text`/`write_text` calls in the tests are ASCII text a test writes and reads back. Linux can't show the failure (its locale is UTF-8, and Python 3.12 uses UTF-8 under `LC_ALL=C` too), so Windows CI is the check.
+- A's two nits:
+  - the `--groups-mat` note prints only when the word after it is a folder, not when the option is last or the real error is something else;
+  - an overlap between two groups with the same name gives their numbers ("stack 2 is in groups 'a' and 'a' (groups 1 and 2)").
+- 262 passed, 3 skipped, locally with data.
