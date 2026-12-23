@@ -55,3 +55,42 @@ Branch `e4-port`, from `master` after #67 merged (it was stacked on #67 until th
 - **Correction to C's finding 1:** the 646× margin belongs to shape **7099** (relative gap 4.0e-8). Shape 3500 has the narrowest gap (1.5e-9), but a margin of 1,451×, because Float32 moves its gap less. Both are in `near_tie`.
 - **Deviation from the brief:** the brief named `bam_reference.py --vectors`. It is now `--fixture DIR --bundle DIR`, which writes binary outlines plus `vectors.json` instead of one JSON file. That's smaller and also covers the Float32 gate in CI.
 - **Checks:** viewer typecheck and lint clean, 183 tests pass (2 skipped without data). Converter: ruff clean, 203 tests pass.
+
+## 2026-12-23, day 5: E5 started (single-accumulator exact path)
+
+Branch `e5-reducer`, from `e4-port` (#74), which it needs for `bam.ts`. Worktree `.claude/worktrees/a-week4-e5`.
+
+- **What:**
+  - `src/engine/stream-mean.ts`: `streamShapeMean(pool, source, layout, reference, indices, options)`. It groups the selection by chunk (`planChunks`). For each chunk, it reads the needed outlines from the `DataSource` and moves the bytes to an engine worker (task `shapemean-chunk`). The worker returns that chunk's aligned sums.
+  - The main thread merges the sums **in chunk order**, so the result is bit-identical whatever the pool's size or the order in which workers finish. It differs from MATLAB's single running sum only in the order of additions (under 1e-12 in tests; about 1e-16 per shape).
+  - At most `window` chunks (pool size + 2) are between read and sum at once.
+  - Also `readOutline` (one outline in Float64, for the reference).
+  - `src/engine/restarts.ts`: `RestartCoalescer`, for the rule in plan E3 and E5. A new request cancels the running job no sooner than 100 ms after the pool's last cancel. A newer request replaces a queued one, and requests in between reject with `SupersededError` without starting. If the running job finishes before the gap is over, the latest request starts with no cancel at all. Coalescers on one pool share a `CancelSpacing`.
+  - `engine.worker.ts` serves the new task. `outline-cache.ts`: `readOutlineLayout` is split out of `openOutlineCache` (unchanged otherwise; told B), so E5 reuses its table checks.
+- **Reads:** E5 reads straight from the source, not through E2's display cache (plan G4; the cache's own notes say so). The first version read each chunk from its first selected slot to its last.
+  - Experiment 1's chunks are not in index order: its first 50 shapes are in 7 of its 8 chunks. So `first_50` read **9.3 MiB** for 50 outlines.
+  - It now uses X0 decision 3's rule, as the cache does: under 32 selected per 1,024 slots, read slot by slot. `first_50` now reads 0.2 MiB and `stack_1` 0.3 MiB, with bit-identical results.
+- **Results (Experiment 1, all five golden sets, streamed from the bundle on disk; in-process workers in Node, pool of 4):** the errors are the same as E4's, as they should be.
+
+    | Set | Shapes | Error vs MATLAB | Chunks | Read | Time |
+    |---|---|---|---|---|---|
+    | first_50 | 50 | 9.60e-9 | 7 | 0.2 MiB | 39 ms |
+    | stack_1 | 68 | 7.45e-9 | 7 | 0.3 MiB | 13 ms |
+    | random_500_seed_42 | 500 | 3.23e-9 | 8 | 29.9 MiB | 44 ms |
+    | siKif1C | 5,009 | 8.39e-10 | 8 | 29.9 MiB | 303 ms |
+    | all | 7,845 | 1.32e-9 | 8 | 30.6 MiB | 467 ms |
+
+    The times are Node with in-process workers (no parallelism), so they're only a rough guide; real Web Worker times come with the Experiment 3 heap profile.
+- **CI coverage:** the E4 fixture's Float32 outlines are laid out as a synthetic bundle, with slots against index order. `first_50`, `stack_1` and `random_500_seed_42` are streamed within the gate, and within 1e-12 of a single running sum.
+- **Mutation checks:** each of these breaks fails between 1 and 10 tests:
+  - merging in completion order;
+  - ignoring the window;
+  - no 100 ms gap;
+  - wrong offsets in slot reads;
+  - dropping repeated shapes;
+  - lanes carrying on after a failure;
+  - a superseded request never settling.
+
+  The test source now logs a read before checking its signal, so a read tried after a cancel would show.
+- **Checks:** typecheck and lint clean; 301 tests pass with the example data; the build bundles the task into `engine.worker`.
+- **Left for week 5 (plan E5):** many accumulators in one pass (all slices); the fixed-seed sampled mode; the Experiment 3 heap profile with real workers (E5's "done when"); and slot reads, which are not capped per chunk yet (at most 31 at once with 1,024-slot chunks).

@@ -1,0 +1,427 @@
+/**
+ * Tests for the streaming reducer (ticket E5).
+ *
+ * - Synthetic bundles in memory, with in-process workers that run the real worker runtime (Vitest
+ *   runs in Node, which has no Web Workers): agreement with a single running sum, results that do
+ *   not depend on the pool or the window, reads, cancelling and errors.
+ * - **Committed fixture (CI):** the E4 fixture's Float32 outlines laid out as a bundle, with slots out
+ *   of index order; golden sets `first_50`, `stack_1` and `random_500_seed_42` within plan §7.2's gate.
+ * - **With `SSE_EXAMPLE_DATA`:** all five golden sets streamed from the Experiment 1 bundle on disk.
+ *
+ * Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-23 (ticket E5).
+ */
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
+import { describe, expect, it } from 'vitest';
+import { openFsBundle } from '../data/fs-source.node';
+import { readOutlineLayout, type OutlineLayout, type OutlineManifest } from '../data/outline-cache';
+import type { DataSource } from '../data/source';
+import type { JobMessage, ReplyMessage } from '../workers/protocol';
+import { WorkerPool, type WorkerLike } from '../workers/pool';
+import { serveTasks, type WorkerScope } from '../workers/worker-runtime';
+import { OUTLINE_POINTS, ShapeMeanAccumulator } from './bam';
+import type { ComplexArray } from './complex';
+import { planChunks, readOutline, SHAPEMEAN_CHUNK_TASK, shapeMeanChunk, streamShapeMean } from './stream-mean';
+
+const FIXTURES = join(import.meta.dirname, '..', '..', '..', 'fixtures');
+const DATA = process.env.SSE_EXAMPLE_DATA;
+const BUNDLE = DATA === undefined ? '' : join(DATA, 'bundles', 'exp1');
+const GOLDEN = DATA === undefined ? '' : join(DATA, 'golden', 'golden_exp1.json');
+const haveData = DATA !== undefined && existsSync(join(BUNDLE, 'manifest.json')) && existsSync(GOLDEN);
+/** Plan §7.2: averages within 1e-5 relative to the largest |value|. */
+const GATE = 1e-5;
+
+interface GoldenSet {
+  name: string;
+  indices: number[];
+  reference_index: number;
+  mean: { re: number[]; im: number[] };
+}
+
+/** A worker on this thread running the engine's chunk task through the real runtime; moves buffers like a real one. */
+class InProcessWorker implements WorkerLike {
+  onmessage: ((event: MessageEvent<ReplyMessage>) => void) | null = null;
+  onerror: ((event: ErrorEvent) => void) | null = null;
+  onmessageerror: ((event: MessageEvent) => void) | null = null;
+  terminated = false;
+  private readonly scope: WorkerScope = {
+    onmessage: null,
+    postMessage: (message, transfer) => {
+      const moved = structuredClone(message, { transfer });
+      setTimeout(() => {
+        if (!this.terminated) this.onmessage?.({ data: moved } as MessageEvent<ReplyMessage>);
+      }, 0);
+    },
+  };
+
+  constructor() {
+    serveTasks({ [SHAPEMEAN_CHUNK_TASK]: shapeMeanChunk }, this.scope);
+  }
+
+  postMessage(message: JobMessage, transfer: Transferable[]): void {
+    const moved = structuredClone(message, { transfer });
+    setTimeout(() => {
+      if (!this.terminated) this.scope.onmessage?.({ data: moved } as MessageEvent<JobMessage>);
+    }, 0);
+  }
+
+  terminate(): void {
+    this.terminated = true;
+  }
+}
+
+const makePool = (size: number): WorkerPool => new WorkerPool({ createWorker: () => new InProcessWorker(), size, spares: 1 });
+
+/** A bundle in memory: files by path, with a log of the ranges read. */
+class MemorySource implements DataSource {
+  readonly name = 'memory';
+  readonly kind = 'fs' as const;
+  readonly reads: { path: string; start: number; end: number }[] = [];
+  /** Delay before each read resolves, in ms. */
+  delayMs = 0;
+  /** A path whose reads fail. */
+  failing: string | null = null;
+
+  constructor(private readonly files: Map<string, ArrayBuffer>) {}
+
+  size(path: string): Promise<number> {
+    return Promise.resolve(this.file(path).byteLength);
+  }
+
+  readFile(path: string, signal?: AbortSignal): Promise<ArrayBuffer> {
+    return this.readRange(path, 0, this.file(path).byteLength, signal);
+  }
+
+  async readRange(path: string, start: number, end: number, signal?: AbortSignal): Promise<ArrayBuffer> {
+    this.reads.push({ path, start, end }); // logged before the check, so a read tried after a cancel shows
+    signal?.throwIfAborted();
+    if (this.delayMs > 0) await new Promise((resolve) => setTimeout(resolve, this.delayMs));
+    signal?.throwIfAborted();
+    if (path === this.failing) throw new Error(`cannot read ${path}`);
+    const file = this.file(path);
+    if (!(0 <= start && start <= end && end <= file.byteLength)) throw new RangeError(`bad range ${start}-${end} of ${path}`);
+    return file.slice(start, end);
+  }
+
+  private file(path: string): ArrayBuffer {
+    const file = this.files.get(path);
+    if (file === undefined) throw new Error(`no file ${path}`);
+    return file;
+  }
+}
+
+/**
+ * Lays outlines out as a bundle: shape `order[p]` goes to chunk ⌊p / perChunk⌋, slot p mod perChunk.
+ *
+ * @param outlines - Outlines by shape index (Float64; stored as Float32).
+ * @param shapes - Number of shapes in the bundle (indices 0 … shapes − 1); those without an outline are never selected.
+ * @param order - The shapes with outlines, in storage order.
+ * @param perChunk - Slots per chunk.
+ */
+function layOut(outlines: Map<number, ComplexArray>, shapes: number, order: number[], perChunk: number): { source: MemorySource; layout: OutlineLayout } {
+  const n = outlines.get(order[0])!.re.length;
+  const chunkOf = new Uint16Array(shapes);
+  const slotOf = new Uint16Array(shapes);
+  const files = new Map<string, ArrayBuffer>();
+  const chunks: { path: string; count: number }[] = [];
+  for (let first = 0; first < order.length; first += perChunk) {
+    const members = order.slice(first, first + perChunk);
+    const values = new Float32Array(members.length * 2 * n);
+    members.forEach((shape, slot) => {
+      chunkOf[shape] = chunks.length;
+      slotOf[shape] = slot;
+      const { re, im } = outlines.get(shape)!;
+      for (let j = 0; j < n; j++) {
+        values[(slot * n + j) * 2] = re[j];
+        values[(slot * n + j) * 2 + 1] = im[j];
+      }
+    });
+    const path = `shapes/chunk_${chunks.length}.f32`;
+    files.set(path, values.buffer);
+    chunks.push({ path, count: members.length });
+  }
+  return { source: new MemorySource(files), layout: { chunks, chunkOf, slotOf, pointsPerOutline: n } };
+}
+
+/** Float32-rounded random outlines (a smooth closed curve plus noise), so stored and kept values agree. */
+function randomOutlines(count: number, n: number, seed: number): Map<number, ComplexArray> {
+  let state = seed;
+  const random = (): number => {
+    state = (state * 1103515245 + 12345) % 2147483648;
+    return state / 2147483648;
+  };
+  const out = new Map<number, ComplexArray>();
+  for (let i = 0; i < count; i++) {
+    const turn = random() * 2 * Math.PI;
+    const re = new Float64Array(n);
+    const im = new Float64Array(n);
+    for (let j = 0; j < n; j++) {
+      const t = (2 * Math.PI * j) / n + turn;
+      const r = 10 + 2 * Math.cos(3 * t) + random();
+      re[j] = Math.fround(r * Math.cos(t) + 50);
+      im[j] = Math.fround(r * Math.sin(t) + 40);
+    }
+    out.set(i, { re, im });
+  }
+  return out;
+}
+
+/** A single running sum in selection order: MATLAB's `shapemean`. */
+function serialMean(outline: (i: number) => ComplexArray, indices: number[], reference: ComplexArray): ComplexArray {
+  const acc = new ShapeMeanAccumulator(reference);
+  for (const i of indices) acc.add(outline(i));
+  return acc.mean();
+}
+
+/** max|a − b| / max|b|. */
+function relativeError(a: ComplexArray, b: { re: ArrayLike<number>; im: ArrayLike<number> }): number {
+  expect(a.re.length).toBe(b.re.length);
+  let diff = 0;
+  let scale = 0;
+  for (let k = 0; k < b.re.length; k++) {
+    diff = Math.max(diff, Math.hypot(a.re[k] - b.re[k], a.im[k] - b.im[k]));
+    scale = Math.max(scale, Math.hypot(b.re[k], b.im[k]));
+  }
+  return diff / scale;
+}
+
+describe('planChunks', () => {
+  const layout: OutlineLayout = {
+    chunks: [
+      { path: 'a', count: 4 },
+      { path: 'b', count: 4 },
+    ],
+    chunkOf: [1, 0, 1, 0, 1],
+    slotOf: [3, 2, 0, 0, 1],
+    pointsPerOutline: 4,
+  };
+
+  it('groups by chunk in chunk order, keeps selection order and repeats, and spans first to last slot', () => {
+    expect(planChunks(layout, [0, 1, 2, 0, 3])).toEqual([
+      { chunk: 0, slots: [2, 0], firstSlot: 0, endSlot: 3 },
+      { chunk: 1, slots: [3, 0, 3], firstSlot: 0, endSlot: 4 },
+    ]);
+    expect(planChunks(layout, [4])).toEqual([{ chunk: 1, slots: [1], firstSlot: 1, endSlot: 2 }]);
+    expect(planChunks(layout, [])).toEqual([]);
+  });
+
+  it('refuses shapes that are not in the bundle', () => {
+    for (const bad of [-1, 5, 1.5, NaN]) expect(() => planChunks(layout, [0, bad])).toThrow(RangeError);
+  });
+});
+
+describe('streamShapeMean on a synthetic bundle', () => {
+  const n = 64;
+  const outlines = randomOutlines(300, n, 7);
+  // Storage order unrelated to index order, so slots are out of order within chunks.
+  const order = [...outlines.keys()].sort((a, b) => ((a * 37) % 300) - ((b * 37) % 300));
+  const outline = (i: number): ComplexArray => outlines.get(i)!;
+  const selection = [...Array.from({ length: 150 }, (_, k) => (k * 7) % 300), 5, 5, 299];
+  const reference = outline(42);
+
+  it('matches a single running sum to 1e-12, with repeats counted', async () => {
+    const { source, layout } = layOut(outlines, 300, order, 32);
+    const result = await streamShapeMean(makePool(3), source, layout, reference, selection);
+    expect(result.count).toBe(selection.length);
+    expect(relativeError(result.mean, serialMean(outline, selection, reference))).toBeLessThan(1e-12);
+  });
+
+  it('gives the same bits whatever the pool size and window', async () => {
+    const means = [];
+    for (const [size, window] of [
+      [1, 1],
+      [1, 4],
+      [3, 2],
+      [4, 9],
+    ]) {
+      const { source, layout } = layOut(outlines, 300, order, 32);
+      source.delayMs = size; // different timing too
+      means.push((await streamShapeMean(makePool(size), source, layout, reference, selection, { window })).mean);
+    }
+    for (const mean of means.slice(1)) {
+      expect(Array.from(mean.re)).toEqual(Array.from(means[0].re));
+      expect(Array.from(mean.im)).toEqual(Array.from(means[0].im));
+    }
+  });
+
+  it('reads each needed chunk once, from its first selected slot to its last', async () => {
+    const { source, layout } = layOut(outlines, 300, order, 32);
+    const picked = [order[40], order[35], order[33], order[200]]; // chunk 1 slots 8, 3, 1; chunk 6 slot 8
+    const slotBytes = 2 * n * 4;
+    const result = await streamShapeMean(makePool(2), source, layout, reference, picked);
+    expect(source.reads).toEqual([
+      { path: 'shapes/chunk_1.f32', start: 1 * slotBytes, end: 9 * slotBytes },
+      { path: 'shapes/chunk_6.f32', start: 8 * slotBytes, end: 9 * slotBytes },
+    ]);
+    expect(result).toMatchObject({ chunks: 2, bytesRead: 9 * slotBytes, count: 4 });
+    expect(relativeError(result.mean, serialMean(outline, picked, reference))).toBeLessThan(1e-12);
+  });
+
+  it('reads a chunk with few selected shapes slot by slot, with the same result', async () => {
+    const big = layOut(outlines, 300, order, 300); // one chunk of 300: 9.4 selected slots read it whole
+    const picked = [order[250], order[3], order[120], order[3]];
+    const slotBytes = 2 * n * 4;
+    const bySlot = await streamShapeMean(makePool(2), big.source, big.layout, reference, picked);
+    expect(big.source.reads).toEqual([3, 120, 250].map((slot) => ({ path: 'shapes/chunk_0.f32', start: slot * slotBytes, end: (slot + 1) * slotBytes })));
+    expect(bySlot).toMatchObject({ chunks: 1, count: 4, bytesRead: 3 * slotBytes });
+    const whole = layOut(outlines, 300, order, 300);
+    const inOne = await streamShapeMean(makePool(2), whole.source, whole.layout, reference, picked, { wholeChunkPer1024: 0 });
+    expect(whole.source.reads).toEqual([{ path: 'shapes/chunk_0.f32', start: 3 * slotBytes, end: 251 * slotBytes }]);
+    expect(Array.from(inOne.mean.re)).toEqual(Array.from(bySlot.mean.re));
+    expect(Array.from(inOne.mean.im)).toEqual(Array.from(bySlot.mean.im));
+    expect(relativeError(bySlot.mean, serialMean(outline, picked, reference))).toBeLessThan(1e-12);
+    // Ten selected slots reach the default threshold (32 × 300 / 1024 = 9.4): one read.
+    const ten = layOut(outlines, 300, order, 300);
+    await streamShapeMean(makePool(2), ten.source, ten.layout, reference, order.slice(0, 10));
+    expect(ten.source.reads).toHaveLength(1);
+  });
+
+  it('keeps at most `window` chunks between read and sum', async () => {
+    const { source, layout } = layOut(outlines, 300, order, 10); // 30 chunks
+    source.delayMs = 1;
+    let open = 0;
+    let most = 0;
+    const read = source.readRange.bind(source);
+    source.readRange = async (...args) => {
+      most = Math.max(most, ++open);
+      return read(...args);
+    };
+    const pool = makePool(2);
+    const run = pool.run.bind(pool);
+    pool.run = async <R>(...args: Parameters<WorkerPool['run']>): Promise<R> => {
+      try {
+        return await run<R>(...args);
+      } finally {
+        open--;
+      }
+    };
+    await streamShapeMean(pool, source, layout, reference, [...outlines.keys()], { window: 3 });
+    expect(most).toBe(3);
+  });
+
+  it('reports progress as a growing fraction of the shapes, ending at 1', async () => {
+    const { source, layout } = layOut(outlines, 300, order, 32);
+    const seen: number[] = [];
+    await streamShapeMean(makePool(2), source, layout, reference, selection, { onProgress: (f) => seen.push(f) });
+    expect(seen.length).toBeGreaterThan(1);
+    expect([...seen].sort((a, b) => a - b)).toEqual(seen);
+    expect(seen.at(-1)).toBe(1);
+  });
+
+  it('returns an empty average for an empty selection, without reading', async () => {
+    const { source, layout } = layOut(outlines, 300, order, 32);
+    expect(await streamShapeMean(makePool(1), source, layout, reference, [])).toEqual({
+      mean: { re: new Float64Array(0), im: new Float64Array(0) },
+      count: 0,
+      chunks: 0,
+      bytesRead: 0,
+    });
+    expect(source.reads).toEqual([]);
+  });
+
+  it('refuses bad shapes, a reference of the wrong length and a bad window before reading', async () => {
+    const { source, layout } = layOut(outlines, 300, order, 32);
+    const pool = makePool(1);
+    await expect(streamShapeMean(pool, source, layout, reference, [1, 300])).rejects.toThrow(RangeError);
+    const short = { re: new Float64Array(32), im: new Float64Array(32) };
+    await expect(streamShapeMean(pool, source, layout, short, [1])).rejects.toThrow(/reference of 32 points/);
+    await expect(streamShapeMean(pool, source, layout, reference, [1], { window: 0 })).rejects.toThrow(RangeError);
+    await expect(streamShapeMean(pool, source, layout, reference, [1], { wholeChunkPer1024: -1 })).rejects.toThrow(RangeError);
+    expect(source.reads).toEqual([]);
+  });
+
+  it('rejects with the signal\'s reason when cancelled, and starts no more reads', async () => {
+    const { source, layout } = layOut(outlines, 300, order, 10);
+    source.delayMs = 5;
+    const controller = new AbortController();
+    const run = streamShapeMean(makePool(2), source, layout, reference, [...outlines.keys()], {
+      signal: controller.signal,
+      window: 2,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 12));
+    controller.abort();
+    await expect(run).rejects.toMatchObject({ name: 'AbortError' });
+    const started = source.reads.length;
+    expect(started).toBeLessThan(30);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(source.reads.length).toBe(started);
+  });
+
+  it('rejects at once for a signal already aborted', async () => {
+    const { source, layout } = layOut(outlines, 300, order, 32);
+    await expect(streamShapeMean(makePool(1), source, layout, reference, [1], { signal: AbortSignal.abort() })).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+    expect(source.reads).toEqual([]);
+  });
+
+  it('rejects with a read\'s error', async () => {
+    const { source, layout } = layOut(outlines, 300, order, 32);
+    source.failing = 'shapes/chunk_2.f32';
+    await expect(streamShapeMean(makePool(2), source, layout, reference, [...outlines.keys()])).rejects.toThrow('cannot read shapes/chunk_2.f32');
+  });
+
+  it('readOutline gives one stored outline in Float64', async () => {
+    const { source, layout } = layOut(outlines, 300, order, 32);
+    expect(await readOutline(source, layout, 123)).toEqual(outline(123));
+    await expect(readOutline(source, layout, 300)).rejects.toThrow(RangeError);
+  });
+});
+
+describe('streamShapeMean: golden sets from the committed fixture (CI)', () => {
+  const n = OUTLINE_POINTS;
+  const dir = join(FIXTURES, 'bam-exp1');
+  const meta = JSON.parse(readFileSync(join(dir, 'vectors.json'), 'utf8')) as { f32_shapes: number[]; f32_gate_sets: string[] };
+  const bytes = readFileSync(join(dir, 'outlines.f32'));
+  const values = new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+  const outlines = new Map<number, ComplexArray>();
+  meta.f32_shapes.forEach((shape, k) => {
+    outlines.set(shape, {
+      re: Float64Array.from({ length: n }, (_, j) => values[(k * n + j) * 2]),
+      im: Float64Array.from({ length: n }, (_, j) => values[(k * n + j) * 2 + 1]),
+    });
+  });
+  const golden = JSON.parse(gunzipSync(readFileSync(join(FIXTURES, 'golden-exp1', 'golden_exp1.subset.json.gz'))).toString('utf8')) as {
+    index_sets: { sets: GoldenSet[] };
+  };
+  // Reversed storage order: slots run against index order, unlike a real bundle.
+  const { source, layout } = layOut(outlines, Math.max(...meta.f32_shapes) + 1, [...meta.f32_shapes].reverse(), 97);
+
+  it.each(meta.f32_gate_sets)('%s: within the §7.2 gate of MATLAB, and 1e-12 of a single running sum', async (name) => {
+    const set = golden.index_sets.sets.find((s) => s.name === name)!;
+    const indices = set.indices.map((i) => i - 1);
+    const reference = outlines.get(set.reference_index - 1)!;
+    const result = await streamShapeMean(makePool(3), source, layout, reference, indices);
+    expect(result.count).toBe(indices.length);
+    expect(relativeError(result.mean, set.mean)).toBeLessThan(GATE);
+    expect(relativeError(result.mean, set.mean)).toBeLessThan(1e-7);
+    expect(relativeError(result.mean, serialMean((i) => outlines.get(i)!, indices, reference))).toBeLessThan(1e-12);
+  });
+});
+
+describe.skipIf(!haveData)('streamShapeMean on the Experiment 1 bundle: all five golden sets (SSE_EXAMPLE_DATA)', () => {
+  it('streams every golden set from disk within the §7.2 gate', async () => {
+    const source = await openFsBundle(BUNDLE);
+    const manifest = JSON.parse(new TextDecoder().decode(await source.readFile('manifest.json'))) as OutlineManifest;
+    const layout = await readOutlineLayout(source, manifest);
+    const golden = JSON.parse(readFileSync(GOLDEN, 'utf8')) as { index_sets: { sets: GoldenSet[] } };
+    const pool = makePool(4);
+    for (const set of golden.index_sets.sets) {
+      const reference = await readOutline(source, layout, set.reference_index - 1);
+      const started = performance.now();
+      const result = await streamShapeMean(pool, source, layout, reference, set.indices.map((i) => i - 1));
+      const error = relativeError(result.mean, set.mean);
+      if (process.env.BAM_REPORT) {
+        console.log(
+          `${set.name} n=${result.count}: ${error.toExponential(2)}, ${result.chunks} chunks, ` +
+            `${(result.bytesRead / 2 ** 20).toFixed(1)} MiB, ${(performance.now() - started).toFixed(0)} ms (in-process workers)`,
+        );
+      }
+      expect(result.count, set.name).toBe(set.indices.length);
+      expect(error, set.name).toBeLessThan(GATE);
+      expect(error, set.name).toBeLessThan(1e-7);
+    }
+    pool.terminate();
+  });
+});
