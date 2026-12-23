@@ -2,6 +2,8 @@
 // Bundles come from the shared generator (no real data in CI). The real Experiment 3 bundle is
 // opened too when SSE_EXP3_BUNDLE names its folder (development machine only).
 // Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-22 (ticket V1).
+// Updated 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5), working as A (ticket E1): parent folder,
+// reopening, and the folder picker button.
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -55,6 +57,29 @@ test('opens a bundle folder and draws its points, without any network request', 
   await expectDrawnOrNoWebGL(page);
   expect(requests).toEqual([]);
   expect(errors).toEqual([]);
+});
+
+test('finds the bundle in a parent folder, and a second folder replaces the first (E1)', async ({ page }) => {
+  await makeTestBundle(join(dir, 'parent', 'exp-a'), { points: 30, stacks: 3 });
+  await makeTestBundle(join(dir, 'exp-b'), { points: 70, stacks: 7 });
+  const { errors, requests } = await openApp(page);
+  const input = page.getByLabel('Open bundle folder');
+  const status = page.getByRole('status');
+
+  await input.setInputFiles(join(dir, 'parent'));
+  await expect(status).toContainText('30 shapes in 3 stacks');
+  await input.setInputFiles(join(dir, 'exp-b'));
+  await expect(status).toContainText('70 shapes in 7 stacks');
+  await expectDrawnOrNoWebGL(page);
+  expect(requests).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('offers the folder picker button only where showDirectoryPicker exists (E1)', async ({ page, browserName }) => {
+  await openApp(page);
+  // Chromium has showDirectoryPicker; Firefox and WebKit do not, and keep the folder input.
+  await expect(page.getByRole('button', { name: 'Choose bundle folder…' })).toHaveCount(browserName === 'chromium' ? 1 : 0);
+  await expect(page.getByLabel('Open bundle folder')).toBeVisible();
 });
 
 test('refuses a bundle in a newer format, saying why', async ({ page }) => {

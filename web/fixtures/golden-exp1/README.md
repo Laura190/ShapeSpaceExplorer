@@ -1,0 +1,39 @@
+# `golden-exp1/`: what E6's golden checks need, for CI
+
+- **Author:** Claude (Opus 5.5, `claude-opus-5-5`), working as A. **Date:** 2026-12-23.
+- **Why:** the project owner agreed on 2026-12-23 to commit this, so CI runs E6's golden checks
+  (review of #44, finding 1). Before this, `web/viewer/src/engine/golden.test.ts` only ran on the
+  development machine and was skipped everywhere else.
+
+| File | What it is | Bytes |
+|---|---|---|
+| `score_xy.f64` | Score columns 1-2 of every Experiment 1 shape: `[7845, 2]` little-endian float64, row by row (from the Experiment 1 bundle's `points/score.f64`, `[7845, 5]`) | 125,520 |
+| `stack.u16` | Each shape's stack number, unchanged from the bundle's `points/stack.u16` | 15,690 |
+| `golden_exp1.subset.json.gz` | The `slicer`, `index_sets` and `groups` sections of `golden_exp1.json` (MATLAB R2024a's output, ticket F5), with `format`, `format_version` and part of `meta`; gzip | 934,503 |
+
+Shapes are in MATLAB's order (`CellShapeData.point`), as in the bundle. The golden indices are
+1-based. Every number is the same double as in the full files: `golden.test.ts` checks this when
+`SSE_EXAMPLE_DATA` points to the example data.
+
+**Source and licence.** Derived from *ShapeSpaceExplorer example data* by Anne Straube (data
+manager), Laura Cooper (data curator) and Samuel Jeffreyes (data collector), Experiment 1, Zenodo,
+[doi:10.5281/zenodo.14999396](https://doi.org/10.5281/zenodo.14999396), licensed
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes: two of the five score columns
+and the stack numbers, unchanged otherwise; the golden file is the output of this repository's
+`export_golden.m` run on that data, cut to three sections. This folder's data stays CC BY 4.0; the
+rest of the repository is GPL-2.0-or-later.
+
+**How it was made.** From the repository root, with the example data folder (it holds `golden/` and
+`bundles/exp1/`) in `$SSE_EXAMPLE_DATA`:
+
+```bash
+python web/validation/make_golden_fixture.py "$SSE_EXAMPLE_DATA" web/fixtures/golden-exp1
+```
+
+The output is byte-identical from run to run (the gzip header has no time stamp). Rebuild it if
+the golden file or the Experiment 1 bundle changes, then run
+`SSE_EXAMPLE_DATA=... npx vitest run src/engine/golden.test.ts` in `web/viewer`.
+
+**What reads it.** `web/viewer/src/engine/golden.test.ts`: slice bounds, bins, steps and centres;
+every slice, square, index-set and group reference; the display steps. The `fft` and `tracks`
+sections of the golden file are not here: E4 and E7 will need them, and can add them then.

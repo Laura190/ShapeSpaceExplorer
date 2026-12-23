@@ -1,0 +1,129 @@
+/**
+ * Where a bundle's bytes come from (ticket E1): one interface for every reader of a bundle, so the
+ * engine and the views never know whether the bundle is a folder on the user's disk
+ * ({@link LocalDirSource}), a folder read by Node in the validation harness (`FsSource`, in
+ * `fs-source.node.ts`), or, in Phase 2b, a hosted bundle (an `HttpSource` with range requests).
+ *
+ * Paths are relative to the bundle root, with `/` separators, as the manifest lists them
+ * (BUNDLE_FORMAT §4). Every method takes an `AbortSignal`; on abort it rejects with the signal's
+ * reason (a `DOMException` named `AbortError` unless the caller gave another).
+ *
+ * @packageDocumentation
+ * Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-23 (ticket E1).
+ */
+import { BundleError } from './bundle';
+import { FileNotFoundError, FolderReadError, findBundleRoot, subfolder, type LocalFolder } from './local-folder';
+
+export { FileNotFoundError, FolderReadError };
+
+/**
+ * Read access to one bundle.
+ *
+ * @remarks
+ * The interface needs no listing of files: the manifest says which files exist, and a hosted
+ * bundle cannot be listed. Errors are the same for every source: {@link FileNotFoundError} when
+ * there is no file at a path, {@link FolderReadError} when it exists but cannot be read, and
+ * `RangeError` for a range outside the file.
+ */
+export interface DataSource {
+  /** What to call the bundle in messages: the folder's name, or the URL in Phase 2b. */
+  readonly name: string;
+  /** Which kind of source this is, for messages and tests. */
+  readonly kind: 'local' | 'fs';
+
+  /**
+   * The size of a file, without reading it.
+   *
+   * @param path - Path relative to the bundle root.
+   * @param signal - Cancels the call.
+   * @returns The size in bytes.
+   */
+  size(path: string, signal?: AbortSignal): Promise<number>;
+
+  /**
+   * Reads a whole file.
+   *
+   * @param path - Path relative to the bundle root.
+   * @param signal - Cancels the read.
+   * @returns The file's bytes.
+   */
+  readFile(path: string, signal?: AbortSignal): Promise<ArrayBuffer>;
+
+  /**
+   * Reads bytes `[start, end)` of a file.
+   *
+   * @param path - Path relative to the bundle root.
+   * @param start - First byte (inclusive).
+   * @param end - One past the last byte (exclusive).
+   * @param signal - Cancels the read.
+   * @returns Exactly `end - start` bytes.
+   * @throws `RangeError` unless `0 <= start <= end <= size`, so a short read is never silent.
+   */
+  readRange(path: string, start: number, end: number, signal?: AbortSignal): Promise<ArrayBuffer>;
+}
+
+/**
+ * A bundle in a folder the user opened in the browser, by any of L1's three ways in
+ * (`showDirectoryPicker`, `<input webkitdirectory>`, drag and drop). Built with
+ * {@link openLocalBundle}.
+ */
+export class LocalDirSource implements DataSource {
+  readonly kind = 'local';
+
+  /**
+   * @param folder - The bundle's folder (already narrowed to the bundle root).
+   * @param sizes - Every file's size, from the folder's listing.
+   */
+  constructor(
+    private readonly folder: LocalFolder,
+    private readonly sizes: ReadonlyMap<string, number>,
+  ) {}
+
+  get name(): string {
+    return this.folder.name;
+  }
+
+  // async, so an aborted signal rejects rather than throws, as every other method does.
+  async size(path: string, signal?: AbortSignal): Promise<number> {
+    signal?.throwIfAborted();
+    const size = this.sizes.get(path);
+    if (size === undefined) throw new FileNotFoundError(path);
+    return Promise.resolve(size);
+  }
+
+  readFile(path: string, signal?: AbortSignal): Promise<ArrayBuffer> {
+    return this.folder.readFile(path, signal);
+  }
+
+  readRange(path: string, start: number, end: number, signal?: AbortSignal): Promise<ArrayBuffer> {
+    return this.folder.readRange(path, start, end, signal);
+  }
+}
+
+/**
+ * Finds the bundle in a folder the user opened, and returns it as a {@link DataSource}.
+ *
+ * @remarks
+ * The bundle is the folder itself or the one subfolder directly below it with a `manifest.json`
+ * (people often pick the folder that holds their bundles). Lists the folder once; reads no file.
+ *
+ * @param folder - The opened folder.
+ * @param signal - Cancels the listing.
+ * @returns The bundle.
+ * @throws {@link BundleError} if the folder holds no bundle, or more than one.
+ */
+export async function openLocalBundle(folder: LocalFolder, signal?: AbortSignal): Promise<LocalDirSource> {
+  const listing = await folder.listFiles(signal);
+  const { root, candidates } = findBundleRoot(listing);
+  if (root === null) {
+    throw new BundleError(
+      candidates.length > 1
+        ? `The folder "${folder.name}" holds several bundles (${candidates.join(', ')}). Open one of them.`
+        : `The folder "${folder.name}" has no manifest.json. Choose the bundle folder written by sse-convert.`,
+    );
+  }
+  const prefix = root === '' ? '' : `${root}/`;
+  const sizes = new Map<string, number>();
+  for (const f of listing) if (f.path.startsWith(prefix)) sizes.set(f.path.slice(prefix.length), f.size);
+  return new LocalDirSource(subfolder(folder, root), sizes);
+}
