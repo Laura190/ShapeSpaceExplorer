@@ -108,3 +108,26 @@ Copilot's three inline points are the same as A's items 1, 2 and 4. All were che
   - the `--groups-mat` note prints only when the word after it is a folder, not when the option is last or the real error is something else;
   - an overlap between two groups with the same name gives their numbers ("stack 2 is in groups 'a' and 'a' (groups 1 and 2)").
 - 262 passed, 3 skipped, locally with data.
+
+## Week 4 closed (2026-12-23)
+| Ticket | PR | Merged | Notes |
+|---|---|---|---|
+| CI gap 5, and the week-3 leftovers | #70 | 16:22 | `master` merged in before merging. "Converter and tools (Python 3.14, ubuntu-24.04)" is now a required check (11 in all) |
+| `--groups-mat` | #71 | 16:52 | Reviewed by Copilot and A (approve after 1-4, then two nits). Windows CI caught the test's cp1252 read. "Viewer in webkit" failed once on the Ubuntu mirror (all three install attempts) and passed on a re-run |
+| P1 groundwork, guide outline | #72 | 16:57 | Reviewed by Copilot and A (approve after 1-4); the pipx step passed on Windows, macOS and Linux |
+
+- The F6 Playwright follow-up is issue #65 (not mine; A assigns it).
+- Every brief item for the end of week 4 is done:
+  - CI gap 5 closed;
+  - `--groups-mat` merged, with the synthetic tests and the real-data tests passing locally;
+  - `pipx install` and the CLI tested in CI on all three systems;
+  - the guide outline drafted;
+  - this log written. Each converter PR says which tests ran with the real data.
+- **Left for later tickets:**
+  - P1: versioning (`pipx install --force` does not reinstall an unchanged version); pipx 1.22 refusing a group-writable `~/.local` on directory-managed Linux; CI tests `pipx install .`, not the git URL.
+  - Not new: an h5py open failure prints h5py's text without the file name.
+- **Lessons:**
+  - Fetch before giving any push command (week 3).
+  - Tests that read text files name their encoding: Linux's UTF-8 locale hides the mistake, and only Windows CI shows it.
+  - Check the project's rules (here D12: no `.mat` in git) before acting on a "yes", and ask again if they conflict.
+- Local branches `c5-python-gap5`, `c6-groups-mat` and `c7-pipx` were deleted once merged (GitHub had already deleted the remote ones).
