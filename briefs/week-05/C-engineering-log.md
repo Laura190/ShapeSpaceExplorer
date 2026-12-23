@@ -36,3 +36,55 @@
   - The viewer's contract test (`src/data/contract.test.ts`) passes, 20 of 20, on the three synthetic bundles, which now carry `commit` and `uncommitted_changes`. I borrowed `node_modules` from `a-week5` through a symlink, so I didn't install it again (3.9 GB free), and removed the symlink afterwards.
   - Run with the real data present: the fixture test, which converts Experiment 1 again and compares, and the golden and `groups.mat` tests. Full converter suite: **316 passed, 3 skipped** (the Windows file-locking tests), in 2 min 20 s. Tools: 45 passed. Ruff is clean.
 - Plan §6 P1: versioning marked settled.
+
+### Task 2: one-file executables (branch `c10-executables`, stacked on `c9-versioning`)
+- Stacked because the build bakes the commit into `sse_convert/_build.py`, which `buildinfo` (task 1) reads. Both branches add to this log. Merge bottom up, with merges, not rebases (week-4 review, problem 3).
+- **Tool: PyInstaller 6.22.3** (with pyinstaller-hooks-contrib 2026.11 and altgraph 0.17.5), pinned in `web/converter/packaging/requirements-build.txt`. They are installed only for the build, not in `requirements-dev.txt`.
+- **Licences** (from the wheels' own files, not just their metadata):
+  - **PyInstaller:** `COPYING.txt` says GPL-2.0-or-later, with the bootloader exception for `bootloader/` and `PyInstaller/loader`, which go into each executable. Its run-time hooks (`PyInstaller/hooks/rthooks`) and `fake-modules`, which also go in, are **Apache-2.0**.
+  - **hooks-contrib:** the hooks are GPL-2.0-or-later and run at build time only; its run-time hooks are Apache-2.0.
+  - **The licence report** rejects both as they stand: neither GPL-2.0 nor the classifier text is on the allow-list. I added a correction and an exception for each to `licence_policy.toml`, marked "proposed by C, for A and the project owner to accept".
+  - **The executables workflow** runs the licence report on its build environment: everything the converter imports from it goes into the executable. The main licence job doesn't install PyInstaller, so it warns that the four new entries match nothing. That is expected, and it doesn't fail.
+  - **For A (also in plan §3):**
+    1. GPL-2.0-or-later with an exception that only adds permissions is the repository's own licence, so I think it fits. Please confirm.
+    2. The embedded Apache-2.0 run-time hooks make each executable a GPL v3 distribution, by §3's rule.
+    3. The executables **redistribute** numpy, h5py with HDF5, SciPy and their native libraries, including the GCC Fortran runtime (GPL-3.0-or-later WITH GCC-exception-3.1). So the SciPy note in the policy ("we do not redistribute SciPy") stops being true when P5 publishes them. P5 should ship the bundled packages' licence texts beside the executables.
+- **What is bundled:** only what `src/` imports: numpy, h5py and `scipy.io`. scikit-image is a package dependency, used for test reference values, but `src/` never imports it, so the build excludes it (`--exclude-module skimage`, and `tkinter`).
+  - PyInstaller warns that the hidden import `scipy.special._cdflib` was not found. That comes from PyInstaller's own hook (`hook-scipy.special._ufuncs.py`), written for SciPy 1.13. SciPy 1.18 has no such module (checked in the installed package). The conversion of Experiment 1 below shows nothing is missing.
+- **Files:**
+  - `packaging/sse-convert.py`: the entry script;
+  - `packaging/build_executable.py`: writes `_build.py` with the commit, runs PyInstaller (one file, console), and removes `_build.py` whatever happens. `_build.py` is in `.gitignore`;
+  - `packaging/smoke_test.py`: runs the built file in a temporary folder, outside the source tree, with no `PYTHON*` variables, and checks:
+    - `--version` prints one line with the version and the commit;
+    - converting the synthetic folder with its `groups.mat` works, and the manifest names the commit;
+    - `check` passes;
+    - a missing folder gives exit 1 and one plain line, with no traceback.
+
+    It prints the size and times, and adds them to the job summary.
+- **Workflow:** `.github/workflows/executables.yml`, "Converter executables".
+  - **When:** on pull requests that touch `web/converter/**`, the licence checker or policy, or the workflow itself, and on a manual trigger. Not a required check.
+  - **Runners:**
+    - `ubuntu-22.04`, not 24.04: the executable needs the build machine's glibc or newer, so building on 22.04 reaches glibc 2.35 and later;
+    - `windows-latest`;
+    - `macos-latest`, which is arm64 only. **Intel Macs are not covered.** That is a question for the project owner, recorded in the guide outline.
+  - **The commit:** the job checks out the pull request's own commit, not GitHub's merge commit, so the commit baked into the executable exists on a branch.
+  - **The upload:** one artifact per system, kept 14 days. On Linux and macOS the file is wrapped in a `.tar.gz`, because the artifact zip drops the executable bit.
+- **Local Linux build and smoke test** (Ubuntu, kernel 5.15, x86_64; this machine, not a runner): build in 1 min 26 s.
+
+  | | Linux (local) |
+  |---|---|
+  | File size | 72.7 MB |
+  | `--version`, first run | 1.39 s |
+  | `--version`, median of the next 3 | 1.39 s |
+  | Convert the synthetic folder | 1.68 s |
+  | Smoke checks | all passed |
+
+  - `--version` takes 1.4 s because a one-file executable unpacks itself into a temporary folder on every start. The alternative is a folder build (`--onedir`): it starts faster, but it is a folder of files, which the brief's "one-file" excludes. That is noted for the guide.
+- **Real data, Experiment 1, executable against pipx-style install** (same machine, same options, `--experiment1-groups`):
+  - executable 76.3 s with the disk cache warm (85.5 s cold), peak 190 MB;
+  - development install 69.2 s, peak 181 MB.
+  - **Every data file is byte-identical**, and the manifests are equal apart from `created` and `commit`. So the frozen numpy, h5py and SciPy write the same bundle.
+  - Both bundles were deleted.
+- **Windows and macOS figures:** to come from the first CI run, after the project owner pushes. I'll copy them in from the job summary.
+- **SmartScreen and Gatekeeper:** written into guide outline section 3b, with what a user sees and what they click. It is marked *expected, to be confirmed on a real machine*: CI can't show these dialogs, and I have no Windows or Mac here. The Windows check fits P1's "done when" run. The Mac check fits the client's Mac (plan §3, "Browsers").
+- **Disk:** the build venv, the executable and PyInstaller's work folder were in the scratch folder, and I deleted them the same day (brief).

@@ -83,3 +83,42 @@ licences = ["BlueOak-1.0.0"]
 reason = "As for minimatch, which depends on it. Development tool only."
 decided_by = "A (Claude); accepted by the project owner"
 date = "2026-12-21"
+
+# P1 executables (added 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5), working as C): the
+# build tools, installed only in the executables workflow (web/converter/packaging/
+# requirements-build.txt), so the main licence report, which does not install them, lists these
+# four entries as matching nothing; the executables workflow's report uses them.
+[[correction]]
+ecosystem = "python"
+package = "pyinstaller"
+when_declared = "GNU General Public License v2 (GPLv2) (classifier)"
+licence = "GPL-2.0-or-later WITH Bootloader-exception AND Apache-2.0"
+reason = """COPYING.txt in the 6.22.3 wheel: GPL-2.0-or-later, with the bootloader exception for \
+the bootloader and PyInstaller/loader, which are embedded in each executable. Its run-time hooks \
+and fake-modules, also embedded, are Apache-2.0."""
+
+[[exception]]
+ecosystem = "python"
+package = "pyinstaller"
+licences = ["GPL-2.0-or-later WITH Bootloader-exception"]
+reason = """The repository's own licence (GPL-2.0-or-later), plus an exception that only adds \
+permissions. A build tool: the executables carry its bootloader, under the exception. The \
+Apache-2.0 run-time hooks it embeds make an executable a GPL v3 distribution (plan section 3)."""
+decided_by = "Proposed by C (Claude) in the P1 executables PR; for A and the project owner to accept"
+date = "2026-12-23"
+
+[[correction]]
+ecosystem = "python"
+package = "pyinstaller-hooks-contrib"
+when_declared = "Apache Software License (classifier) AND GNU General Public License v2 (GPLv2) (classifier)"
+licence = "GPL-2.0-or-later AND Apache-2.0"
+reason = """LICENSE in the 2026.11 wheel: hooks GPL-2.0-or-later (used at build time only), \
+run-time hooks Apache-2.0 (embedded in the executable)."""
+
+[[exception]]
+ecosystem = "python"
+package = "pyinstaller-hooks-contrib"
+licences = ["GPL-2.0-or-later"]
+reason = "The repository's own licence. Its GPL hooks run at build time only; see pyinstaller."
+decided_by = "Proposed by C (Claude) in the P1 executables PR; for A and the project owner to accept"
+date = "2026-12-23"
