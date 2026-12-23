@@ -336,13 +336,26 @@ describe('WorkerPool spares', () => {
     expect(workers[1].received.map((j) => j.payload)).toEqual([2]);
   });
 
-  it('drops a spare that crashes after it is ready, and terminate() stops the spares', async () => {
+  it('replaces a ready spare that crashes, so an idle pool keeps its spares (A\'s review)', async () => {
+    const { pool, workers } = makePool(1, 2);
+    await tick();
+    await tick(); // the worker, then the spares, say "ready"
+    expect(workers).toHaveLength(3);
+    workers[1].crash('out of memory');
+    expect(workers[1].terminated).toBe(true);
+    expect(workers).toHaveLength(4); // a new spare, started at once
+    expect(pool.spares).toBe(2);
+    await tick();
+    expect(pool.readySpares).toBe(2);
+  });
+
+  it('drops a spare that crashes after it is ready, and terminate() stops the spares, new ones included', async () => {
     const { pool, workers } = makePool(1, 2);
     await tick();
     await tick(); // the worker, then the spares, say "ready"
     workers[1].crash('out of memory');
     expect(workers[1].terminated).toBe(true);
-    expect(pool.spares).toBe(1);
+    expect(pool.spares).toBe(2); // dropped and replaced
     pool.terminate();
     expect(workers.every((w) => w.terminated)).toBe(true);
     expect(pool.spares).toBe(0);

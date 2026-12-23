@@ -21,6 +21,10 @@ export interface CancelMeasurement {
   rejectMs: number;
   /** Until a new job on every worker had finished: the workers are free again. */
   freedMs: number;
+  /** Spares ready when the measurement started, out of `spareTarget` (the warm-up waits up to 5 s). */
+  sparesReady: number;
+  /** Spares the pool aims to keep. */
+  spareTarget: number;
 }
 
 /** Result of {@link checkTransfer}. */
@@ -109,7 +113,8 @@ async function pingAll(pool: WorkerPool): Promise<void> {
 
 /**
  * Warms a new pool up: every worker has loaded its module and answered once, and every spare has loaded
- * too, as in a pool that has been running for a while. Gives up waiting for the spares after 5 s.
+ * too, as in a pool that has been running for a while. Gives up waiting for the spares after 5 s; the
+ * measurements then report how many were ready (`sparesReady`).
  *
  * @param size - Pool size, or the default.
  * @param spares - Spare workers, or the default.
@@ -136,13 +141,14 @@ async function warmPool(size?: number, spares?: number): Promise<WorkerPool> {
  */
 export async function measureCancel(size?: number, spares?: number): Promise<CancelMeasurement> {
   const pool = await warmPool(size, spares);
+  const spareCounts = { sparesReady: pool.readySpares, spareTarget: pool.spareTarget };
   try {
     const controller = new AbortController();
     const jobs = await spinAll(pool, controller.signal);
     const { t0, rejectMs } = await abortAll(controller, jobs);
     await pingAll(pool);
     const freedMs = performance.now() - t0;
-    return { poolSize: pool.size, rejectMs, freedMs };
+    return { poolSize: pool.size, rejectMs, freedMs, ...spareCounts };
   } finally {
     pool.terminate();
   }
@@ -165,6 +171,7 @@ export async function measureCancel(size?: number, spares?: number): Promise<Can
  */
 export async function measureSecondCancel(size?: number, spares?: number, delayMs = 0): Promise<SecondCancelMeasurement> {
   const pool = await warmPool(size, spares);
+  const spareCounts = { sparesReady: pool.readySpares, spareTarget: pool.spareTarget };
   try {
     const first = new AbortController();
     const firstJobs = await spinAll(pool, first.signal);
@@ -176,7 +183,7 @@ export async function measureSecondCancel(size?: number, spares?: number, delayM
     const { t0, rejectMs } = await abortAll(second, secondJobs);
     await pingAll(pool);
     const freedMs = performance.now() - t0;
-    return { poolSize: pool.size, rejectMs, freedMs, gapMs: t0 - firstAbort };
+    return { poolSize: pool.size, rejectMs, freedMs, gapMs: t0 - firstAbort, ...spareCounts };
   } finally {
     pool.terminate();
   }

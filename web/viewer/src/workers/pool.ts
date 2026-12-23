@@ -18,13 +18,17 @@
  *   loaded ({@link serveTasks}). If a worker crashes before that, its script cannot load (a missing
  *   file, a Content Security Policy block, an error at the top level), and every replacement would
  *   fail the same way. So the pool terminates itself and rejects every job with
- *   {@link WorkerStartError}, instead of starting workers without end.
+ *   {@link WorkerStartError}, instead of starting workers without end. This also applies to a spare
+ *   that is put into a slot while it is still loading (as after two quick cancels): if that thread
+ *   fails to start, for whatever reason, the pool stops for good and the caller must make a new one.
  * - **Warm spares:** the pool keeps already-started workers in reserve (by default one per slot), so a
  *   replacement is ready at once instead of waiting 15-60 ms or more for a browser to start a worker
  *   (`briefs/week-02/B-engineering-log.md`, E3). A used spare is replaced in the background. Spares are
  *   idle threads: they cost memory (a few MB each), not processor time. With the defaults a pool runs
- *   `2 × size` threads: 16 on a machine with 9 or more logical processors, per pool. Pass a smaller
- *   `spares` for pools whose jobs are rarely cancelled.
+ *   `2 × size` threads in the steady state: 16 on a machine with 9 or more logical processors, per
+ *   pool. Just after every job has been cancelled there are briefly about `3 × size`, while the
+ *   cancelled threads are torn down. Pass a smaller `spares` for pools whose jobs are rarely
+ *   cancelled. A ready spare that crashes is replaced, like a used one.
  * - **Spares wait for the slots.** New spares are started only once every slot's worker is ready, at
  *   creation and after a replacement, and a replacement takes a ready spare before one still loading.
  *   Starting spares while a slot's replacement is still loading made them compete for the processors:
@@ -38,7 +42,8 @@
  * @packageDocumentation
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-22 (ticket E3).
  * Updated by Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-22 (week 3): spares wait
- * for the slots' workers to be ready, and ready spares are used first.
+ * for the slots' workers to be ready, and ready spares are used first. 2026-12-23, after A's review:
+ * a ready spare that crashes is replaced.
  */
 import type { JobMessage, ReplyMessage } from './protocol';
 
@@ -339,7 +344,7 @@ export class WorkerPool {
    * Starts spare workers until there are {@link WorkerPool.spareTarget}, but only once every slot's
    * worker is ready, so spares never slow down the loading of a worker that has jobs to run. Called
    * again whenever a slot's worker says "ready". A spare that crashes before it is ready stops the pool,
-   * as a slot's worker would; one that crashes later is dropped, not replaced.
+   * as a slot's worker would; one that crashes later is dropped and replaced.
    */
   private refillSpares(): void {
     if (!this.slots.every((s) => this.readyWorkers.has(s.worker))) return;
@@ -349,6 +354,7 @@ export class WorkerPool {
         spare.terminate();
         const at = this.spareWorkers.indexOf(spare);
         if (at >= 0) this.spareWorkers.splice(at, 1);
+        this.refillSpares(); // does nothing until every slot's worker is ready
       };
       spare.onmessage = (event) => {
         if (event.data.kind === 'ready') this.readyWorkers.add(spare);
