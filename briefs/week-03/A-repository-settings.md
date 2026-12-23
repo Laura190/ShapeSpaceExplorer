@@ -43,6 +43,12 @@ Do this **after** the CI and docs PRs have run once, so their checks appear in t
      - `Docs site (Jekyll build)` (appears once the CI-docs PR has run)
      - `Large-file guard (5 MB)`
      - `Licence report`
+
+   **Two checks are on their way from C** (F6 and CI gap 1, not merged yet). When they merge, edit the rule:
+   - add `Converter output read by the viewer (contract)`;
+   - replace `Converter and tools (Python)` with `Converter and tools (Python, ubuntu-24.04)`, `Converter and tools (Python, windows-latest)` and `Converter and tools (Python, macos-latest)`.
+
+   A required check that no longer runs blocks every PR ("Expected — Waiting for status to be reported"). If that happens, its name has changed: remove it from the rule and add the new names.
 5. Tick **Do not allow bypassing the above settings**. Otherwise admins (you) can still merge with red CI, which is what happened in week 2.
 6. Leave **Allow force pushes** and **Allow deletions** unticked.
 7. Click **Create**.
