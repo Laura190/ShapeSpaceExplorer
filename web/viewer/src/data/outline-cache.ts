@@ -397,5 +397,9 @@ export async function openOutlineCache(
   const [chunkOf, slotOf] = await Promise.all(
     ['chunk', 'slot'].map(async (name) => new Uint16Array(await source.readFile(files[name].path, signal))),
   );
+  const shapeCount = chunks.reduce((total, chunk) => total + chunk.count, 0);
+  if (chunkOf.length !== shapeCount || slotOf.length !== shapeCount) {
+    throw new Error(`Expected ${shapeCount} entries in each outline table, but chunk has ${chunkOf.length} and slot has ${slotOf.length}`);
+  }
   return new OutlineCache(source, { chunks, chunkOf, slotOf, pointsPerOutline: shapes.points_per_outline }, options);
 }
