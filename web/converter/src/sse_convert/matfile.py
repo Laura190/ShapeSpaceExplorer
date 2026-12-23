@@ -118,9 +118,8 @@ class MatFile:
         :returns: float64, one value per element; empty elements are NaN.
         :raises ValueError: if an element holds more than one value.
         """
-        values = list(self.iter_field(path, field))
-        out = np.full(len(values), np.nan)
-        for i, value in enumerate(values):
+        out = np.full(self.struct_length(path), np.nan)
+        for i, value in enumerate(self.iter_field(path, field)):  # one element at a time
             if np.size(value) == 1:
                 out[i] = float(np.asarray(value).ravel()[0])
             elif np.size(value) != 0:

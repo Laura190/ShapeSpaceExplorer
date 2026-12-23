@@ -95,7 +95,7 @@ def chunk_counts(root: Path) -> dict[str, Any]:
     outline_bytes = np.array([c["outlines"]["bytes"] for c in shapes["chunks"]])
     index_bytes = np.array([c["index"]["bytes"] for c in shapes["chunks"]])
     out: dict[str, Any] = {
-        "bundle": str(root),
+        "bundle": root.name,
         "chunk_size": shapes["chunk_size"],
         "chunks": len(shapes["chunks"]),
         "selections": {},
@@ -219,7 +219,7 @@ def main(argv: list[str] | None = None) -> int:
                     f" {s['useful_bytes'] / 1e6:>9.1f}"
                 )
         if args.json:
-            args.json.write_text(json.dumps(results, separators=(",", ":")) + "\n")
+            args.json.write_text(json.dumps(results, indent=1) + "\n")
     else:
         for b in args.bundles:
             print(b, json.dumps(int16_estimate(b), indent=1))
