@@ -99,3 +99,41 @@ Read in full from `u1-app-shell` (`700fd0a`), `briefs/week-05/B-engineering-log.
 - **Mutation checks:** dropping the sort back into selection order fails 1 test, and so does ignoring the given seed.
 - **Checks:** typecheck and lint clean. 322 tests pass with the example data; without it, 317 pass and 5 skip. The build is clean.
 - **Left for E5:** the Experiment 3 run in real Web Workers in the browser, with the heap profile; then the PR.
+
+## 2026-12-23, E5 "done when": Experiment 3 in Chromium's Web Workers, and the heap profile
+
+`e5-many` (`40c22e0`).
+
+- **Browser:** Playwright's Chromium (Chrome for Testing 161.0.8219.4, for `@playwright/test` 1.66.1) was downloaded to `~/.cache/ms-playwright` with the project owner's OK (723 MB, with the headless shell and FFmpeg), shared with B for U1's e2e tests, and deleted the same day once we were both done. Disk: 3.7 GB free afterwards.
+- **How it runs:**
+  - `check-average.html` (new, in the build) opens a bundle from a `webkitdirectory` input, with lazy `File.slice` reads, and averages it through a pool of real engine workers (`createEngineWorker`, 3 here: `hardwareConcurrency − 1` on 4 processors).
+  - `e2e/e5-heap-profile.spec.ts` (needs `SSE_EXP3_BUNDLE`; Chromium on Linux) samples every 50 ms: the resident memory of Chromium's renderer process (from `/proc`; that covers the page, its workers, and the chunk buffers they hold off the JS heap), and the page's JS heap (CDP `Performance.getMetrics`).
+  - It runs selections of 1,000 to 37,818 shapes spread evenly over the indices, then all shapes three times on one pool. It writes JSON, SVG and PNG, and the chart is in `briefs/week-05/e5-heap-profile/` for the PR.
+- **Results** (third run; the three runs agree within a few MiB):
+
+  | Shapes | Time | Read (of 147.7 MiB) | Peak renderer above baseline | Page JS heap | Outlines of the selection |
+  |---|---|---|---|---|---|
+  | 1,000 | 0.25 s | 37.1 MiB | +61 MiB | +1.5 MiB | 4 MiB |
+  | 5,000 | 0.26 s | 146.1 MiB | +134 MiB | +0.5 MiB | 20 MiB |
+  | 10,000 | 0.33 s | 147.1 MiB | +157 MiB | +0.5 MiB | 39 MiB |
+  | 20,000 | 0.52 s | 147.5 MiB | +158 MiB | +0.9 MiB | 78 MiB |
+  | **37,818 (all)** | **0.82 s** | **147.7 MiB** (each chunk once, whole) | **+159 MiB** | +1.6 MiB | 148 MiB |
+  | 37,818 × 3 passes | 2.29 s | 443.2 MiB | +212 MiB | +2.1 MiB | |
+
+- **What it means, honestly:**
+  - The page's heap is flat, because the chunk bytes are moved to the workers.
+  - The renderer's memory follows the bytes read until V8 first collects the finished chunk buffers. Each worker frees them only at its next collection, so the first pass climbs to about +160 MiB, roughly the size of Experiment 3's outlines, which is a coincidence of size.
+  - The three-pass run tells this apart from a leak. After 443 MiB read, the peak was +212 MiB, then memory saw-toothed between +22 and +75 MiB for the rest of the run (median +60 MiB over its second half). Memory is **bounded**, and grows neither with the selection nor with the bytes read. The design's own working set is about 20 MiB: the window of 5 chunks × 4 MiB.
+  - My first assertion, "peak under half the outlines", failed for that reason, so the spec now asserts what was shown:
+    - the page heap stays under 16 MiB;
+    - three passes peak below 0.6 × their bytes read (a leak would be 1×; measured 0.46);
+    - the median after the first collection is under 0.75 × the outlines (measured 60 of 111 MiB).
+  - On a machine short of memory, V8 collects earlier under memory pressure. R1's 4 GB-machine check will show that.
+  - A truly flat peak would need the reads to reuse buffers (a BYOB stream reader into a pool of buffers) instead of allocating one per chunk. That's not needed for Release 1; noted for R1 and the week-10 performance pass.
+- **Browser against Node:** the browser's all-shape average matches Node's (same reference, shape 18,909) to within 5.6e-17, with 307 of 512 points bit-identical. Not all bits match because Chromium 161's V8 and Node 24's V8 give different last bits for `Math.cos`, `sin`, `atan2`, `exp` and `log` (115 to 686 of 4,096 probe values each; `sqrt`, `hypot` and `pow` agree). So "bit-identical" holds within one engine, whatever the pool size, as E5 promises; across engines, expect differences in the last bit, far inside the gate.
+- **Checks:** typecheck and lint clean; 322 unit tests pass with the example data; the whole Chromium e2e suite gives 18 passed and 6 skipped (the real-data ones, apart from this spec run on its own).
+- **E5 is ready for its PR,** after E7 merges (agreed order). PR text, in short:
+  - many sets in one pass;
+  - slot reads in runs, capped at 8;
+  - the sampled mode;
+  - the Experiment 3 profile (attach `briefs/week-05/e5-heap-profile/e5-heap-profile.png`).
