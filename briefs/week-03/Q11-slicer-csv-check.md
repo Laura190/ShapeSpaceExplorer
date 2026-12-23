@@ -32,8 +32,27 @@ The `compSliceGrouping` in this repository gives the right counts as it stands. 
 That copy ran in the client's own MATLAB R2024a for the golden file and counted all 7,845 shapes. So the fault was in the copy of the code that produced the first run, not in the code in this repository.
 
 **Asked of the client:**
-1. **The change:** a diff, or the file before and after the fix, and where that copy came from. *Still open.*
+1. **The change:** a diff, or the file before and after the fix, and where that copy came from. *Answered 2026-12-23* (below).
 2. ~~**`groups.mat`**~~ **Received 2026-12-23** (see below).
+
+### The client's answer (2026-12-23): lines 514-527 commented out
+
+The client's copy **came from pulling the repository**. The fix was to **comment out lines 514-527 of `SpaceSlicer.m`**.
+
+In every published copy, those lines are not extra code:
+
+| Copy | Commit | Lines 514-527 |
+|---|---|---|
+| Fork `master` | `36cbfe1` | 514 `end` of `compSliceGrouping`; 515-519 blank; 520-527 the start of `plotFigureGrid` (`function [h, p] = plotFigureGrid(…)`, `figure`, `h=gcf`, …, `p(idx)=[];`) |
+| Fork `python-port`, `shape_set` | `23d41c0`, `146b16e` | the same |
+| Canonical `cmcb-warwick` `master`, `pr-7` | `5a01eef`, `04d6eed` | the same |
+
+Commenting out those lines in a published copy would remove the end of `compSliceGrouping` and the header of `plotFigureGrid`. MATLAB would then refuse the file, or fail on undefined `x_slices`. It would not change the counts. So **the client's copy had about 14 lines inside `compSliceGrouping` that no published version has**, most likely an uncommitted local edit in their clone. They would sit between `idx(proj>bounds(i))=i; end` and the function's `end`, where they could reset `idx` for every shape above the midpoint of the projection.
+
+**Conclusion:**
+- **The repository's code is correct.** No upstream report is needed and no MATLAB code changes.
+- **The first run's 928 came from a local modification.** The re-run, with those lines commented out, is the right reference. That is also the evidence: its counts equal the golden file's, which ran the published function.
+- **Optional, to close the record:** the commented-out lines themselves (a copy of lines 510-530 of their file), or `git status` and `git diff 4-Shape_Averaging/SpaceSlicer.m` in their clone. Not needed for U3.
 
 ### `groups.mat` (received 2026-12-23)
 
