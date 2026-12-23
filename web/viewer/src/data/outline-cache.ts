@@ -365,6 +365,11 @@ interface ShapesLayer {
   chunks: { id: number; count: number; outlines: { path: string } }[];
 }
 
+/** The parts of a parsed manifest that {@link readOutlineLayout} needs. */
+export interface OutlineManifest {
+  layers: { points: { files: Record<string, { path: string }> }; [key: string]: unknown };
+}
+
 /**
  * Builds an {@link OutlineCache} for a bundle: reads `points/chunk.u16` and `points/slot.u16` (a few
  * hundred KB at most) and the chunk list from the manifest.
@@ -374,16 +379,33 @@ interface ShapesLayer {
  * @param options - Cache options.
  * @param signal - Cancels the two reads.
  * @returns The cache, empty.
- * @throws `Error` if the bundle has no shapes layer, or its chunk ids are not 0 … n − 1.
- * @throws {@link BundleError} if the chunk and slot tables do not have one entry per outline, or
- * put a shape in a chunk or slot that does not exist.
+ * @throws What {@link readOutlineLayout} throws.
  */
 export async function openOutlineCache(
   source: DataSource,
-  manifest: { layers: { points: { files: Record<string, { path: string }> }; [key: string]: unknown } },
+  manifest: OutlineManifest,
   options?: OutlineCacheOptions,
   signal?: AbortSignal,
 ): Promise<OutlineCache> {
+  return new OutlineCache(source, await readOutlineLayout(source, manifest, signal), options);
+}
+
+/**
+ * Where every shape's outline is: reads `points/chunk.u16` and `points/slot.u16` and the chunk list
+ * from the manifest, and checks them. The outline cache and E5's streaming reducer both use it.
+ *
+ * @param source - The bundle.
+ * @param manifest - Its parsed manifest; must have a shapes layer.
+ * @param signal - Cancels the two reads.
+ * @returns The layout.
+ * @throws `Error` if the bundle has no shapes layer, or its chunk ids are not 0 … n − 1.
+ * @throws {@link BundleError} if the chunk and slot tables do not have one entry per outline, or
+ * put a shape in a chunk or slot that does not exist.
+ *
+ * Split out of `openOutlineCache` by Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-23
+ * (ticket E5); unchanged otherwise.
+ */
+export async function readOutlineLayout(source: DataSource, manifest: OutlineManifest, signal?: AbortSignal): Promise<OutlineLayout> {
   const shapes = manifest.layers.shapes as ShapesLayer | undefined;
   if (shapes === undefined) throw new Error('This bundle has no outlines (no shapes layer)');
   const chunks = shapes.chunks.map((c, k) => {
@@ -412,5 +434,5 @@ export async function openOutlineCache(
       throw new BundleError(`${slotPath} puts shape ${i} in slot ${slotOf[i]} of chunk ${chunkOf[i]}, which holds ${chunk.count} outlines.`);
     }
   }
-  return new OutlineCache(source, { chunks, chunkOf, slotOf, pointsPerOutline: shapes.points_per_outline }, options);
+  return { chunks, chunkOf, slotOf, pointsPerOutline: shapes.points_per_outline };
 }
