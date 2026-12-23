@@ -51,9 +51,10 @@ export type Averager = (sets: readonly AverageSet[], signal?: AbortSignal) => Pr
  * @param source - The bundle, or anything holding the outlines `layout` points to.
  * @param layout - Where each shape's outline is.
  * @param options - Passed to each `streamShapeMean` call (window, read rule); not the signal.
+ * No `sample`: the gate is for exact means (A's review of 62c76a3).
  * @returns The averager.
  */
-export function perSetAverager(pool: WorkerPool, source: DataSource, layout: OutlineLayout, options: Omit<StreamOptions, 'signal' | 'onProgress'> = {}): Averager {
+export function perSetAverager(pool: WorkerPool, source: DataSource, layout: OutlineLayout, options: Omit<StreamOptions, 'signal' | 'onProgress' | 'sample'> = {}): Averager {
   return async (sets, signal) => {
     const means: ComplexArray[] = [];
     for (const set of sets) {
@@ -79,9 +80,10 @@ export function perSetAverager(pool: WorkerPool, source: DataSource, layout: Out
  * @param source - The bundle, or anything holding the outlines `layout` points to.
  * @param layout - Where each shape's outline is.
  * @param options - Passed to `streamShapeMeans` (window, read rule); not the signal.
+ * No `sample`: the gate is for exact means (A's review of 62c76a3).
  * @returns The averager.
  */
-export function onePassAverager(pool: WorkerPool, source: DataSource, layout: OutlineLayout, options: Omit<StreamOptions, 'signal' | 'onProgress'> = {}): Averager {
+export function onePassAverager(pool: WorkerPool, source: DataSource, layout: OutlineLayout, options: Omit<StreamOptions, 'signal' | 'onProgress' | 'sample'> = {}): Averager {
   return async (sets, signal) => {
     const references = new Map<number, ComplexArray>();
     const work = sets.flatMap((set, k) => (set.indices.length === 0 ? [] : [{ set, k }]));
