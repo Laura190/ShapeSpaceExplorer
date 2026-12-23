@@ -33,6 +33,8 @@ export class FsSource implements DataSource {
     try {
       const s = await stat(full);
       if (!s.isFile()) throw new FileNotFoundError(path);
+      // Two calls can stat the same file at once; the first to finish sets the size, and the other
+      // returns it too, so every caller sees one size per path (A's review of #66).
       const measured = this.sizes.get(path) ?? s.size;
       this.sizes.set(path, measured);
       return measured;

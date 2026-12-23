@@ -6,7 +6,7 @@
  */
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { readPoints } from './bundle';
+import { BundleError, readPoints } from './bundle';
 import { openFsBundle } from './fs-source.node';
 import { OutlineCache, openOutlineCache, type OutlineLayout } from './outline-cache';
 import { FileNotFoundError, type DataSource } from './source';
@@ -304,20 +304,53 @@ describe('OutlineCache cancellation', () => {
   });
 });
 
-describe('openOutlineCache', () => {
-  it('reads the chunk and slot tables and the chunk list from the bundle', async () => {
-    const bundle = makeBundle(2, 8);
-    bundle.files.set('points/chunk.u16', bundle.chunkOf.buffer);
-    bundle.files.set('points/slot.u16', bundle.slotOf.buffer);
-    const manifest = {
-      layers: {
-        points: { files: { chunk: { path: 'points/chunk.u16' }, slot: { path: 'points/slot.u16' } } },
-        shapes: {
-          points_per_outline: POINTS,
-          chunks: [0, 1].map((id) => ({ id, count: 8, outlines: { path: `shapes/chunk-${id}.f32` } })),
-        },
+/** A two-chunk bundle with its chunk and slot tables, and a manifest that lists them. */
+function bundleWithTables(chunkOf?: Uint16Array, slotOf?: Uint16Array) {
+  const bundle = makeBundle(2, 8);
+  bundle.files.set('points/chunk.u16', (chunkOf ?? bundle.chunkOf).buffer as ArrayBuffer);
+  bundle.files.set('points/slot.u16', (slotOf ?? bundle.slotOf).buffer as ArrayBuffer);
+  const manifest = {
+    layers: {
+      points: { files: { chunk: { path: 'points/chunk.u16' }, slot: { path: 'points/slot.u16' } } },
+      shapes: {
+        points_per_outline: POINTS,
+        chunks: [0, 1].map((id) => ({ id, count: 8, outlines: { path: `shapes/chunk-${id}.f32` } })),
       },
+    },
+  };
+  return { bundle, manifest };
+}
+
+describe('openOutlineCache', () => {
+  // Added 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5) as B: A's review of #66, points 1 and 2.
+  it('refuses chunk and slot tables that do not fit the chunks, as a fault of the bundle', async () => {
+    const { bundle } = bundleWithTables();
+    const open = (chunkOf: Uint16Array, slotOf: Uint16Array) => {
+      const { bundle: b, manifest } = bundleWithTables(chunkOf, slotOf);
+      return openOutlineCache(new FakeSource(b.files), manifest);
     };
+    const edited = (table: Uint16Array, at: number, value: number): Uint16Array => {
+      const copy = table.slice();
+      copy[at] = value;
+      return copy;
+    };
+    // One entry short.
+    await expect(open(bundle.chunkOf.slice(0, 15), bundle.slotOf)).rejects.toThrow(BundleError);
+    await expect(open(bundle.chunkOf, bundle.slotOf.slice(0, 15))).rejects.toThrow(
+      'The manifest\'s chunks hold 16 outlines, but points/chunk.u16 has 16 entries and points/slot.u16 has 15.',
+    );
+    // A chunk that does not exist, and a slot past the end of its chunk (the last shape's).
+    await expect(open(edited(bundle.chunkOf, 15, 2), bundle.slotOf)).rejects.toThrow(
+      'points/chunk.u16 puts shape 15 in chunk 2, but the bundle has 2 chunks.',
+    );
+    await expect(open(bundle.chunkOf, edited(bundle.slotOf, 15, 8))).rejects.toThrow(
+      'points/slot.u16 puts shape 15 in slot 8 of chunk 1, which holds 8 outlines.',
+    );
+    await expect(open(bundle.chunkOf, edited(bundle.slotOf, 15, 8))).rejects.toBeInstanceOf(BundleError);
+  });
+
+  it('reads the chunk and slot tables and the chunk list from the bundle', async () => {
+    const { bundle, manifest } = bundleWithTables();
     const cache = await openOutlineCache(new FakeSource(bundle.files), manifest);
     expect(Array.from((await cache.get([9])).get(9)!)).toEqual(valuesOf(9).map(Math.fround));
     await expect(openOutlineCache(new FakeSource(bundle.files), { layers: { points: manifest.layers.points } })).rejects.toThrow(

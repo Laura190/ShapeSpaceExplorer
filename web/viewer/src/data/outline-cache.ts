@@ -24,6 +24,7 @@
  * @packageDocumentation
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-23 (ticket E2).
  */
+import { BundleError } from './bundle';
 import type { DataSource } from './source';
 
 /** Where one chunk's outlines are. */
@@ -244,12 +245,6 @@ export class OutlineCache {
   private planReads(chunkId: number, shapes: number[]): Read[] {
     const chunk = this.layout.chunks[chunkId];
     if (chunk === undefined) throw new RangeError(`The bundle has no chunk ${chunkId}`);
-    for (const shape of shapes) {
-      const slot = this.layout.slotOf[shape];
-      if (!Number.isInteger(slot) || slot < 0 || slot >= chunk.count) {
-        throw new RangeError(`Invalid slot ${slot} for shape ${shape} in chunk ${chunkId}`);
-      }
-    }
     const threshold = (this.wholeChunkPer1024 * chunk.count) / 1024;
     if (shapes.length >= threshold) {
       return [
@@ -380,6 +375,8 @@ interface ShapesLayer {
  * @param signal - Cancels the two reads.
  * @returns The cache, empty.
  * @throws `Error` if the bundle has no shapes layer, or its chunk ids are not 0 … n − 1.
+ * @throws {@link BundleError} if the chunk and slot tables do not have one entry per outline, or
+ * put a shape in a chunk or slot that does not exist.
  */
 export async function openOutlineCache(
   source: DataSource,
@@ -397,9 +394,23 @@ export async function openOutlineCache(
   const [chunkOf, slotOf] = await Promise.all(
     ['chunk', 'slot'].map(async (name) => new Uint16Array(await source.readFile(files[name].path, signal))),
   );
+  // Checked once here, over every shape, so get() never meets a bad table half-way through its
+  // reads, and a bad table is reported as the bundle's fault (A's review of #66, point 2).
   const shapeCount = chunks.reduce((total, chunk) => total + chunk.count, 0);
+  const [chunkPath, slotPath] = [files.chunk.path, files.slot.path];
   if (chunkOf.length !== shapeCount || slotOf.length !== shapeCount) {
-    throw new Error(`Expected ${shapeCount} entries in each outline table, but chunk has ${chunkOf.length} and slot has ${slotOf.length}`);
+    throw new BundleError(
+      `The manifest's chunks hold ${shapeCount} outlines, but ${chunkPath} has ${chunkOf.length} entries and ${slotPath} has ${slotOf.length}.`,
+    );
+  }
+  for (let i = 0; i < shapeCount; i++) {
+    const chunk = chunks[chunkOf[i]] as { count: number } | undefined;
+    if (chunk === undefined) {
+      throw new BundleError(`${chunkPath} puts shape ${i} in chunk ${chunkOf[i]}, but the bundle has ${chunks.length} chunks.`);
+    }
+    if (slotOf[i] >= chunk.count) {
+      throw new BundleError(`${slotPath} puts shape ${i} in slot ${slotOf[i]} of chunk ${chunkOf[i]}, which holds ${chunk.count} outlines.`);
+    }
   }
   return new OutlineCache(source, { chunks, chunkOf, slotOf, pointsPerOutline: shapes.points_per_outline }, options);
 }
