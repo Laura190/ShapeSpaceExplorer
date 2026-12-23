@@ -179,17 +179,43 @@ Two runs each. Progress is reported about every 4 million distances, and cancell
 
 Checks: typecheck and lint clean; 107 unit tests pass and 1 is skipped (the golden fixture against the full example data, which isn't here); e2e under `CI=1`: 36 passed, 6 skipped.
 
+## 2. Chunk read times for X0 (branch `x0-chunk-reads`, PR #51, merged)
+
+- `src/check/chunk-reads.ts` and `e2e/chunk-reads.spec.ts` time whole-chunk and single-slot reads on C's three variant bundles (chunk sizes 512, 1,024, 2,048), through `check-folder.html`, in the three engines. They skip without C's chunk lists.
+- Results and method are in `briefs/week-03/B-chunk-read-times.md`. In short, with a warm cache: one 4 MiB chunk takes 3-5 ms in Chromium, 6-12 in Firefox and 11-21 in WebKit. Single slots beat whole chunks below about 500-1,500 shapes.
+- **X0 decision 3 (A):** keep 1,024 shapes per chunk; E2 and E5 choose slots or whole chunks per chunk. C deletes the variant bundles.
+- A approved #51. Its optional point (put `window.chunkReads` behind a URL flag) is not done yet.
+
+## 5. E2 outline cache (branch `e2-outline-cache`, not yet a PR)
+
+- **E2 moved from A to me** on 2026-12-23 (plan E2 row and §9.1, A's commit `e8ead77`). Started in week 3; it finishes in week 4, as the plan says.
+- `src/data/outline-cache.ts`, on A's E1 `DataSource`:
+  - an LRU cache of per-shape outlines with a byte budget (default 64 MiB); a display cache only (G4);
+  - per chunk, single slots or the whole chunk, switching at 32 needed outlines per 1,024-shape chunk. That is the per-chunk form of the 500-1,500-shape break-even: a 4 MiB chunk read cost as much as 12-45 slot reads;
+  - a shape being read is never read twice;
+  - a read is aborted only when every request waiting on it has cancelled;
+  - at most 4 reads at once, and queued reads are dropped on cancel.
+- 20 unit tests: eviction order, budget, cancellation, deduplication and the slot-or-chunk switch. One runs on the real Experiment 3 bundle through `FsSource` and skips without it. They passed 10 runs of 10, and two deliberately broken versions of the cache each failed a test.
+- Committed as `28e55d0` on top of E1's `f2f1bb1`. #48 has now merged, and the data files did not change between `f2f1bb1` and the merge, so the branch needs only an update from `master`.
+- **Week 4, as the project owner decided on 2026-12-23:** update the branch and open the PR. Also fix finding 1 of my #48 review (`briefs/week-03/B-reviews.md`): in the browser, a file that got shorter after opening gives `RangeError`, where it should give `FolderReadError` as `FsSource` does. Add a case for it to the shared suite in `source.test.ts` (A's request).
+
 ## Other tasks (state on 2026-12-23)
 
-- **2. Chunk read times for X0: not started, blocked.** C's C4 variant bundles (chunk sizes 512, 1,024, 2,048) and their chunk lists are not in `sse_example_data/bundles/` yet; only `exp1` and `exp3` are there. Once they are, run `readRange` through `check-folder.html` in the three engines, then delete the variants.
+- **2. Chunk read times for X0: done** (section 2).
 - **3. X0:** a meeting, to attend with the check page and L1 demo in each engine. Needs H1 (A) for the real-browser part.
-- **5. E2 (outline cache): not started.** It waits for A's E1 interface, which isn't written yet.
+- **4. E6: done** (section 4); #44 and its review follow-up #59 merged into `e3-followup`, which merged as #43.
+- **5. E2 (outline cache): started**, finishing in week 4 (section 5).
+- **Reviews:** A's #48 (E1), approved; `briefs/week-03/B-reviews.md`.
 
-## Branches (local only; the project owner pushes)
+## Branches (the project owner pushes)
 
-| Branch | From | What | PR |
-|---|---|---|---|
-| `e3-followup` | `master` `5e65fc0` (rebased) | E3 follow-up, pool change, this log | PR "E3 follow-up", first |
-| `e6-reference-rules` | `e3-followup` | E6 | PR "E6", after the E3 follow-up merges |
+*Updated 2026-12-23.*
+
+| Branch | What | State |
+|---|---|---|
+| `e3-followup` | E3 follow-up, E6 (#44), E6 review fixes (#59), this log | Merged to `master` as #43 |
+| `x0-chunk-reads` | Chunk read times | Merged as #51 |
+| `b-week3-reviews` | My review of #48, and this log's end-of-week update | To push; PR to `master` |
+| `e2-outline-cache` | E2 | Local; PR in week 4, after an update from `master` |
 
 **Before closing the session:** delete the Playwright browsers and the npm cache from the scratchpad (about 1.2 GB).
