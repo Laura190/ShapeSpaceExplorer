@@ -37,7 +37,7 @@ That copy ran in the client's own MATLAB R2024a for the golden file and counted 
 
 ### The client's answer (2026-12-23): reported lines 514-527
 
-The client reported that their copy had additional lines this was fixed by a fresh pull
+The client reported that their copy had additional lines; they said that a fresh pull fixed the issue.
 
 In every published copy, those lines are not extra code:
 
