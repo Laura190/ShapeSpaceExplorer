@@ -222,3 +222,16 @@ The project owner asked through B ("auto fix and review both"). Under the standi
   - the dialog's accessibility.
 - **Two notes for B, needing no change:** "Forget" is disabled after Save then Apply; colour=group with no groups left.
 - **Checks:** 357 tests pass and 5 skip without the data; typecheck, lint and build clean. e2e was not run locally; CI covers the Scatter change.
+
+## 2026-12-23, the oxlint switch (branch `f2-oxlint`, `c5208ff`, from master `2f071d6`)
+
+- `.oxlintrc.json` lists exactly the 92 rules ESLint ran (`@eslint/js` recommended plus `recommendedTypeChecked`), taken from the installed configs with a script:
+  - 91 map, 23 of them type-aware; typescript-eslint's three extension rules become oxlint's base rules;
+  - `no-octal` is missing from oxlint, which loses nothing (a syntax error in ES modules);
+  - no category is on, so new oxlint releases add no rules by themselves;
+  - `.js` and `.mjs` files get no type-aware rules.
+- TypeScript 7.1.2; `@types/node` kept at 24 (`.nvmrc`), and `dependabot.yml` ignores its major updates.
+- The licence report: 135 packages, all allowed. The two BlueOak exceptions (ESLint only) are removed.
+- Docs: `web/README.md`, the ajv note in `BUNDLE_FORMAT.md`, and the `vite.config.ts` comment reworded (the viewer is served; it's the data that's opened from a folder).
+- **Checks:** tsc 7 clean; lint clean, and a planted file was caught on every line, type-aware rules included; 364 unit tests pass with the data (357 + 7 skipped without); build clean; licence report, tools pytest (45) and file sizes pass.
+- **Pushed `f2-oxlint`** at the project owner's request. Auto mode's classifier blocked `gh pr create` twice, once with "Closes #56" in the body and once without. So the PR and the closing of #56 wait for the project owner.
