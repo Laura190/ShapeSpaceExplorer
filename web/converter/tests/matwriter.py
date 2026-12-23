@@ -9,7 +9,10 @@ object references into ``#refs#``. Values are given in MATLAB orientation:
 
 * ``np.ndarray`` (numeric, bool or complex) -> a MATLAB array (at least 2-D);
 * :class:`Cell` -> a cell array;
-* :class:`StructArray` -> a 1 x n struct array; ``dict`` -> a scalar struct.
+* :class:`StructArray` -> a 1 x n struct array; ``dict`` -> a scalar struct;
+* ``str`` -> a 1 x n ``char`` array (v7.3: ``uint16`` codes with ``MATLAB_int_decode`` 2, as
+  MATLAB writes them; added 2026-12-23 by Claude, Opus 5.5, ``claude-opus-5-5``, as C, for
+  ``groups.mat``).
 """
 
 from __future__ import annotations
@@ -130,6 +133,16 @@ class _V73Writer:
             for field, items in value.fields.items():
                 refs = np.array([[self.ref_to(item)] for item in items], dtype=h5py.ref_dtype)
                 g.create_dataset(field, data=refs)  # MATLAB 1 x n appears as (n, 1)
+        elif isinstance(value, str):
+            # MATLAB 1 x n, in UTF-16 code units (a character outside the BMP takes two)
+            codes = np.frombuffer(value.encode("utf-16-le"), dtype="<u2").astype(np.uint16)[None, :]
+            if codes.size == 0:
+                ds = parent.create_dataset(name, data=np.array([0, 0], dtype=np.uint64))
+                ds.attrs["MATLAB_empty"] = np.uint8(1)
+            else:
+                ds = parent.create_dataset(name, data=codes.T)
+                ds.attrs["MATLAB_int_decode"] = np.int32(2)
+            ds.attrs["MATLAB_class"] = np.bytes_("char")
         elif isinstance(value, dict):
             g = parent.create_group(name)
             g.attrs["MATLAB_class"] = np.bytes_("struct")

@@ -245,7 +245,11 @@ class V73File(MatFile):
         if cls == "logical":
             return data.astype(bool)
         if cls == "char":
-            return "".join(chr(c) for c in data.ravel(order="F"))
+            # MATLAB char is UTF-16 code units: a character outside the BMP is two of them.
+            # surrogatepass keeps a lone surrogate as it is instead of failing (fixed 2026-12-23
+            # by Claude, Opus 5.5, as C, from Copilot's review of #71).
+            units = np.asarray(data.ravel(order="F"), dtype="<u2")
+            return units.tobytes().decode("utf-16-le", errors="surrogatepass")
         return data
 
     def _node(self, f: h5py.File, path: str) -> h5py.HLObject:
