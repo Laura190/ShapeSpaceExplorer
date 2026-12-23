@@ -17,6 +17,8 @@ export default defineConfig({
         'check-workers': 'check-workers.html',
         // A's drawing check (week 4, X0 decision 2), for the client's integrated-graphics laptop.
         'check-scatter': 'check-scatter.html',
+        // A's averaging check (E5): an exact average over a whole bundle in real workers.
+        'check-average': 'check-average.html',
       },
     },
   },
