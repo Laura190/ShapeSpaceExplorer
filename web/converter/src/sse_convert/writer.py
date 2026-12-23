@@ -319,14 +319,19 @@ def convert(folder: str | Path, out: str | Path, options: Options) -> dict[str, 
             "layers": manifest_layers,
         }
 
-        with _Stage("checks (BUNDLE_FORMAT §11)"):
+        with _Stage("checks (BUNDLE_FORMAT section 11)"):
             problems = check_bundle(tmp, manifest, verify_hashes=False)
         if problems:
             raise BundleError("the bundle fails its checks:\n  " + "\n  ".join(problems))
         write_manifest(tmp, manifest)
     except BaseException:
+        # The cleanup only logs: its own failure must not replace the error that stopped the
+        # run (Ctrl-C's exit 130, or a bug's traceback; A's review of #72).
         log.info("removing %s: the conversion did not finish", tmp.name)
-        _discard(tmp, out)
+        try:
+            _discard(tmp, out)
+        except Exception as exc:
+            log.warning("could not remove %s (%s); the next run clears it", tmp.name, exc)
         raise
     _swap_in(tmp, out)
     log.info(
@@ -395,7 +400,13 @@ def _prepare_tmp(out: Path) -> Path:
         if tmp.exists():
             raise ConvertError(f"cannot clear {tmp}; close any program using it and try again")
     tmp.mkdir(parents=True)
-    (tmp / MARKER).write_text("sse-convert is writing this folder\n")
+    try:
+        (tmp / MARKER).write_text("sse-convert is writing this folder\n")
+    except BaseException:
+        # Without its marker, the next run would refuse this folder as not ours (A's review
+        # of #72: a full disk here). It is empty apart from a partial marker, so remove it.
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise
     return tmp
 
 

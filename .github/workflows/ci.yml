@@ -73,12 +73,14 @@ jobs:
         if: runner.os == 'Linux'
         run: pytest ../tools
       # P1 groundwork (week 4): install the converter as a user would, with pipx, into an
-      # environment of its own. That environment gets pyproject.toml's minimum versions resolved
-      # from PyPI, not requirements-dev.txt's pins. Then run the installed command: --version, a
-      # conversion of the synthetic folder with its groups.mat, the bundle's own checks, and one
-      # user mistake, which must give a plain line, not a traceback. It is called by its full path,
-      # because the development environment above has an `sse-convert` on PATH too. Added by
-      # Claude (Opus 5.5, claude-opus-5-5), working as C, 2026-12-23.
+      # environment of its own. pip resolves pyproject.toml's dependencies there to the newest
+      # releases that meet its minimums, not requirements-dev.txt's pins, as a user would get. So
+      # this step can go red when h5py, numpy, scipy or scikit-image makes a release, with no change
+      # on our side; that is intended (we hear about it before users do). Then run the installed
+      # command: --version, a conversion of the synthetic folder with its groups.mat, the bundle's
+      # own checks, and one user mistake, which must give a plain line, not a traceback. It is
+      # called by its full path, because the development environment above has an `sse-convert` on
+      # PATH too. Added by Claude (Opus 5.5, claude-opus-5-5), working as C, 2026-12-23.
       - name: Install with pipx, as a user would
         if: matrix.python == ''
         run: |

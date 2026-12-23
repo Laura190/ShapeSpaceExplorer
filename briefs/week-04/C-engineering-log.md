@@ -62,7 +62,7 @@
   - a bug keeps its traceback.
   A real full disk needs a small file system (root), so it is simulated.
 - **CI** (`python` job, the three 3.12 jobs):
-  - `pipx install --python <setup-python's python> .`, so the installed environment gets pyproject's minimums from PyPI, not the pins;
+  - `pipx install --python <setup-python's python> .`, so pip resolves the dependencies to the newest releases that meet pyproject's minimums, not the pins (*corrected after A's review: I first wrote "the minimum versions"*). So this step can go red when a dependency makes a release, with no change of ours;
   - then the installed `sse-convert`, by its full path (the dev environment has one on PATH too): `--version`; a conversion of `tests/make_synthetic_folder.py`'s folder with its `groups.mat` (`--groups-mat`); `check`; and one mistake, which must exit 1 with "no such folder" and no traceback.
   The step's script ran locally against a pipx install of this branch and passed. Not yet run on GitHub: Windows (`cygpath` for the pipx bin folder) and macOS are untested until the PR runs.
 - **Guide outline:** `web/converter/docs/guide-outline.md`, headings and notes for P3, including the pipx and `--force` findings.
@@ -88,3 +88,15 @@ Copilot's three inline points are the same as A's items 1, 2 and 4. All were che
   - `--groups-mat` before the folders now gets a note on how to write it, after argparse's error.
   - The writer names repeated names instead of printing a Python list, and says when a name is empty.
 - Local run, Python 3.12, data present (real-data tests ran): **262 passed, 3 skipped** (Windows-only). ruff clean.
+
+### A's review of #72 (approve after 1-4), on `c7-pipx` after merging #71's fixes
+1. **Disk-full wording.** "The unfinished bundle was removed" was printed for every command, also `inspect --json` and `model --json`, which remove nothing. Now it is neutral; `convert`'s own log line already says it removes `<out>.tmp`. **And** `_prepare_tmp` wrote the marker outside any cleanup, so a full disk there left a `.tmp` without its marker, and the next run refused it as "not left by sse-convert". Now the `.tmp` is removed if the marker cannot be written.
+2. **Cleanup could replace the error.** `_discard` lets an `OSError` from `rmtree` through, so after Ctrl-C the exit code could become 1, and after a bug the traceback was lost. The cleanup now only logs a warning.
+3. **Wrong order.** `convert nowhere out --groups-mat` said "nowhere/groups.mat: no such file. Make it with MATLAB's group set-up", because the groups were read while building the options. `_run_convert` now checks the folder first, as `_run_model` does.
+4. **Wording.** pipx gets the newest releases that meet pyproject's minimums, not the minimums (ci.yml comment, this log, PR text). The step can go red on a dependency release with no change of ours; that is intended.
+- Nits:
+  - `.gitignore`: `web/converter/build/`, not a bare `build/`.
+  - The `checks (BUNDLE_FORMAT §11)` stage is now "section 11": the Windows console showed "�11". No other printed message has a `§`.
+  - Output to a console that cannot show a character (a non-Latin group name on a Windows code page) now gets a `\x..` stand-in instead of an encoding error (`reconfigure(errors="backslashreplace")`).
+  - CI tests `pipx install .`, not the git URL; the URL was tested by hand on 2026-12-23. An h5py open failure still prints h5py's text without the file name (not new). Both are left as they are.
+- Tests: 3 new in `test_cli_errors.py` (full disk at the marker leaves nothing; a failed cleanup keeps exit 130; a wrong folder is named before its `groups.mat`).

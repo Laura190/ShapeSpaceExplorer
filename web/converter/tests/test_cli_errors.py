@@ -96,8 +96,8 @@ def stop_in_first_layer(monkeypatch, exc: BaseException) -> None:
         (
             OSError(errno.ENOSPC, "No space left on device", "score.f64"),
             1,
-            "ERROR the disk is full (score.f64). The unfinished bundle was removed; free some "
-            "space, or write the bundle to another disk, and run again",
+            "ERROR the disk is full (score.f64). Free some space, or write to another disk, "
+            "and run again",
         ),
         (KeyboardInterrupt(), 130, "Stopped."),
     ],
@@ -121,7 +121,10 @@ def test_stopped_run_removes_its_tmp_and_keeps_the_old_bundle(
 def test_failed_first_run_leaves_nothing(synthetic, outdir, capsys, monkeypatch):
     stop_in_first_layer(monkeypatch, OSError(errno.ENOSPC, "No space left on device"))
     assert convert(synthetic.folder, outdir / "out") == 1
-    assert last_line(capsys).startswith("ERROR the disk is full. The unfinished bundle")
+    assert (
+        last_line(capsys)
+        == "ERROR the disk is full. Free some space, or write to another disk, and run again"
+    )
     assert list(outdir.iterdir()) == []
 
 
@@ -131,3 +134,41 @@ def test_other_errors_keep_their_traceback(synthetic, outdir, monkeypatch):
     with pytest.raises(RuntimeError, match="a bug"):
         convert(synthetic.folder, outdir / "out")
     assert list(outdir.iterdir()) == []
+
+
+# A's review of #72 (2026-12-23).
+
+
+def test_full_disk_while_writing_the_marker_leaves_nothing(synthetic, outdir, capsys, monkeypatch):
+    """A .tmp without its marker would make the next run refuse it as not ours."""
+    real = Path.write_text
+
+    def write_text(self, *args, **kwargs):
+        if self.name == writer.MARKER:
+            raise OSError(errno.ENOSPC, "No space left on device", str(self))
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "write_text", write_text)
+    assert convert(synthetic.folder, outdir / "out") == 1
+    assert last_line(capsys).startswith("ERROR the disk is full")
+    assert list(outdir.iterdir()) == []
+
+
+def test_a_failed_cleanup_does_not_replace_the_error(synthetic, outdir, capsys, monkeypatch):
+    """Ctrl-C stays exit 130 even when removing the .tmp fails too."""
+    stop_in_first_layer(monkeypatch, KeyboardInterrupt())
+
+    def discard(*args):
+        raise OSError(errno.EACCES, "Permission denied")
+
+    monkeypatch.setattr(writer, "_discard", discard)
+    assert convert(synthetic.folder, outdir / "out") == 130
+    out = capsys.readouterr().out
+    assert "WARNING could not remove out.tmp" in out
+    assert out.strip().splitlines()[-1] == "Stopped."
+
+
+def test_a_wrong_folder_is_named_before_its_groups_mat(tmp_path, capsys):
+    args = ["convert", str(tmp_path / "nope"), str(tmp_path / "out"), *DATASET, *LICENCE]
+    assert main([*args, "--groups-mat"]) == 1
+    assert last_line(capsys) == f"ERROR {tmp_path / 'nope'}: no such folder"

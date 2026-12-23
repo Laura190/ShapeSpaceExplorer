@@ -108,6 +108,9 @@ def _run_convert(args: argparse.Namespace) -> int:
         if v is not None
     }
     try:
+        # The folder first: a wrong folder must not be reported as a missing groups.mat in it
+        # (A's review of #72).
+        check_analysis_folder(args.folder)
         options = Options(
             dataset=dataset,
             calibration=calibration,
@@ -243,10 +246,7 @@ def describe_os_error(exc: OSError) -> str:
     """
     where = f" ({exc.filename})" if exc.filename else ""
     if exc.errno in (errno.ENOSPC, getattr(errno, "EDQUOT", errno.ENOSPC)):
-        return (
-            f"the disk is full{where}. The unfinished bundle was removed; free some space, or "
-            "write the bundle to another disk, and run again"
-        )
+        return f"the disk is full{where}. Free some space, or write to another disk, and run again"
     if exc.errno in (errno.EACCES, errno.EPERM):
         return (
             f"permission denied{where}. Choose an output folder you can write to, and check "
@@ -269,6 +269,11 @@ def main(argv: list[str] | None = None) -> int:
     :param argv: the arguments, without the program name; ``sys.argv[1:]`` by default.
     :returns: the exit code: 0 success, 1 refused or failed, 2 bad usage, 130 stopped.
     """
+    # A Windows console's code page cannot show every character (a group name in another
+    # script, or an emoji): show a stand-in rather than fail (A's review of #72).
+    reconfigure = getattr(sys.stdout, "reconfigure", None)
+    if reconfigure is not None:
+        reconfigure(errors="backslashreplace")
     try:
         return _main(argv)
     except KeyboardInterrupt:
