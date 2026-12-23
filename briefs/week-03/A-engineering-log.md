@@ -8,6 +8,8 @@
 | Date | Change | Decided by | Documents edited |
 |---|---|---|---|
 | 2026-12-22 | **Docs on `github-pages` 232 and Ruby 3.3.** `docs/Gemfile` pinned `"->227"`, which bundler rejects, so the docs could not be built outside GitHub's legacy Pages builder. 227's `liquid` 4.0.3 also fails on Ruby 3.2 and later, and Ruby 3.0 and 3.1 are end-of-life (the project owner pointed out 3.1's). 232 is the release GitHub Pages builds with. Built both locally: the same 12 pages and links; only the generator tag differs. | A; Ruby version: project owner | None (repository files: `docs/Gemfile`, `docs/Gemfile.lock`) |
+| 2026-12-23 | **X0 decision 6 recommendation changed: exact medoid up to Experiment 3's size; sampled "approximate" only above about 40,000 shapes**, instead of the plan's 20,000 (§9.3, Q12). B measured the exact medoid of all 37,818 Experiment 3 shapes at 2.8-3.1 s in a worker in all three engines, which is acceptable with a progress bar and cancel. Pending the client's agreement at X0; the plan is edited after X0. | A (proposal), from B's measurement; the client decides at X0 | X0 paper |
+| 2026-12-23 | **X0 decision 3: keep chunk size 1,024, and read per chunk either single outlines or the whole chunk** (B's read times: all outlines in 0.1-0.2 s at any size; single outlines faster below about 500-1,500 shapes). E2 and E5 take the per-chunk rule; no format change. | A, from B's and C's measurements; the client decides at X0 | X0 paper |
 | 2026-12-22 | **Plan §9.1 weeks 3-5 and E2's owner** follow the week-2 review: B does E6 in week 3 and E2 if time allows; A does H1, X0, E1 and starts E4. | Week-2 review; confirmed by A as brief A asks | Implementation plan (header, E2 row, §9.1) |
 
 ## Done
@@ -24,7 +26,7 @@
     - the page made 4 requests (its HTML, two scripts, one stylesheet) and **none** after the folder was opened; none went to another host and none had a body.
   - **Live site:** checked on day 3 (below).
 - **CI gap 4 (`1f14263`, branch `ci-dependabot`):** `.github/dependabot.yml` for actions, npm (`web/viewer`), pip (`web/converter`) weekly and bundler (`docs`) monthly. Each is grouped (majors in their own group) to keep it to about one PR per ecosystem per week. Merge after `ci-docs-build`: `master`'s broken Gemfile pin would make the bundler update fail.
-- **X0 paper drafted:** `briefs/week-03/X0-decisions.md`, with C4's numbers. B's read times are still to come (B's day 3).
+- **X0 paper drafted:** `briefs/week-03/X0-decisions.md`, with C4's numbers. *2026-12-23:* B's read times and medoid timing added; ready to send.
 
 ### Day 2: E1 and the start of E4
 
