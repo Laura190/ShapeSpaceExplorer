@@ -3,9 +3,11 @@
  * output (`golden_exp1.json`, made by `web/validation/matlab/export_golden.m`, ticket F5).
  *
  * @remarks
- * Needs the example data on the development machine (`/home/camdu/Documents/sse_example_data`, or
- * the folder in `SSE_EXAMPLE_DATA`): the golden file and the Experiment 1 bundle's `score.f64`. Skipped
- * elsewhere, as CI has no data (like the converter's golden test, `tests/test_poly2mask.py`).
+ * Reads the committed fixture `web/fixtures/golden-exp1/` (score columns 1-2, each shape's stack, and
+ * the golden file's slicer, index-set and group sections; made by
+ * `web/validation/make_golden_fixture.py`), so these checks run everywhere, CI included. When
+ * `SSE_EXAMPLE_DATA` points to the example data, one more test checks that the fixture still equals
+ * the full golden file and the Experiment 1 bundle; without it, that test is skipped.
  *
  * - **Identical:** slice bounds and every shape's slice (bit for bit), slice step and centres, square
  *   counts, every reference index (slices, squares, the five index sets, both groups), each sign term.
@@ -13,19 +15,26 @@
  *   differ), the PCA angle and every display stage (MATLAB's SVD and libm against ours).
  *
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-22 (ticket E6).
+ * Updated by Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-23: reads the committed
+ * fixture, so CI runs the golden checks (review of #44, finding 1).
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { complexArray, type ComplexArray } from './complex';
 import { slicerDisplay } from './display';
 import { gatherXY, medoid } from './medoid';
 import { axisDistance, gridSquares, referenceByAxisDistance, sliceAxis, type SliceAxis } from './slicer';
 
-const DATA = process.env.SSE_EXAMPLE_DATA ?? '/home/camdu/Documents/sse_example_data';
-const GOLDEN = join(DATA, 'golden', 'golden_exp1.json');
-const BUNDLE = join(DATA, 'bundles', 'exp1');
-const haveData = existsSync(GOLDEN) && existsSync(join(BUNDLE, 'manifest.json'));
+const FIXTURE = join(import.meta.dirname, '..', '..', '..', 'fixtures', 'golden-exp1');
+const DATA = process.env.SSE_EXAMPLE_DATA;
+const GOLDEN = DATA === undefined ? '' : join(DATA, 'golden', 'golden_exp1.json');
+const BUNDLE = DATA === undefined ? '' : join(DATA, 'bundles', 'exp1');
+const haveData = DATA !== undefined && existsSync(GOLDEN) && existsSync(join(BUNDLE, 'manifest.json'));
+
+/** A file's bytes in an ArrayBuffer of their own (a Buffer may share Node's pool). */
+const own = (bytes: Buffer): ArrayBuffer => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 
 /** A golden complex array; an empty one is `[]`. */
 type GoldenComplex = { re: number[]; im: number[] };
@@ -85,14 +94,11 @@ function relativeError(got: ComplexArray, want: GoldenComplex): number {
 /** Display stages agree with MATLAB to this relative error (measured: 2.2e-15 at worst; B's week-3 log). */
 const DISPLAY_TOLERANCE = 1e-12;
 
-describe.skipIf(!haveData)('E6 against the golden file (Experiment 1)', () => {
-  const golden = haveData ? (JSON.parse(readFileSync(GOLDEN, 'utf8')) as Golden) : (undefined as unknown as Golden);
-  const manifest = haveData ? (JSON.parse(readFileSync(join(BUNDLE, 'manifest.json'), 'utf8')) as { layers: { points: { score_dims: number } } }) : undefined;
-  const dims = manifest?.layers.points.score_dims ?? 0;
-  const read = (path: string): Buffer => readFileSync(join(BUNDLE, path));
-  const scoreBytes = haveData ? read('points/score.f64') : Buffer.alloc(0);
-  const score = new Float64Array(scoreBytes.buffer.slice(scoreBytes.byteOffset, scoreBytes.byteOffset + scoreBytes.byteLength));
-  const base = golden?.meta.index_base ?? 1; // golden indices are 1-based
+describe('E6 against the golden file (Experiment 1)', () => {
+  const golden = JSON.parse(gunzipSync(readFileSync(join(FIXTURE, 'golden_exp1.subset.json.gz'))).toString('utf8')) as Golden;
+  const dims = 2; // the fixture keeps score columns 1-2
+  const score = new Float64Array(own(readFileSync(join(FIXTURE, 'score_xy.f64'))));
+  const base = golden.meta.index_base; // golden indices are 1-based
 
   it('uses 1-based golden indices and the right shape count', () => {
     expect(base).toBe(1);
@@ -169,8 +175,7 @@ describe.skipIf(!haveData)('E6 against the golden file (Experiment 1)', () => {
   });
 
   it('picks the medoid of both groups identically (members: shapes of the group\'s stacks, ascending)', () => {
-    const stackBytes = read('points/stack.u16');
-    const stack = new Uint16Array(stackBytes.buffer.slice(stackBytes.byteOffset, stackBytes.byteOffset + stackBytes.byteLength));
+    const stack = new Uint16Array(own(readFileSync(join(FIXTURE, 'stack.u16'))));
     for (const group of golden.groups.groups) {
       const wanted = new Set(group.stacks);
       const members: number[] = [];
@@ -181,5 +186,26 @@ describe.skipIf(!haveData)('E6 against the golden file (Experiment 1)', () => {
       const { x, y } = gatherXY(score, dims, members);
       expect(members[medoid(x, y).position] + base, group.name).toBe(group.reference_index);
     }
+  });
+});
+
+describe.skipIf(!haveData)('the golden fixture against the example data', () => {
+  it('equals the full golden file and the Experiment 1 bundle', () => {
+    const golden = JSON.parse(readFileSync(GOLDEN, 'utf8')) as Record<string, unknown>;
+    const fixture = JSON.parse(gunzipSync(readFileSync(join(FIXTURE, 'golden_exp1.subset.json.gz'))).toString('utf8')) as Record<string, unknown>;
+    for (const key of ['format', 'format_version', 'slicer', 'index_sets', 'groups']) expect(fixture[key], key).toEqual(golden[key]);
+
+    const manifest = JSON.parse(readFileSync(join(BUNDLE, 'manifest.json'), 'utf8')) as {
+      layers: { points: { score_dims: number; files: Record<string, { path: string }> } };
+    };
+    const { score_dims: dims, files } = manifest.layers.points;
+    const full = new Float64Array(own(readFileSync(join(BUNDLE, files.score.path))));
+    const xy = new Float64Array(own(readFileSync(join(FIXTURE, 'score_xy.f64'))));
+    expect(xy.length).toBe((full.length / dims) * 2);
+    for (let i = 0; i < xy.length / 2; i++) {
+      expect(xy[2 * i]).toBe(full[i * dims]);
+      expect(xy[2 * i + 1]).toBe(full[i * dims + 1]);
+    }
+    expect(readFileSync(join(FIXTURE, 'stack.u16')).equals(readFileSync(join(BUNDLE, files.stack.path)))).toBe(true);
   });
 });
