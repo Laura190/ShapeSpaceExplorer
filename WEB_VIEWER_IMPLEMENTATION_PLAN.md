@@ -10,6 +10,7 @@
 
 - **Updated 2026-12-22** by Claude (Opus 5.5, `claude-opus-5-5`) as technical lead, after reviewing brief A for week 2: with groups on, the MATLAB Slicer writes the group counts to `4_Table_Group_Histograms.csv`, not to `Square_Histograms` (Q11, U3); regl-scatterplot needs positions in [-1, 1] (§3 point precision). Reasons in `briefs/week-02/A-engineering-log.md`.
 - **Updated 2026-12-22** by Claude (Opus 5.5, `claude-opus-5-5`) as technical lead: L1's browsers (project owner's decision): Chromium and WebKit in Playwright stand in for Chrome, Edge and Safari on the development machine, and the client checks the real browsers with B's check page after H1 (L1 row; `briefs/week-02/B-frontend-developer.md`).
+- **Updated 2026-12-22** by Claude (Opus 5.5, `claude-opus-5-5`) as technical lead (week 3): §9.1 rows for weeks 3-5 follow the week-2 review. V1 and E3 finished in week 2; B starts E6 in week 3 and takes E2 (moved to B on 2026-12-23, when B started it on E1's branch); A starts E4 in week 3 after H1, X0 and E1. Reasons in `briefs/week-03/week-02-review.md` and `briefs/week-03/A-engineering-log.md`.
 
 - **Scope:** Phase 0 (spike) and Phase 1 (Release 1) of the architecture plan, for **local data only**. Phases 2-3, and Phase 2b (hosted datasets), are sketched only at the end.
 
@@ -152,7 +153,7 @@ Estimates are in developer-days (d) and do not include contingency. "Done when" 
 | ID | Ticket | Owner | Est. | Depends on | Done when |
 |---|---|---|---|---|---|
 | E1 | `DataSource` interface with `LocalDirSource` (both folder-opening paths from L1) and a Node `FsSource` for the validation harness; `AbortSignal` throughout. The interface stays general, so an `HttpSource` can be added in Phase 2b without changing the views | A | 1 | L1 | Same test suite passes on both sources |
-| E2 | Outline cache: LRU by bytes, configurable budget, deduplication of in-flight requests, cancellation; *display* cache only (G4) | A | 2 | E1 | Unit tests for eviction order, budget and cancellation |
+| E2 | Outline cache: LRU by bytes, configurable budget, deduplication of in-flight requests, cancellation; *display* cache only (G4). *Updated 2026-12-23 by Claude (Opus 5.5, `claude-opus-5-5`) as B:* moved from A to B in week 3 (brief B week 3); reads single slots or whole chunks per chunk (X0 decision 3), switching at 32 needed outlines per 1,024-shape chunk; `web/viewer/src/data/outline-cache.ts` | B | 2 | E1 | Unit tests for eviction order, budget and cancellation |
 | E3 | Worker pool: `hardwareConcurrency − 1` workers (cap 8), transferable buffers, progress events, cancel; *added 2026-12-22 by Claude (Opus 5.5, `claude-opus-5-5`) as B, project owner's decision:* warm spare workers, one per slot, to replace cancelled or crashed ones at once; a worker that cannot start stops the pool | B | 2 | F2 | Cancelling a running job frees its workers within 100 ms. *Defined 2026-12-22 (project owner):* every cancelled job rejects within 100 ms, and the median of five measurements of "replacement workers finish a new job" is under 100 ms, in each engine (measurements in B's week-2 engineering log, `briefs/week-02/B-engineering-log.md`, PR #32). *Added 2026-12-22 by Claude (Opus 5.5, `claude-opus-5-5`) as B, week 3:* also measured for a second cancel while the spares reload, and for a pool of 8 forced by size; spares now start only once every slot's worker is ready, and a ready spare is used first. The pool-of-8 target is checked only on machines with 9 or more logical processors, where the app would really run 8 (project owner, 2026-12-23) (`briefs/week-03/B-engineering-log.md`). *Added 2026-12-23 by Claude (Opus 5.5, `claude-opus-5-5`) as B, after A's review of PR #43:* **cancels on one pool must be at least 100 ms apart** (project owner, 2026-12-23): E5 and U3 coalesce restarts (from slicer drags and selection changes) to keep to this, because with no gap Chromium's second cancel missed 100 ms in 4 of 10 runs on 4 cores. Timing tests run one at a time in CI with no retries. Below 9 logical processors the pool of 8 is checked on its median rejection only; its freed target is **unverified** until someone runs it with 9 or more. A ready spare that crashes is replaced. |
 | E4 | BAM and `shapemean` port with an exact MATLAB-semantics checklist: 1-based `R` turned into a cyclic shift, `atan2`, `max` picking the first index on ties, `flipud`, `ifft` scaling. Our own FFT | A | 3 | F2 | Matches the numpy reference to 1e-12 (Float64 input) and golden F5 within the tolerance in 7.2 |
 | E5 | Streaming reducer: given a reference and an index set, stream the needed chunks through workers into one or many accumulators (all slices in one pass), dropping chunks after use; exact and fixed-seed sampled modes | A | 2 | E2, E3, E4 | Exact all-shape average on Experiment 3 with flat memory (heap profile attached to the PR) |
@@ -247,9 +248,9 @@ Each line traces to a client decision in architecture §0.
 |---|---|---|---|
 | 1 | F2, F3, F4, F5 | (joins week 2) | F1, F4, C1 |
 | 2 | V1 | L1, E3 | C1, C2 |
-| 3 | V1, H1 (app deployment), **X0 review** | E3 | C3, C4, F6 |
-| 4 | E1, E2, E4 | E6 | C3 fixes |
-| 5 | E4, E5, E7 (**M2 sign-off**) | E6, U6 | P1 started |
+| 3 | H1 (app deployment), **X0 review**, E1, E4 started | E3 follow-up, E6, E2 (started) | C4, F6 |
+| 4 | E4 | E2 | C3 fixes |
+| 5 | E4, E5, E7 (**M2 sign-off**) | U6 | P1 started |
 | 6 | U1, U2 | U6, U3 | P1 |
 | 7 | U2, U5 | U3 | (light) |
 | 8 | U5, R2 | U3, U4 | (light) |
