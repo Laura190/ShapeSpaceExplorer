@@ -1,0 +1,67 @@
+# Repository settings for week 3: Pages, `master` protection, Dependabot
+
+- **Author:** Claude (Opus 5.5, `claude-opus-5-5`), as technical lead. **Date:** 2026-12-23.
+- **For:** the project owner, who holds the admin rights on `Laura190/ShapeSpaceExplorer`. These are repository settings, so they can't be changed from a branch or a PR. Each takes a minute or two.
+- **Why:** H1 needs Pages to deploy from GitHub Actions (#14). The week-2 review found `master` broken by a PR merged with red CI (problem 1). CI gap 4 needs Dependabot (plan §7.3).
+
+GitHub renames its settings pages from time to time. If a name below doesn't match, the search box at the top of the settings page finds it.
+
+## 1. Pages: deploy from GitHub Actions (H1)
+
+1. Open the repository on GitHub → **Settings** → **Pages** (left sidebar, under "Code and automation").
+2. Under **Build and deployment** → **Source**, choose **GitHub Actions**. There is nothing to save; it applies at once.
+3. Deploy:
+   - **After merging the H1 PR:** the **Pages** workflow runs on the push to `master`.
+   - **Or by hand:** **Actions** tab → **Pages** → **Run workflow** → branch `master`.
+4. When the run is green, the site is at `https://laura190.github.io/ShapeSpaceExplorer/` and the viewer at `.../viewer/`. The run's summary shows the URL.
+
+**To test from the `h1-pages` branch before merging** (optional): the `github-pages` environment only accepts deployments from `master`. Under **Settings** → **Environments** → **github-pages** → **Deployment branches and tags**, add `h1-pages`, run the workflow on that branch, and remove the rule again afterwards. Only the H1 workflow file is new, so merging and then deploying is simpler.
+
+**Check after the first deployment:**
+- The docs pages open at the same paths as on `cmcb-warwick.github.io/ShapeSpaceExplorer/`.
+- `viewer/`, `viewer/check-folder.html` and `viewer/check-workers.html` open.
+- In Chrome, open DevTools (F12) → **Network**, open the Experiment 3 bundle folder in `viewer/`, and take a screenshot showing that no request was made after the folder was chosen. It goes in the H1 PR.
+
+The upstream site at `cmcb-warwick.github.io` is not affected: it is a different repository.
+
+## 2. Protect `master` (review problem 1)
+
+Do this **after** the CI and docs PRs have run once, so their checks appear in the list.
+
+1. **Settings** → **Branches** → **Add branch protection rule** (or **Add classic branch protection rule**, if GitHub offers rulesets first).
+2. **Branch name pattern:** `master`.
+3. Tick **Require a pull request before merging**.
+   - Leave **Require approvals** unticked. Reviews are by the team's Claude sessions, which can't approve on GitHub, and you can't approve your own PRs. The rule "merge only after the reviewer approves the final commit" stays a team rule.
+4. Tick **Require status checks to pass before merging**, and under it:
+   - tick **Require branches to be up to date before merging**, so a PR is tested against the latest `master` (problem 1 was a stale merge);
+   - in the search box, add each check:
+     - `Converter and tools (Python)`
+     - `Viewer (lint, types, unit tests, build)`
+     - `Viewer in chromium`
+     - `Viewer in firefox`
+     - `Viewer in webkit`
+     - `Docs site (Jekyll build)` (appears once the CI-docs PR has run)
+     - `Large-file guard (5 MB)`
+     - `Licence report`
+5. Tick **Do not allow bypassing the above settings**. Otherwise admins (you) can still merge with red CI, which is what happened in week 2.
+6. Leave **Allow force pushes** and **Allow deletions** unticked.
+7. Click **Create**.
+
+**Resolving conflicts:** with this rule a PR with a conflict can't merge until it is updated. Resolve conflicts locally, where the tests run, not in GitHub's web editor (the week-2 breakage came from the web editor).
+
+## 3. Dependabot (CI gap 4)
+
+The `ci-dependabot` PR adds `.github/dependabot.yml`, which asks for **version updates** (one grouped PR a week per ecosystem). **Security updates** and **alerts** are settings.
+
+1. **Settings** → **Advanced Security** (called **Code security** or **Code security and analysis** on some accounts).
+2. Click **Enable** for each of:
+   - **Dependency graph**, if it is off; Dependabot needs it;
+   - **Dependabot alerts**;
+   - **Dependabot security updates**;
+   - **Grouped security updates**, if offered, to keep the number of PRs down.
+3. **This repository is a fork.** GitHub doesn't run Dependabot version updates on forks until it's turned on. After the `ci-dependabot` PR merges, open **Insights** → **Dependency graph** → **Dependabot**. If it offers **Enable Dependabot**, click it. That tab then lists the four ecosystems (`github-actions`, `npm`, `pip`, `bundler`) with their last check.
+4. **Check after the first Monday:** Dependabot's PRs appear with the prefixes `ci:`, `viewer:`, `converter:` and `docs:`. CI, including the licence report, runs on them like on any other PR. A Dependabot PR that fails the licence report has added a dependency with a licence not on the allow-list (plan §3), and must not be merged as it is.
+
+## When done
+
+Tell A, or note it in `briefs/week-03/A-engineering-log.md`. After that, A takes the H1 Network screenshot and adds the docs check to the list in step 2 if it was missing.

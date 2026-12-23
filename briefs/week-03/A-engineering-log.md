@@ -51,9 +51,7 @@
 
 ## For the project owner
 
-1. **Push** `ci-docs-build`, `h1-pages` and `ci-dependabot`, and open PRs in that order (`h1-pages` contains `ci-docs-build`'s commit). Also push `e1-datasource` (E1, `Closes` nothing yet: E1 has no issue), `e4-bam` (E4 reference) and `a-week3-docs` (this log, the X0 paper and the plan's §9.1).
-2. **Pages:** Settings → Pages → Build and deployment → Source: **GitHub Actions**. Then run the Pages workflow by hand from `h1-pages` before merging, or merge and let it run. The site is then at `https://laura190.github.io/ShapeSpaceExplorer/`, with the viewer at `.../viewer/`.
-3. **Branch protection on `master`:** require the CI checks to pass before merging, and require branches to be up to date. That includes the new `Docs site (Jekyll build)` check once it has run once (review problem 1).
-4. **Dependabot security updates:** Settings → Code security → turn on Dependabot alerts and security updates. Version updates need only the file.
-5. **Once H1 is live:** send the client the browser check sheet (`briefs/week-02/B-client-browser-check.md`) with `https://laura190.github.io/ShapeSpaceExplorer/viewer/check-folder.html`.
-6. **Integrated GPU:** does anyone on the team have a laptop with integrated graphics, for one bake-off run before X0 (decision 2 of the X0 paper)?
+1. ~~Push the branches and open PRs~~: done by A on 2026-12-23, at the project owner's request.
+2. **Repository settings** (Pages source, `master` protection, Dependabot): step by step in [`A-repository-settings.md`](A-repository-settings.md).
+3. **Once H1 is live:** send the client the browser check sheet (`briefs/week-02/B-client-browser-check.md`) with `https://laura190.github.io/ShapeSpaceExplorer/viewer/check-folder.html`.
+4. **Integrated GPU:** does anyone on the team have a laptop with integrated graphics, for one bake-off run before X0 (decision 2 of the X0 paper)?
