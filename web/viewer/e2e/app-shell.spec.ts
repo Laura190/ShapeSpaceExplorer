@@ -1,0 +1,114 @@
+// U1, the app shell, on the committed fixture bundle (web/fixtures/exp1-subset: 132 shapes, 12 stacks,
+// 18 tracks). Also closes #65 (F6's follow-up): the fixture opens in every browser, with no request
+// for bundle data.
+// Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-23 (ticket U1).
+import { join } from 'node:path';
+import { expect, test, type Page } from '@playwright/test';
+
+const FIXTURE = join(import.meta.dirname, '..', '..', 'fixtures', 'exp1-subset');
+const LOADED = '132 shapes in 12 stacks, 18 tracks';
+
+/** Loads the app at `path`, then records every request made from that point on, and page errors. */
+async function openApp(page: Page, path = '/') {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(path);
+  const requests: string[] = [];
+  page.on('request', (r) => requests.push(r.url()));
+  return { errors, requests };
+}
+
+async function openFixture(page: Page) {
+  await page.getByLabel('Open bundle folder').setInputFiles(FIXTURE);
+  await expect(page.getByRole('status')).toContainText(LOADED);
+}
+
+/** Strings, because the e2e tsconfig has no DOM types (it runs in Node). */
+const hasWebGL2 = (page: Page) => page.evaluate<boolean>("document.createElement('canvas').getContext('webgl2') !== null");
+
+const tab = (page: Page, name: string) => page.getByRole('tab', { name });
+
+test('opens the committed fixture bundle, with no request for bundle data (#65)', async ({ page }) => {
+  const { errors, requests } = await openApp(page);
+  await openFixture(page);
+  if (await hasWebGL2(page)) await expect(page.getByRole('status')).toContainText(/drawn in \d+ ms/);
+  else test.info().annotations.push({ type: 'no WebGL2', description: 'drawing not tested in this browser here' });
+  // replaceState writes the hash; that is not a request.
+  expect(requests).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('tabs, and reopening the bundle with the saved URL restores the view', async ({ page }) => {
+  await openApp(page);
+  await openFixture(page);
+  await expect(tab(page, 'Explorer')).toHaveAttribute('aria-selected', 'true');
+  await tab(page, 'Space Slicer').click();
+  await expect(tab(page, 'Space Slicer')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tabpanel', { name: 'Space Slicer' })).toBeVisible();
+  await expect(page.getByRole('tabpanel', { name: 'Explorer' })).toBeHidden();
+  await expect.poll(() => new URL(page.url()).hash).toMatch(/^#v=1&b=[0-9a-f]{8}&tab=slicer/);
+  const saved = page.url();
+  // No data and no names in the URL.
+  expect(saved).not.toMatch(/exp1|subset|experiment|Kif|Control/i);
+
+  // A new visit with the saved URL: the folder is opened again, and the view comes back.
+  const { errors } = await openApp(page, saved);
+  await openFixture(page);
+  await expect(tab(page, 'Space Slicer')).toHaveAttribute('aria-selected', 'true');
+  expect(new URL(page.url()).hash).toBe(new URL(saved).hash);
+  await expect(page.getByRole('note')).toHaveCount(0);
+
+  // Arrow keys move between tabs.
+  await tab(page, 'Space Slicer').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(tab(page, 'Track Viewer')).toHaveAttribute('aria-selected', 'true');
+  expect(errors).toEqual([]);
+});
+
+test('ignores a link made for another dataset, with a note', async ({ page }) => {
+  await openApp(page, '/#v=1&b=00000000&tab=slicer');
+  await openFixture(page);
+  await expect(page.getByRole('note')).toContainText('different dataset');
+  await expect(tab(page, 'Explorer')).toHaveAttribute('aria-selected', 'true');
+  await expect.poll(() => new URL(page.url()).hash).toMatch(/^#v=1&b=[0-9a-f]{8}&tab=explorer$/);
+  expect(new URL(page.url()).hash).not.toContain('00000000');
+});
+
+test('switching tabs keeps the selection, and the scatter is drawn again at full size', async ({ page }) => {
+  await openApp(page);
+  await openFixture(page);
+  test.skip(!(await hasWebGL2(page)), 'no WebGL2 in this browser here');
+  await expect(page.getByRole('status')).toContainText(/drawn in \d+ ms/);
+  const canvas = page.locator('.scatter canvas');
+  const box = (await canvas.boundingBox())!;
+  const size = () => canvas.evaluate((c) => [(c as unknown as { width: number }).width, (c as unknown as { height: number }).height]);
+  const before = await size();
+
+  // Shift-drag draws a lasso round almost the whole plot.
+  const [x0, y0, x1, y1] = [box.x + 5, box.y + 5, box.x + box.width - 5, box.y + box.height - 5];
+  await page.keyboard.down('Shift');
+  await page.mouse.move(x0, y0);
+  await page.mouse.down();
+  for (const [x, y] of [[x1, y0], [x1, y1], [x0, y1], [x0, y0 + 1]]) await page.mouse.move(x, y, { steps: 8 });
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+  const status = page.getByTestId('selection-status');
+  await expect(status).toContainText(/\d+ selected/);
+  const selected = await status.textContent();
+
+  await tab(page, 'Space Slicer').click();
+  await expect(status).toHaveText(selected!);
+  await tab(page, 'Explorer').click();
+  await expect(status).toHaveText(selected!);
+  // Hidden, the box was 0 × 0; the canvas kept its size, and is drawn at that size again.
+  await expect.poll(size).toEqual(before);
+  expect(before[0]).toBeGreaterThan(1);
+});
+
+test('runs in a secure context, as the dataset key and recent folders need', async ({ page, browserName }) => {
+  await openApp(page);
+  const env = await page.evaluate<Record<string, boolean>>(
+    "({ secure: isSecureContext, subtle: !!globalThis.crypto?.subtle, idb: !!globalThis.indexedDB, picker: 'showDirectoryPicker' in window })",
+  );
+  expect(env).toEqual({ secure: true, subtle: true, idb: true, picker: browserName === 'chromium' });
+});

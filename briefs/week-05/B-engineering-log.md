@@ -104,3 +104,21 @@ These override the note above where they differ.
 - **(e) Secure context:** `crypto.subtle`, `showDirectoryPicker` and IndexedDB need one. The Playwright run checks the viewer opened from `file://` (L1/H1) on Chromium and Firefox. Without `crypto.subtle`, `b` falls back to a short non-cryptographic hash of id and revision (FNV-1a, 32 bits). `b` only has to tell bundles apart, not hide anything.
 - **(f) Recent folders:** keyed by dataset key, so two copies of one bundle in different folders share one entry, and the newest wins. Accepted.
 - **(g) Selection order:** the selection's indices are sorted, so the store's averages add shapes in index order, not in the order they were picked. That is deliberate: it's deterministic, and only about 1e-16 from any other order. E7's golden index sets still go through E5 directly, in MATLAB's order. Nobody should "fix" this later.
+
+## 2026-12-23: U1 app shell, first version (branch `u1-app-shell`)
+
+Built to the note and A's review above.
+- **`src/store/`:**
+  - `store.ts`: signals, store functions as the only writers, and the computed values `visible`, `selectedVisible`, `hiddenSelected`, `selectedMask`, `tabProblems` and `activeTab`. Also `openFolder` (points, groups through U6's `initialGroups`, the dataset key, the hash) and `syncHash`. The view rules for U2-U6 are in its header.
+  - `selection.ts`, `hash.ts`, `dataset-key.ts` and `recent.ts`.
+  - `state.ts` now re-exports the loading under its old names for A's check pages.
+- **App:** a tab bar (`role=tablist`, arrow keys); a disabled tab shows its reason; three panels stay mounted (`hidden`); the selection status is shared by all tabs. The Explorer panel is the scatter linked to the store: shift-drag lasso, clicks, and the selection shown again from the store. Slicer and Track Viewer are placeholders. The status line now gives the track count when the bundle has tracks.
+- **Scatter (A's V1 file):** never resized while its box is 0 × 0, and `redraw()` once when shown again (A's review, point d).
+- **`local-folder.ts`:** `pickDirectoryHandle` split out of `pickFolder`, so the app keeps the handle for the recent list.
+- **A bug the tests found:** `datasetKey(id, rev, undefined)` used the default parameter, so the fallback could never be forced. The "none" value is now `null`.
+- **Tests:**
+  - unit: 30 new tests in `src/store/`. The store tests open the committed `exp1-subset` bundle as the folder input gives it: groups, key, hash restore, another dataset's hash, a bundle without tracks (tab disabled, the first enabled one shown), the shared selection across tabs and filters, `selectedVisible` memoised and not copied without a filter, versions never repeating;
+  - total: 341 tests pass (4 skipped without the example data). Typecheck, lint and build clean;
+  - Playwright (`e2e/app-shell.spec.ts`): fixture opened with no requests (#65), tabs and a saved URL restoring the view, another dataset's link, the lasso selection kept across a tab switch with the canvas back at full size, and a secure context.
+- **A's point e (`file://`):** the plan has no `file://` mode. L1 is local *data*; the app itself is always served, from Pages (HTTPS) or `localhost` (`vite preview`, the tests), and both are secure contexts. The last e2e test asserts `isSecureContext`, `crypto.subtle` and IndexedDB there. The FNV-1a fallback stays for a browser that refuses `subtle` anyway.
+- **Not run yet: Playwright.** This machine has no Playwright browsers (week 4's were deleted to free disk; 3.4 GB free now). Waiting for the project owner's go-ahead to download them.
