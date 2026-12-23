@@ -445,21 +445,36 @@ def _check_tracks(root: Path, m: dict[str, Any], n: int, stack: np.ndarray) -> l
 
 
 def check_groups(groups: list[dict[str, Any]]) -> list[str]:
-    """Check groups against §9: stacks increasing without repeats, each in at most one group.
+    """Check groups against §9: names, stacks increasing without repeats, each in one group.
 
     The converter refuses overlapping groups before writing (§9); this is also check 9 of §11.
+    Updated 2026-12-23 by Claude (Opus 5.5, ``claude-opus-5-5``) as C, to match the viewer's
+    ``checkGroups`` (U6, #68; A's review, passed on by B): a name must not be empty or used
+    twice, comparing names without surrounding spaces, and overlaps are tracked by group, not
+    by name, so two groups with the same name that share a stack are still reported.
 
     :param groups: the ``groups`` list of ``groups.json``.
     :returns: the problems found, naming any stack listed by two groups.
     """
     problems = []
-    owner: dict[int, str] = {}
-    for g in groups:
+    first_with_name: dict[str, int] = {}
+    owner: dict[int, int] = {}  # stack -> index of the first group listing it
+    for i, g in enumerate(groups):
+        name = str(g["name"]).strip()
+        if not name:
+            problems.append(f"group {i + 1} has an empty name")
+        elif name in first_with_name:
+            first = first_with_name[name] + 1
+            problems.append(f"group name {name!r} is used twice (groups {first} and {i + 1})")
+        else:
+            first_with_name[name] = i
         stacks = g["stacks"]
         if any(b <= a for a, b in itertools.pairwise(stacks)):
             problems.append(f"group {g['name']!r}: stacks are not increasing without repeats")
         for s in stacks:
-            if s in owner and owner[s] != g["name"]:
-                problems.append(f"stack {s} is in groups {owner[s]!r} and {g['name']!r}")
-            owner.setdefault(s, g["name"])
+            if s in owner and owner[s] != i:
+                problems.append(
+                    f"stack {s} is in groups {groups[owner[s]]['name']!r} and {g['name']!r}"
+                )
+            owner.setdefault(s, i)
     return problems

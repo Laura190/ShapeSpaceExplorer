@@ -23,6 +23,7 @@ from sse_convert.bundle import (
     BundleError,
     cast,
     check_bundle,
+    check_groups,
     read_array,
     read_json,
     read_manifest,
@@ -252,6 +253,34 @@ def test_refuses_contours_int16_cannot_hold(curve, message):
 def test_refuses_overlapping_groups(synthetic, tmp_path):
     groups = [Group("a", [1, 2]), Group("b", [2, 46])]
     with pytest.raises(ConvertError, match="stack 2 is in groups 'a' and 'b'"):
+        convert(synthetic.folder, tmp_path / "b", options(groups=groups))
+
+
+# Group names, as the viewer's checkGroups (U6, #68) checks them. Added 2026-12-23 by Claude
+# (Opus 5.5, ``claude-opus-5-5``) as C, from A's review of #68 (passed on by B).
+
+
+@pytest.mark.parametrize(
+    ("groups", "problem"),
+    [
+        ([("a", [1]), (" a ", [2])], "group name 'a' is used twice (groups 1 and 2)"),
+        ([("a", [1]), ("  ", [2])], "group 2 has an empty name"),
+        ([("a", [1, 2]), ("a", [2, 3])], "stack 2 is in groups 'a' and 'a'"),
+        ([("a", [2, 1])], "group 'a': stacks are not increasing without repeats"),
+    ],
+)
+def test_check_groups(groups, problem):
+    assert problem in check_groups([{"name": n, "stacks": s} for n, s in groups])
+
+
+def test_check_groups_accepts_distinct_names_and_one_owner_per_stack():
+    assert check_groups([{"name": "a", "stacks": [1, 2]}, {"name": "b", "stacks": [3]}]) == []
+
+
+@pytest.mark.parametrize("names", [("a", " a"), ("a", "")])
+def test_refuses_repeated_or_empty_group_names(synthetic, tmp_path, names):
+    groups = [Group(names[0], [1]), Group(names[1], [2])]
+    with pytest.raises(ConvertError, match="group names must be non-empty and different"):
         convert(synthetic.folder, tmp_path / "b", options(groups=groups))
 
 
