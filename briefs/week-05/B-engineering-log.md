@@ -43,3 +43,50 @@
 - **CI:** the existing `validate --fixture` step now runs the averages too; only its comment changed. Required check names unchanged.
 - **Plan:** E7 row updated (§6).
 - **Week 4 housekeeping:** added to `briefs/week-04/B-engineering-log.md` in this commit, as the project owner asked: the #68 and #73 merges, and A's notes on `readOutlineLayout` and on `RestartCoalescer` for U3.
+
+## 2026-12-23: U1 store design note (for A's review, before coding)
+
+Branch `u1-app-shell`, stacked on `e7-slicer-averages`. U2-U5 build on this, so it is settled before any code.
+
+### 1. The shared store: plain modules of Preact signals, no Context
+One module, `src/store/`, imported by every view, as `state.ts` is today. Views read signals and call the store's functions, and never write a signal directly. That keeps every rule (for example "a new bundle clears the selection") in one place.
+
+| Signal | Type | Set by | Notes |
+|---|---|---|---|
+| `bundle` | `LoadState` (today's `load`, extended with `datasetKey` and `manifest`) | `openFolder`, `openRecent` | Opening a bundle resets everything below except `tab` and the view settings the hash restores |
+| `selection` | `Selection` (below) | U2 lasso and brush; U3 a slice or square; U4 a track | One selection, shared by all tabs. Tabs don't keep their own |
+| `filters` | `{ stacks: Set<number> \| null; groups: Set<number> \| null }` (`null` = no filter) | U2/U3 filter controls | What is **shown**. The selection is kept when a filter changes; views use `selectedVisible` |
+| `groups` | `{ groups: Group[]; origin: GroupsOrigin }` | `initialGroups` on open; the U6 editor | Saved per dataset in `localStorage` (U6), never in the hash |
+| `colourBy` | `{ kind: 'stack' } \| { kind: 'group' } \| { kind: 'feature'; name: string }` | U2/U5 control | Default `group` when the bundle has groups, else `stack` |
+| `tab` | `'explorer' \| 'slicer' \| 'tracks'` | tab bar | In the hash |
+| `views` | `{ slicer: { xSlices; ySlices }; tracks: { stack; cell; frame }; explorer: {} }` | each view | View settings, in the hash. U2 adds its own fields (U2 is A's) |
+
+Derived with `computed` (one per store, not one per view): `visible` (a `Uint8Array` mask from `filters`, stacks and groups), `selectedMask` and `selectedVisible`.
+
+### 2. How a view gets the selection without copying 37,818 indices on every change
+- A `Selection` is an **immutable value**: `{ indices: Uint32Array; mask?: Uint8Array; origin: 'lasso' | 'brush' | 'slicer' | 'track'; version: number }`. The indices are sorted ascending with no repeats. The producer allocates the array once (the lasso has to build it anyway) and hands it to `select(indices, origin)`. That freezes it by convention (and in development, by `Object.freeze` on the wrapper and a check that the array is not written to afterwards).
+- Every view gets **the same array by reference**: a signal update is a pointer change, O(1), whatever the size. A view must not write to it. Changing a selection means making a new `Selection`, never editing one.
+- The mask (`Uint8Array(n)`, 37,818 bytes on Experiment 3) is built **lazily, once per selection**, by the store's `selectedMask` computed. Only the views that need membership tests call it (the scatter's colouring, U3's squares). The rest iterate `indices`.
+- Workers: E5's averaging receives `indices` as part of a job. That copy happens **once per job**, not once per change, and the coalescer (100 ms, `RestartCoalescer`) already keeps jobs rare during drags. Not transferring keeps the main-thread array usable.
+- `version` increases by one on every `select`, so views can memoise on `(version)` cheaply. The scatter, for instance, only re-uploads its colours when it changes.
+
+### 3. The URL hash: view settings only
+- Format: `#v=1&b=<key>&tab=slicer&xs=5&ys=5&colour=group`, read with `URLSearchParams`. Unknown keys are ignored; a bad value falls back to that setting's default, and the others still apply.
+- **Never in the hash:** shape indices, selections, group definitions, feature values, file or folder names, or the dataset's id or title. These are data, they would make URLs huge, and URLs get pasted into emails and issue trackers.
+- `b` is the **dataset key**: the first 8 hex digits of SHA-256 of `dataset.id + '\n' + dataset.revision`. It tells "same bundle" from "another bundle" without putting the id in the URL. On open: when `b` matches, the hash's settings are applied. When it differs, they are ignored, the status line says "This link was for a different dataset, so its view settings were not applied", and the hash is rewritten for this bundle. A link with no `b` applies its settings: a hand-written `#tab=slicer` still works.
+- Written with `history.replaceState`, at most one write per animation frame, so dragging a slider adds no history entries and keeps the back button meaningful. A `hashchange` that the user makes (an edited URL) is applied as on open.
+- Feature names in `colour=feature:Solidity` count as view settings: they are column names, not values.
+
+### 4. Tabs
+- Explorer and Space Slicer need `points` and `shapes`; the Track Viewer needs `tracks`. A tab whose layer is missing is **disabled**, with the reason as its tooltip and visible text ("This bundle has no tracks layer"). R3 builds on this. A hash naming a disabled tab opens the first enabled one.
+- Every tab's view stays **mounted while its bundle is open** and is hidden with the `hidden` attribute. Switching tabs then keeps the scatter's WebGL context and the views' local state, as well as the store. Each view runs its own heavy work only when visible (`tab.value === mine`).
+
+### 5. Recently opened folders (Chrome and Edge)
+- When a folder opens through `showDirectoryPicker` or a dropped handle (`getAsFileSystemHandle`), its `FileSystemDirectoryHandle` is stored in IndexedDB (`sse-viewer` / `recent`, keyed by dataset key, at most 5, newest first). Stored with it: the title, the shape count and the time opened. Those are shown in the list, stay on the user's machine, and are not in any URL.
+- Reopening: a click calls `handle.requestPermission({ mode: 'read' })` inside the click (it needs a user gesture), then opens the folder as normal. If permission is refused, or the folder is gone (`NotFoundError`), the list says so and offers "Forget".
+- Firefox and Safari (folder input) give no handles, so the list is not shown there. The folder input and drop are as today.
+
+### Questions for A
+1. **Filters versus selection:** is "a filter changes what is shown, and the selection is kept" right for U2? The alternative is to clear or intersect the selection on a filter change.
+2. Should U2's camera (zoom and pan) be in the hash? I've left `explorer: {}` for you to fill in.
+3. Is it fine for the hash to apply when `b` is missing, or should a hash without `b` be ignored too?
