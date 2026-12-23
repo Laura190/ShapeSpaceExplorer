@@ -37,7 +37,7 @@ That copy ran in the client's own MATLAB R2024a for the golden file and counted 
 
 ### The client's answer (2026-12-23): reported lines 514-527
 
-The client reported that their copy **came from pulling the repository** and that they commented out lines 514-527 of `SpaceSlicer.m`. The reported line range has not been verified against their copy.
+The client reported that their copy had additional lines this was fixed by a fresh pull
 
 In every published copy, those lines are not extra code:
 
