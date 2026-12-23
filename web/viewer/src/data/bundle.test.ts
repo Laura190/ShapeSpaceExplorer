@@ -2,6 +2,8 @@
 // Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-22 (ticket V1).
 // Updated 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5), working as A (ticket E1): reads
 // through FsSource; the same reads on every source are in source.test.ts.
+// Updated 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5), working as B: a rewritten manifest is
+// read through a newly opened source, since a source keeps the sizes it measured.
 import { mkdtemp, readFile, rm, truncate, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -52,17 +54,18 @@ describe('readPoints', () => {
     await unlink(join(dir, 'points/stack.u16'));
     await expect(readPoints(source)).rejects.toThrow(/no file points\/stack\.u16/);
     await writeFile(join(dir, 'manifest.json'), '{"format": "other"}');
-    await expect(readPoints(source)).rejects.toBeInstanceOf(BundleError);
+    // A source keeps the sizes it measured (E1 review, finding 1), so a changed bundle is reopened.
+    await expect(readPoints(await openFsBundle(dir))).rejects.toBeInstanceOf(BundleError);
     await unlink(join(dir, 'manifest.json'));
     await expect(readPoints(source)).rejects.toThrow(/no manifest\.json/);
   });
 
   it('ignores manifest keys and layers it does not know (BUNDLE_FORMAT §10)', async () => {
-    const source = await bundle({ shapes: true, points: 40, chunkSize: 16 });
+    await bundle({ shapes: true, points: 40, chunkSize: 16 });
     const m = JSON.parse(await readFile(join(dir, 'manifest.json'), 'utf8')) as Record<string, unknown>;
     m.future_key = { anything: true };
     await writeFile(join(dir, 'manifest.json'), JSON.stringify(m));
-    await expect(readPoints(source)).resolves.toMatchObject({ n: 40 });
+    await expect(readPoints(await openFsBundle(dir))).resolves.toMatchObject({ n: 40 });
   });
 });
 
