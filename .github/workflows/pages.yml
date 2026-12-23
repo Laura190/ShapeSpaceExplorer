@@ -1,0 +1,106 @@
+# Deploy the Jekyll docs and the web viewer to GitHub Pages as one site (ticket H1).
+# Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-22.
+#
+# Layout of the deployed site (plan §3, "Pages deployment"; architecture §3.4):
+#   <base>/          the Jekyll docs from docs/, URLs unchanged
+#   <base>/viewer/   the viewer from web/viewer/ (index, check-folder and check-workers pages)
+# <base> is /ShapeSpaceExplorer/ in the fork and upstream alike. The site URL comes from Pages
+# itself, so the same workflow serves laura190.github.io now and cmcb-warwick.github.io after P6.
+#
+# The site serves the app only. Bundles are opened from the user's own disk and never uploaded.
+#
+# Needs, once, in the repository settings: Pages, Source = "GitHub Actions" (the project owner
+# switches it). Actions are pinned to full commit SHAs, with the release in a comment.
+
+name: Pages
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deployment at a time; a newer push waits rather than cancelling one in progress.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the docs and the viewer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - id: pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+
+      # Docs: Jekyll, with the URL and base path that Pages reports (docs/_config.yml's `url`
+      # points at the upstream site, which this fork does not deploy to).
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+          working-directory: docs
+      - name: Build the docs
+        working-directory: docs
+        env:
+          JEKYLL_ENV: production
+          PAGES_ORIGIN: ${{ steps.pages.outputs.origin }}
+          PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+        run: |
+          printf 'url: "%s"\n' "$PAGES_ORIGIN" > "$RUNNER_TEMP/_config.pages.yml"
+          bundle exec jekyll build \
+            --config "_config.yml,$RUNNER_TEMP/_config.pages.yml" \
+            --baseurl "$PAGES_BASE_PATH" \
+            --destination "$GITHUB_WORKSPACE/_site"
+
+      # Viewer: built with relative asset paths (vite.config.ts `base: './'`), so it works under
+      # any sub-path; copied to <base>/viewer/.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/viewer/.nvmrc
+          cache: npm
+          cache-dependency-path: web/viewer/package-lock.json
+      - name: Build the viewer
+        working-directory: web/viewer
+        run: |
+          npm ci
+          npm run build
+          test ! -e "$GITHUB_WORKSPACE/_site/viewer" || { echo "docs already have a viewer/ path"; exit 1; }
+          cp -r dist "$GITHUB_WORKSPACE/_site/viewer"
+
+      - name: Check the site's layout
+        run: |
+          for page in index.html 404.html getting_started/index.html about/index.html \
+            viewer/index.html viewer/check-folder.html viewer/check-workers.html; do
+            test -s "_site/$page" || { echo "missing: $page"; exit 1; }
+          done
+          # No bundle data may be deployed: the app opens bundles from the user's disk.
+          if find _site -name manifest.json -o -name '*.bin' | grep -q .; then
+            echo "bundle files found in the site"; exit 1
+          fi
+
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: _site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

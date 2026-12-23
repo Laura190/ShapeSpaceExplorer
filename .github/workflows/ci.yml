@@ -2,7 +2,8 @@
 # Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-21.
 #
 # Jobs: the converter and the repository tools (Python); the viewer (lint, types, unit tests,
-# build); the viewer in each browser (Playwright); the large-file guard; the licence report.
+# build); the viewer in each browser (Playwright); the Jekyll docs site (CI gap 2, added
+# 2026-12-22); the large-file guard; the licence report.
 # No real data is used: tests build their own small inputs. Actions are pinned to full commit SHAs,
 # with the release in a comment; update both together.
 
@@ -120,6 +121,37 @@ jobs:
           name: playwright-report-${{ matrix.browser }}
           path: web/viewer/playwright-report/
           retention-days: 7
+
+  # CI gap 2 (plan §7.3): build the Jekyll docs site on every PR, so a change that breaks it is
+  # caught before the Pages workflow (H1) deploys it. Added by Claude (Opus 5.5, claude-opus-5-5),
+  # working as A, 2026-12-22.
+  docs:
+    name: Docs site (Jekyll build)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: docs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          # The Ruby that GitHub Pages' own builder uses with github-pages 232 (docs/Gemfile).
+          ruby-version: '3.3'
+          bundler-cache: true
+          working-directory: docs
+      - name: Build the site
+        run: bundle exec jekyll build --destination "$RUNNER_TEMP/site"
+        env:
+          JEKYLL_ENV: production
+      - name: Check that every page is there
+        run: |
+          for page in index.html 404.html about/index.html getting_started/index.html \
+            cell_segmentation/index.html shape_manifold_embedding/index.html; do
+            test -s "$RUNNER_TEMP/site/$page" || { echo "missing: $page"; exit 1; }
+          done
 
   large-files:
     name: Large-file guard (5 MB)

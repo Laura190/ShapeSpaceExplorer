@@ -1,0 +1,63 @@
+# Dependency updates (plan §7.3, CI gap 4).
+# Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-22.
+#
+# CI pins every action to a full commit SHA, which keeps the workflows safe but means security
+# fixes never arrive on their own. Dependabot opens update PRs, and CI (including the licence
+# report) runs on each of them as on any other PR. To keep the noise down, each ecosystem's
+# updates arrive as one grouped PR a week (the docs' gems, which change rarely, once a month).
+# Major versions are grouped separately, so a breaking upgrade can be reviewed on its own.
+# Security updates are not grouped or delayed: GitHub opens them as soon as an advisory is out,
+# if "Dependabot security updates" is on in the repository settings.
+
+version: 2
+updates:
+  # Actions in .github/workflows/ (SHA pins and their version comments are updated together).
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions:
+        patterns: ['*']
+    commit-message:
+      prefix: ci
+
+  # The viewer's npm packages (web/viewer/package-lock.json).
+  - package-ecosystem: npm
+    directory: /web/viewer
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      viewer-minor-and-patch:
+        update-types: [minor, patch]
+      viewer-major:
+        update-types: [major]
+    commit-message:
+      prefix: viewer
+
+  # The converter's pinned development set (web/converter/requirements-dev.txt).
+  - package-ecosystem: pip
+    directory: /web/converter
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      converter-minor-and-patch:
+        update-types: [minor, patch]
+      converter-major:
+        update-types: [major]
+    commit-message:
+      prefix: converter
+
+  # The Jekyll docs site (docs/Gemfile.lock; github-pages pins Jekyll and its plugins).
+  - package-ecosystem: bundler
+    directory: /docs
+    schedule:
+      interval: monthly
+    groups:
+      docs:
+        patterns: ['*']
+    commit-message:
+      prefix: docs
