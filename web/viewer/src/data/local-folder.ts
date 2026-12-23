@@ -112,7 +112,7 @@ export class FolderReadError extends Error {
  *
  * @remarks
  * People often pick the folder that holds the bundle (`bundles/`) instead of the bundle itself
- * (`bundles/exp3/`). Like V1's `filesFromDirectoryInput`, a bundle is found at the top of the folder or,
+ * (`bundles/exp3/`). As V1 did, a bundle is found at the top of the folder or,
  * failing that, in the one subfolder directly below it that has a `manifest.json`.
  *
  * @param listing - The folder's files, from {@link LocalFolder.listFiles}.
@@ -218,7 +218,7 @@ export function folderFromHandle(root: FileSystemDirectoryHandle): LocalFolder {
         const handle = await abortable(dir.getFileHandle(parts[parts.length - 1] ?? ''), signal);
         return await abortable(handle.getFile(), signal);
       } catch (error) {
-        throw asNotFound(error, path);
+        throw asNotFound(error, path, signal);
       }
     },
   });
@@ -311,7 +311,7 @@ export function folderFromEntry(root: FileSystemDirectoryEntry): LocalFolder {
         );
         return await abortable(fileOfEntry(entry as FileSystemFileEntry), signal);
       } catch (error) {
-        throw asNotFound(error, path);
+        throw asNotFound(error, path, signal);
       }
     },
   });
@@ -403,9 +403,13 @@ function normalisePath(path: string): string {
  *
  * @param error - What the browser threw.
  * @param path - The path that was asked for.
+ * @param signal - The call's signal: its abort reason, whatever it is, passes through unchanged.
  * @returns The error to throw instead.
  */
-function asNotFound(error: unknown, path: string): unknown {
+function asNotFound(error: unknown, path: string, signal?: AbortSignal): unknown {
+  // Fixed 2026-12-23 by A (E1): a caller's own abort reason (not a DOMException) was wrapped in a
+  // FolderReadError for handles and dropped entries; source.test.ts found it.
+  if (signal?.aborted && error === signal.reason) return error;
   if (error instanceof FileNotFoundError || error instanceof FolderReadError) return error;
   if (error instanceof DOMException) {
     if (error.name === 'AbortError') return error;
