@@ -10,6 +10,7 @@ outside §11, and how the output folder is replaced.
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import jsonschema
@@ -477,22 +478,33 @@ def test_cli_subset_tracks(synthetic, tmp_path, capsys):
 
 
 # The folder swap when the system refuses a rename or delete, as Windows does while a file inside
-# is open (CI gap 1). Added 2026-12-23 by Claude (Opus 5.5, ``claude-opus-5-5``) as C.
+# is open (CI gap 1). Added 2026-12-23 by Claude (Opus 5.5, ``claude-opus-5-5``) as C; reworked
+# the same day after A's review (an only copy restored, never deleted; deletes via a trash name).
+
+OLD_CREATED = "2026-12-22T10:00:00Z"  # the ``bundle`` fixture's
+NEW_CREATED = "2026-12-23T00:00:00Z"
 
 
-def refuse(monkeypatch, name: str, times: int, op: str = "rename") -> list[str]:
-    """Make ``Path.rename`` (or ``shutil.rmtree``) refuse ``times`` times for folder ``name``.
+def refuse(monkeypatch, match, times: int, op: str = "rename") -> list[str]:
+    """Make ``Path.rename`` (or ``shutil.rmtree``) refuse ``times`` times for some folders.
 
+    :param match: a folder name, or a function of the name that says whether to refuse.
     :returns: a list that records each refusal.
     """
+    wanted = match if callable(match) else (lambda name: name == match)
     refused: list[str] = []
+
+    def check(path) -> None:
+        name = Path(path).name
+        if wanted(name) and len(refused) < times:
+            refused.append(name)
+            raise PermissionError(13, "The process cannot access the file", str(path))
+
     if op == "rename":
         real = Path.rename
 
         def fake(self, target):
-            if self.name == name and len(refused) < times:
-                refused.append(self.name)
-                raise PermissionError(13, "The process cannot access the file", str(self))
+            check(self)
             return real(self, target)
 
         monkeypatch.setattr(Path, "rename", fake)
@@ -500,9 +512,7 @@ def refuse(monkeypatch, name: str, times: int, op: str = "rename") -> list[str]:
         real_rmtree = writer.shutil.rmtree
 
         def fake_rmtree(path, *a, **kw):
-            if Path(path).name == name and len(refused) < times:
-                refused.append(Path(path).name)
-                raise PermissionError(13, "The process cannot access the file", str(path))
+            check(path)
             return real_rmtree(path, *a, **kw)
 
         monkeypatch.setattr(writer.shutil, "rmtree", fake_rmtree)
@@ -510,13 +520,22 @@ def refuse(monkeypatch, name: str, times: int, op: str = "rename") -> list[str]:
     return refused
 
 
+def siblings(out: Path) -> list[str]:
+    """Names of the folders beside ``out`` that start with its name."""
+    return sorted(p.name for p in out.parent.iterdir() if p.name.startswith(out.name))
+
+
+def created(path: Path) -> str:
+    return read_manifest(path)["created"]
+
+
 def test_swap_retries_a_refused_rename(bundle, monkeypatch):
     syn, out, _ = bundle
     refused = refuse(monkeypatch, "bundle", writer.RETRIES - 1)
-    convert(syn.folder, out, options(created="2026-12-23T00:00:00Z"))
+    convert(syn.folder, out, options(created=NEW_CREATED))
     assert len(refused) == writer.RETRIES - 1
-    assert read_manifest(out)["created"] == "2026-12-23T00:00:00Z"
-    assert sorted(p.name for p in out.parent.iterdir() if p.name.startswith("bundle")) == ["bundle"]
+    assert created(out) == NEW_CREATED
+    assert siblings(out) == ["bundle"]
     assert not (out / writer.MARKER).exists()
 
 
@@ -524,38 +543,103 @@ def test_swap_gives_up_leaving_the_old_bundle_and_a_clearable_tmp(bundle, monkey
     syn, out, _ = bundle
     refuse(monkeypatch, "bundle", writer.RETRIES)
     with pytest.raises(ConvertError, match="Another program probably has a file in it open"):
-        convert(syn.folder, out, options(created="2026-12-23T00:00:00Z"))
-    assert read_manifest(out)["created"] == "2026-12-22T10:00:00Z"
-    assert check_bundle(out) == []
-    tmp = out.with_name("bundle.tmp")
-    assert (tmp / writer.MARKER).is_file()
+        convert(syn.folder, out, options(created=NEW_CREATED))
+    assert created(out) == OLD_CREATED and check_bundle(out) == []
+    assert (out.with_name("bundle.tmp") / writer.MARKER).is_file()
     monkeypatch.undo()
-    convert(syn.folder, out, options(created="2026-12-23T00:00:00Z"))
-    assert read_manifest(out)["created"] == "2026-12-23T00:00:00Z" and not tmp.exists()
+    convert(syn.folder, out, options(created=NEW_CREATED))
+    assert created(out) == NEW_CREATED and siblings(out) == ["bundle"]
 
 
 def test_swap_puts_the_old_bundle_back_if_the_new_one_cannot_move_in(bundle, monkeypatch):
     syn, out, _ = bundle
     refuse(monkeypatch, "bundle.tmp", writer.RETRIES)
     with pytest.raises(ConvertError, match=r"rename bundle\.tmp to bundle"):
-        convert(syn.folder, out, options(created="2026-12-23T00:00:00Z"))
-    assert read_manifest(out)["created"] == "2026-12-22T10:00:00Z"
-    assert not out.with_name("bundle.old").exists()
+        convert(syn.folder, out, options(created=NEW_CREATED))
+    assert created(out) == OLD_CREATED
+    assert siblings(out) == ["bundle", "bundle.tmp"]
     assert (out.with_name("bundle.tmp") / writer.MARKER).is_file()
 
 
-def test_an_old_bundle_that_cannot_be_deleted_is_left_with_a_warning(bundle, monkeypatch, caplog):
+def test_a_refused_rollback_says_where_the_old_bundle_is_and_the_next_run_restores_it(
+    bundle, monkeypatch
+):
+    """A's review, finding 3: the rollback rename is retried and its failure explained."""
     syn, out, _ = bundle
-    refuse(monkeypatch, "bundle.old", writer.RETRIES, op="rmtree")
-    convert(syn.folder, out, options(created="2026-12-23T00:00:00Z"))
-    assert read_manifest(out)["created"] == "2026-12-23T00:00:00Z"
+    refuse(monkeypatch, lambda n: n in ("bundle.tmp", "bundle.old"), 2 * writer.RETRIES)
+    with pytest.raises(ConvertError, match=r"previous bundle is in .*bundle\.old"):
+        convert(syn.folder, out, options(created=NEW_CREATED))
+    assert not out.exists() and created(out.with_name("bundle.old")) == OLD_CREATED
+    monkeypatch.undo()
+    convert(syn.folder, out, options(created=NEW_CREATED))
+    assert created(out) == NEW_CREATED and siblings(out) == ["bundle"]
+
+
+def test_an_only_copy_left_as_old_is_restored_not_deleted(bundle, monkeypatch, caplog):
+    """A's review, finding 1: a run that died between the two renames leaves only ``.old``.
+
+    The next run must put it back, even if that run then fails.
+    """
+    syn, out, _ = bundle
+    out.rename(out.with_name("bundle.old"))
+    monkeypatch.setattr(writer, "build_model", lambda *a, **k: (_ for _ in ()).throw(OSError("x")))
+    with pytest.raises(OSError):
+        convert(syn.folder, out, options(created=NEW_CREATED))
+    assert created(out) == OLD_CREATED and check_bundle(out) == []
+    assert "restored" in caplog.text
+    assert not out.with_name("bundle.old").exists()
+
+
+def test_an_old_bundle_that_cannot_be_discarded_stays_whole(bundle, monkeypatch, caplog):
+    syn, out, _ = bundle
+    refuse(monkeypatch, "bundle.old", writer.RETRIES)
+    convert(syn.folder, out, options(created=NEW_CREATED))
+    assert created(out) == NEW_CREATED
     old = out.with_name("bundle.old")
-    assert _is_old_bundle(old)
-    assert "the next run deletes it" in caplog.text
+    assert created(old) == OLD_CREATED and check_bundle(old) == []
+    assert "a later run deletes it" in caplog.text
     monkeypatch.undo()
     convert(syn.folder, out, options())
-    assert not old.exists()
+    assert siblings(out) == ["bundle"]
 
 
-def _is_old_bundle(path: Path) -> bool:
-    return read_manifest(path)["created"] == "2026-12-22T10:00:00Z"
+def test_a_delete_that_stops_half_way_leaves_only_trash_which_the_next_run_clears(
+    bundle, monkeypatch
+):
+    """A's review, finding 2: an interrupted delete must not leave a damaged ``.old``."""
+    syn, out, _ = bundle
+    real_unlink = Path.unlink
+    calls = {"n": 0}
+
+    def flaky_rmtree(path, *a, **kw):  # delete a few files, then fail, like a locked file
+        for f in sorted(Path(path).rglob("*")):
+            if f.is_file():
+                calls["n"] += 1
+                if calls["n"] > 3:
+                    raise PermissionError(13, "locked", str(f))
+                real_unlink(f)
+
+    monkeypatch.setattr(writer.shutil, "rmtree", flaky_rmtree)
+    monkeypatch.setattr(writer.time, "sleep", lambda s: None)
+    convert(syn.folder, out, options(created=NEW_CREATED))
+    assert created(out) == NEW_CREATED
+    left = siblings(out)
+    assert "bundle.old" not in left and any(writer.TRASH in n for n in left)
+    monkeypatch.undo()
+    convert(syn.folder, out, options())
+    assert siblings(out) == ["bundle"]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows file locking")
+def test_a_real_windows_lock(bundle, monkeypatch):
+    """A's review, finding 4: an open file in the old bundle stops the swap on Windows."""
+    syn, out, m = bundle
+    monkeypatch.setattr(writer.time, "sleep", lambda s: None)
+    chunk = out / m["layers"]["shapes"]["chunks"][0]["outlines"]["path"]
+    with open(chunk, "rb"):
+        with pytest.raises(ConvertError, match="Another program probably has a file in it open"):
+            convert(syn.folder, out, options(created=NEW_CREATED))
+        assert created(out) == OLD_CREATED
+    assert check_bundle(out) == []
+    convert(syn.folder, out, options(created=NEW_CREATED))
+    assert created(out) == NEW_CREATED and siblings(out) == ["bundle"]

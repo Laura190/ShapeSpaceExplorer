@@ -72,3 +72,30 @@
 - A replied. The X0 paper (#50) uses C4's numbers for decisions 3 and 4. A's E4 reference adds to decision 4: Float32 outlines reproduce all five golden averages to at most 9.6e-9 of the shape's size. A's settings guide (#50) lists the new check names to require once F6 and CI gap 1 merge. A reviews F6 and CI gap 1 once they have PR numbers.
 - PRs opened 2026-12-23, stacked: #52 C4 (base `master`), #53 F6 (base `c4-size-report`), #54 CI gap 1 (base `f6-fixture`). All three were rebased first onto `master` `85a4c90`, which has H1 (#46). The only conflict was `ci.yml`'s header comment; every check was re-run locally after the rebase.
 - B measured the chunk variants, including single 4 KiB slot reads. Single slots are 1.5-5× faster for stack 15 and 3-11× slower for 5,000 random shapes; break-even is about 500-1,500 shapes (`briefs/week-03/B-chunk-read-times.md`). At the project owner's request, `bundles/exp3-c512/`, `exp3-c1024/` and `exp3-c2048/` were then deleted; free disk is now 5.2 GB.
+
+### A's reviews of #52-#54 (2026-12-23, `briefs/week-03/A-reviews.md` on #50) and the changes
+- **#52, approve, nits** (commit on `c4-size-report`):
+  - The test now asserts the v7.3 fast path ran: only the empty and `single` elements reach `_convert`. A NaN element is added.
+  - The generic `scalar_field` checks each element as it reads it.
+  - `size-report-chunks.json` is indented, with bundle names instead of `/home` paths. The bundles were already deleted, so the file was reformatted from the committed data, not rewritten.
+  - The report's "3 min 50 s" now says "3 min 51 s", as in the table.
+- **#53, approve with changes:**
+  1. **Values, not only structure.** A showed that a bundle with `score.f64` transposed and `frame.u16` reversed, hashes updated, passed. Now `tests/expected_values.py` reads a few values from the source `.mat` files (score rows, columns, features including a NaN, an outline point, the first track), and `<bundle>.expected.json` sits beside each contract bundle and beside the fixture. `contract.test.ts` checks each value in the bundle. A's attack now fails at "score row 0". `test_fixture.py` re-reads the fixture's file from Experiment 1 when it is present.
+  2. **#48 conflict.** #48 removes `BundleFiles`. Whichever PR merges second switches the test to `openLocalBundle`; A does it in #48 if #53 merges first.
+  3. **`.gitattributes`** moved from #54 into #53, because git took three `.f32` fixture files for text.
+  4. **Attribution.** The creators are named, as the project owner gave them through A, and as on the Zenodo record: Anne Straube (data manager), Laura Cooper (data curator), Samuel Jeffreyes (data collector).
+  5. **Playwright.** "Used by Playwright" is now a follow-up in the plan.
+
+  Nits:
+  - `_write_shapes` takes `keep` and `bits` as keyword-only arguments.
+  - The contract job's timeout is 10 minutes.
+  - The README says how to map fixture shapes back to Experiment 1's indices.
+- **#54, request changes:**
+  1. **Data loss.** `_prepare_tmp` deleted `<out>.old` even with no `<out>`, so a crash between the two renames lost the only copy. It now renames it back to `<out>` (with a warning), even if the run then fails.
+  2. **Interrupted delete.** Folders are deleted by renaming them `<out>.trash-<pid>-<n>` and then deleting that. A half-deleted folder therefore always has a trash name, and the next run clears it without blocking. If the rename to trash is refused, the folder stays whole.
+  3. **Rollback.** The rollback rename is retried. If it fails, a `ConvertError` says where the old bundle is, and the next run restores it.
+  4. **Real lock test.** A test for Windows (`skipif` elsewhere) holds a chunk file open, expects a `ConvertError` with the old bundle intact, then converts again once the file is closed.
+  5. **Required checks.** A put `master`'s required checks back to the original eight. #52 and #53 keep the old check name, and the owner swaps in the new names when #54 is retargeted to `master`.
+
+  Nits: `_retry` is typed `Callable[[], object]`, retries are logged at WARNING, and the marker removal is guarded. Tests: 7 swap tests (4 reworked, 3 new) plus the Windows test.
+- **Local runs:** converter 197 pass, 3 Windows-only tests skipped here; the real data was present and nothing else was skipped. Viewer 95 tests with the synthetic bundles; lint and typecheck clean.
