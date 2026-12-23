@@ -95,6 +95,8 @@ test('switching tabs keeps the selection, and the scatter is drawn again at full
   const status = page.getByTestId('selection-status');
   await expect(status).toContainText(/\d+ selected/);
   const selected = await status.textContent();
+  await page.mouse.move(box.x + box.width + 50, box.y - 20); // no hover highlight in the pictures
+  const drawn = await canvas.screenshot();
 
   await tab(page, 'Space Slicer').click();
   await expect(status).toHaveText(selected!);
@@ -103,6 +105,8 @@ test('switching tabs keeps the selection, and the scatter is drawn again at full
   // Hidden, the box was 0 × 0; the canvas kept its size, and is drawn at that size again.
   await expect.poll(size).toEqual(before);
   expect(before[0]).toBeGreaterThan(1);
+  // And the same picture: the points and the selection drawn again, not a blank or stale buffer.
+  await expect.poll(async () => (await canvas.screenshot()).equals(drawn)).toBe(true);
 });
 
 // A's review of 67e5a74: with #tab=slicer the Explorer is created hidden, so its first size is the 1 × 1
@@ -120,6 +124,13 @@ test('a scatter created in a hidden tab is drawn at full size the first time it 
   const size = () => canvas.evaluate((c) => [(c as unknown as { width: number }).width, (c as unknown as { height: number }).height]);
   // regl-scatterplot sizes the drawing buffer to the box times the pixel ratio.
   await expect.poll(size).toEqual([Math.floor(box.width) * ratio, Math.floor(box.height) * ratio]);
+  // The first picture equals the one after another round trip: drawn fully the first time.
+  await page.mouse.move(0, 0);
+  const first = await canvas.screenshot();
+  await tab(page, 'Space Slicer').click();
+  await tab(page, 'Explorer').click();
+  await expect.poll(async () => (await canvas.screenshot()).equals(first)).toBe(true);
+  expect(first.length).toBeGreaterThan(5_000); // not a blank white canvas (a few hundred bytes as PNG)
 });
 
 test('runs in a secure context, as the dataset key and recent folders need', async ({ page, browserName }) => {
