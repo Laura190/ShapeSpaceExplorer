@@ -125,6 +125,33 @@ describe('runGoldenAverageCases on the committed fixture', async () => {
     expect(r['fft.matlab_stored'].status).toBe('pass');
   });
 
+  it('skips fft.matlab_stored when the .mat file has no stored fields, without crashing (C\'s review)', async () => {
+    const input = fixture();
+    input.golden.fft!.stored_fields_in_file = false;
+    for (const shape of input.golden.fft!.shapes) {
+      shape.stored_sum_curve = [];
+      shape.stored_fft_conj = [];
+      shape.stored_fft_flip = [];
+    }
+    const r = byName(await runGoldenAverageCases(input, options));
+    expect(r['fft.matlab_stored'].status).toBe('skip');
+    expect(r['fft.matlab_stored'].detail).toContain('no stored FFT fields');
+    expect(r['fft.from_coords'].status).toBe('pass');
+    expect(r['fft.from_outlines'].status).toBe('pass');
+  });
+
+  it('fails a group whose stacks differ from the golden file\'s, and says why (C\'s review)', async () => {
+    const input = fixture();
+    const groups = [
+      { name: 'siKif1C', stacks: Array.from({ length: 44 }, (_, k) => k + 1) },
+      { name: 'siControl', stacks: Array.from({ length: 43 }, (_, k) => k + 46) },
+    ];
+    const results = await runGoldenAverageCases({ ...input, groups }, options);
+    expect(failed(results)).toEqual(['averages.group.siKif1C']);
+    expect(byName(results)['averages.group.siKif1C'].detail).toBe("stacks differ from the golden file's: ours 1-44, golden 1-45");
+    expect(byName(results)['averages.group.siControl'].detail).toContain('2836 shapes (golden 2836)');
+  });
+
   it('fails the case that should catch each kind of damage, and no other', async () => {
     const exact = options.average!;
     const scaleSet =
@@ -140,7 +167,7 @@ describe('runGoldenAverageCases on the committed fixture', async () => {
       ['an fft section with no shapes', (i) => void (i.golden.fft!.shapes = []), {}, FFT],
       ['coords_comp changed by 1e-9 (relative)', (i) => void (i.golden.fft!.shapes[3].coords_comp.re[7] *= 1 + 1e-9), {}, ['fft.from_coords']],
       ['a computed fft_flip off by 1e-4', (i) => void (i.golden.fft!.shapes[0].computed_fft_flip.im[5] += 1e-4 * 60), {}, FFT],
-      ['a stored sum_curve off by 1e-9', (i) => void (i.golden.fft!.shapes[9].stored_sum_curve *= 1 + 1e-9), {}, ['fft.matlab_stored']],
+      ['a stored sum_curve off by 1e-9', (i) => void (i.golden.fft!.shapes[9].stored_sum_curve = (i.golden.fft!.shapes[9].stored_sum_curve as number) * (1 + 1e-9)), {}, ['fft.matlab_stored']],
     ];
     for (const [what, change, extra, expected] of damage) {
       const input = fixture();

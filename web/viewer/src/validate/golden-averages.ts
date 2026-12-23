@@ -16,13 +16,17 @@
  *   - `fft.from_outlines`: from the bundle's Float32 outlines, within the gate;
  *   - `fft.matlab_stored`: MATLAB's own `stored_*` fields (in the `.mat` file) against its `computed_*`,
  *     within {@link FFT_TOLERANCE}: the gap the browser's recomputation replaces (MATLAB's is 2e-14).
- *   Each error is relative to the largest |value| of the golden array (for `sum_curve`, to its value).
+ *   Each error is relative to the largest real or imaginary component of the golden array (for
+ *   `sum_curve`, to its value): BAM's cross-correlation is dominated by the large low-frequency terms,
+ *   so the absolute error is what matters (C's review). A `.mat` file without stored fields (BAM never
+ *   ran on it) skips `fft.matlab_stored`.
  * - **Missing data:** a set whose shapes lack outlines is skipped and named (the CI fixture has the
  *   three small sets); a golden file without the means or the FFT section fails, so an emptied section
  *   cannot pass.
  *
  * @packageDocumentation
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-23 (ticket E7, week 5).
+ * Updated the same day after C's review: no stored FFT fields, group stacks, wording.
  */
 import { EXPERIMENT1_GROUPS, groupMembership, type Group } from '../data/groups';
 import { bamFields, type BamFields } from '../engine/bam';
@@ -54,6 +58,10 @@ interface Item {
   name: string;
   set: AverageSet;
   mean: GoldenComplex | undefined;
+  /** Why the case fails before averaging, or `undefined`. */
+  problem?: string;
+  /** For a group: the golden shape count, for the report. */
+  goldenN?: number;
 }
 
 /**
@@ -81,17 +89,21 @@ export async function runGoldenAverageCases(input: ValidationInput, options: Gol
   const membership = groupMembership(stack, groups);
   for (const g of golden.groups.groups) {
     const k = groups.findIndex((ours) => ours.name === g.name);
+    // Paired by name: a group we don't have, or one with other stacks, fails and says why (C's review).
+    const problem =
+      k < 0 ? 'no members: the golden file names a group this viewer does not have' : sameStacks(groups[k].stacks, g.stacks) ? undefined : `stacks differ from the golden file's: ours ${stackList(groups[k].stacks)}, golden ${stackList(g.stacks)}`;
     items.push({
       name: `averages.group.${g.name}`,
-      // A golden group we don't have gets no members: it fails below rather than averaging nothing.
       set: { reference: g.reference_index - base, indices: k < 0 ? [] : membership.members[k] },
       mean: g.mean,
+      problem,
+      goldenN: g.n,
     });
   }
 
   const checkable = (item: Item): boolean => {
     const { indices, reference } = item.set;
-    if (indices.length === 0 || item.mean === undefined || !available(reference)) return false;
+    if (item.problem !== undefined || indices.length === 0 || item.mean === undefined || !available(reference)) return false;
     for (let i = 0; i < indices.length; i++) if (!available(indices[i])) return false;
     return true;
   };
@@ -108,12 +120,13 @@ export async function runGoldenAverageCases(input: ValidationInput, options: Gol
   const results: CaseResult[] = items.map((item) => {
     const n = item.set.indices.length;
     if (item.mean === undefined) return fail(item.name, 'the golden file has no mean for it');
-    if (n === 0) return fail(item.name, 'no members: the golden file names a group this viewer does not have');
+    if (item.problem !== undefined) return fail(item.name, item.problem);
+    const count = item.goldenN === undefined ? `${n} shapes` : `${n} shapes (golden ${item.goldenN})`;
     const mean = ours.get(item);
     if (mean === undefined) {
-      return skip(item.name, `${n} shapes; ${options.average === undefined ? missingReason : `not every shape has an outline (${missingReason})`}`);
+      return skip(item.name, `${count}; ${options.average === undefined ? missingReason : `not every shape has an outline (${missingReason})`}`);
     }
-    return within(item.name, measured(relErr(mean, item.mean)), AVERAGE_TOLERANCE, `relative error of the mean of ${n} shapes, aligned to shape ${item.set.reference + base}`);
+    return within(item.name, measured(relErr(mean, item.mean)), AVERAGE_TOLERANCE, `relative error of the mean (largest component) of ${count}, aligned to shape ${item.set.reference + base}`);
   });
 
   results.push(...(await fftCases(input, options, available, missingReason)));
@@ -134,9 +147,24 @@ async function fftCases(
   const list = shapes.map((s) => s.index).join(', ');
 
   const fromCoords = worst(shapes, (s) => fieldsError(bamFields(complexArray(s.coords_comp.re, s.coords_comp.im)), s));
-  const stored = worst(shapes, (s) =>
-    Math.max(relScalar(s.stored_sum_curve, s.computed_sum_curve), relErr(golden(s.stored_fft_conj), s.computed_fft_conj), relErr(golden(s.stored_fft_flip), s.computed_fft_flip)),
-  );
+  // export_golden.m writes `stored_* = []` when the .mat file has no stored fields (C's review).
+  const noStored =
+    input.golden.fft?.stored_fields_in_file === false ||
+    shapes.some((s) => typeof s.stored_sum_curve !== 'number' || Array.isArray(s.stored_fft_conj) || Array.isArray(s.stored_fft_flip));
+  const storedCase = noStored
+    ? skip(names[2], 'the .mat file has no stored FFT fields (MATLAB computes them when BAM runs)')
+    : within(
+        names[2],
+        worst(shapes, (s) =>
+          Math.max(
+            relScalar(s.stored_sum_curve as number, s.computed_sum_curve),
+            relErr(golden(s.stored_fft_conj as GoldenComplex), s.computed_fft_conj),
+            relErr(golden(s.stored_fft_flip as GoldenComplex), s.computed_fft_flip),
+          ),
+        ),
+        FFT_TOLERANCE,
+        `MATLAB's stored fields against its computed ones (not ours), largest component, shapes ${list}`,
+      );
 
   let fromOutlines: CaseResult;
   const missing = shapes.filter((s) => !available(s.index - base)).map((s) => s.index);
@@ -149,13 +177,13 @@ async function fftCases(
       names[1],
       worst(shapes, (s, k) => fieldsError(bamFields(outlines[k]), s)),
       AVERAGE_TOLERANCE,
-      `relative error of sum_curve, fft_conj and fft_flip from the Float32 outlines, shapes ${list}`,
+      `relative error of sum_curve, fft_conj and fft_flip (largest component) from the Float32 outlines, shapes ${list}`,
     );
   }
   return [
-    within(names[0], fromCoords, FFT_TOLERANCE, `relative error of sum_curve, fft_conj and fft_flip from coords_comp (Float64), shapes ${list}`),
+    within(names[0], fromCoords, FFT_TOLERANCE, `relative error of sum_curve, fft_conj and fft_flip (largest component) from coords_comp (Float64), shapes ${list}`),
     fromOutlines,
-    within(names[2], stored, FFT_TOLERANCE, `MATLAB's stored fields against its computed ones (not ours), shapes ${list}`),
+    storedCase,
   ];
 }
 
@@ -165,6 +193,25 @@ async function fftCases(
 /** Our three fields against MATLAB's `computed_*`: the largest relative error. */
 function fieldsError(ours: BamFields, want: GoldenFftShape): number {
   return Math.max(relScalar(ours.sum, want.computed_sum_curve), relErr(ours.fftConj, want.computed_fft_conj), relErr(ours.fftFlip, want.computed_fft_flip));
+}
+
+/** The same stacks, whatever their order or repeats. */
+function sameStacks(a: readonly number[], b: readonly number[]): boolean {
+  const [x, y] = [new Set(a), new Set(b)];
+  return x.size === y.size && [...x].every((v) => y.has(v));
+}
+
+/** Stacks as short text: runs as `1-45`. */
+function stackList(stacks: readonly number[]): string {
+  const sorted = [...new Set(stacks)].sort((p, q) => p - q);
+  const runs: string[] = [];
+  for (let k = 0; k < sorted.length; ) {
+    let j = k;
+    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j++;
+    runs.push(j === k ? `${sorted[k]}` : `${sorted[k]}-${sorted[j]}`);
+    k = j + 1;
+  }
+  return runs.join(',');
 }
 
 const relScalar = (got: number, want: number): number => Math.abs(got - want) / (want === 0 ? 1 : Math.abs(want));

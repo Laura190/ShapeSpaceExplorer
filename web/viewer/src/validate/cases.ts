@@ -93,7 +93,7 @@ export interface GoldenFile {
     groups: { name: string; stacks: number[]; n: number; reference_index: number; mean?: GoldenComplex }[];
   };
   /** The BAM FFT fields of a few shapes (`golden-averages.ts`). */
-  fft?: { shapes: GoldenFftShape[] };
+  fft?: { shapes: GoldenFftShape[]; /** False when the `.mat` file had no stored fields. */ stored_fields_in_file?: boolean };
 }
 
 /** One shape of the golden `fft` section: its outline, and MATLAB's fields, recomputed and as stored. */
@@ -104,9 +104,10 @@ export interface GoldenFftShape {
   computed_sum_curve: number;
   computed_fft_conj: GoldenComplex;
   computed_fft_flip: GoldenComplex;
-  stored_sum_curve: number;
-  stored_fft_conj: GoldenComplex;
-  stored_fft_flip: GoldenComplex;
+  /** `[]` when the `.mat` file has no stored fields (`stored_fields_in_file` false). */
+  stored_sum_curve: number | [];
+  stored_fft_conj: GoldenComplex | [];
+  stored_fft_flip: GoldenComplex | [];
 }
 
 // ---------------------------------------------------------------------------------------------
