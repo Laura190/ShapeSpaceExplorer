@@ -4,7 +4,8 @@
 //
 // Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-22 (ticket E3).
 // Updated by Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-22 (week 3): a second cancel
-// while the spares reload, and a pool of 8 forced on a machine with fewer cores (week-2 review, problem 5).
+// while the spares reload, and a pool of 8 forced on a machine with fewer cores (week-2 review, problem 5);
+// the E6 medoid in a worker.
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 
 // The page's `window.workerCheck` (src/check/check-workers.ts), declared again here because the
@@ -25,7 +26,15 @@ interface TransferCheck {
 interface SecondCancelMeasurement extends CancelMeasurement {
   gapMs: number;
 }
+interface MedoidTiming {
+  n: number;
+  ms: number;
+  progressReports: number;
+  position: number;
+  matchesMainThread: boolean | null;
+}
 interface WorkerCheckApi {
+  timeMedoid(n: number, seed?: number): Promise<MedoidTiming>;
   measureCancel(size?: number, spares?: number): Promise<CancelMeasurement>;
   measureSecondCancel(size?: number, spares?: number, delayMs?: number): Promise<SecondCancelMeasurement>;
   checkTransfer(n?: number): Promise<TransferCheck>;
@@ -156,4 +165,20 @@ test.describe('cancel timings', () => {
     }
     await reportAndCheck('pool of 8', runs, page, browserName, testInfo, oversubscribed);
   });
+});
+
+// E6: the medoid is O(n²). Timed at the brief's three sizes for Q12 (a sampled, "approximate" medoid
+// beyond about 20,000 shapes). The 37,818-point run is Experiment 3's size.
+test('the medoid runs in a worker with progress; timings at 5,000, 20,000 and 37,818 points', async ({ page, browserName }, testInfo) => {
+  test.setTimeout(120_000);
+  await openCheckPage(page);
+  const timings: MedoidTiming[] = [];
+  for (const n of [5_000, 20_000, 37_818]) {
+    timings.push(await page.evaluate((count) => (globalThis as unknown as PageScope).workerCheck.timeMedoid(count), n));
+  }
+  const line = { case: 'medoid', browser: browserName, version: page.context().browser()?.version(), ms: timings.map((t) => Math.round(t.ms)) };
+  console.log(`E6 ${JSON.stringify(line)}`);
+  await testInfo.attach('medoid timings', { body: JSON.stringify(timings, null, 2), contentType: 'application/json' });
+  expect(timings[0].matchesMainThread).toBe(true);
+  for (const t of timings) expect(t.progressReports).toBeGreaterThan(1);
 });

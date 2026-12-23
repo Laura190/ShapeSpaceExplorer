@@ -12,10 +12,12 @@
 | 2026-12-23 | **Cancels on one pool are at least 100 ms apart; E5 and U3 coalesce restarts to keep to this.** A's review of #43 found the second-cancel test flaky. With no gap and CI's settings (three browsers, two Playwright workers, no retries), Chromium missed 100 ms in 4 of 10 runs. The project owner chose this rule over two spares per slot, which also passed but needs 3 × size threads. | Project owner, 2026-12-23 | plan E3 row; `e2e/check-workers.spec.ts` |
 | 2026-12-23 | **Playwright runs one test at a time in CI, and the timing tests get no retries.** Retries hid failures (A's review). With two workers, the other browsers' timing tests overlapped and still pushed Chromium over 100 ms in 1 of 10 runs, even with the 100 ms gap. The full e2e suite takes 35 s instead of 24 s. | B | `playwright.config.ts`, plan E3 row |
 | 2026-12-23 | **The pool of 8 below 9 processors: median rejection checked.** A asked to check every rejection on every machine. On 4 cores, Firefox's slowest rejection was 97 ms alone and 103 ms last week, so that would flake; the median was at most 66 ms in 60 runs. | B | `e2e/check-workers.spec.ts`, plan E3 row |
+| 2026-12-23 | **E6 code is in `web/viewer/src/engine/`**, the brief's default. A's E1 is not written yet, so there was nothing to agree with A on day 1. The functions are pure and import nothing from E1, so they can move. **Tell A.** | B | Plan E6 row |
+| 2026-12-23 | **The E6 branch (`e6-reference-rules`) is stacked on `e3-followup`.** Both add to this log, and E6's timing test goes in the E3 check page and spec. Merge `e3-followup` first. | B | This log |
 
 ## Set-up (2026-12-22)
 
-- Worktree `.claude/worktrees/b-frontend`, branch `e3-followup` from `master` `b4496ff`.
+- Worktree `.claude/worktrees/b-frontend`, branch `e3-followup` from `master` `b4496ff`; rebased onto `master` `5e65fc0` (the week-3 briefs) on 2026-12-23 before pushing.
 - The worktree's `node_modules` predated V1 (no Preact). `npm ci` failed in the sandbox because it could not write `~/.npm/_cacache`, so I ran `npm ci --cache <scratchpad>/npm-cache`.
 - Playwright 1.66.1 browsers are in the session scratchpad (`PLAYWRIGHT_BROWSERS_PATH`), as in week 2. **Delete them at the end of the day** (about 1.1 GB; disk 6.1 GB free).
 - The machine has 4 logical processors, so the default pool has 3 workers and 3 spares.
@@ -108,3 +110,70 @@ A reviewed PR #43 in `briefs/week-03/A-reviews.md` (PR #50). What changed:
 6. **Nits.** Each measurement reports `sparesReady` / `spareTarget`, and the spec fails if the warm-up gave up. The header now says 2 × size threads is the steady state, about 3 × size just after a full cancel.
 
 Final run (2026-12-23, `CI=1`, so one worker): the worker spec 10 times, 120 of 120 passed; the full e2e suite 30 passed and 6 skipped (no chunk lists), 32 s. Typecheck, lint and 78 unit tests clean.
+
+## 4. E6: reference and display rules (branch `e6-reference-rules`, on `e3-followup`)
+
+### What was built (`web/viewer/src/engine/`)
+
+| File | What |
+|---|---|
+| `medoid.ts` | `medoid(x, y, {onProgress})`: position in the set, distance sum, runner-up gap. `gatherXY(score, dims, indices)` |
+| `slicer.ts` | `linspace` (R2024a), `project`, `axisDistance`, `sliceAxis` (bounds, bins, members, step, centres), `gridSquares`, `referenceByAxisDistance` |
+| `display.ts` | `pcaFirstAxis` (MATLAB's sign convention), `normaliseForDisplay` (every stage, named as in the golden file), `slicerDisplay` (conjugate first; S21) |
+| `complex.ts` | Complex vectors as two Float64Arrays; conjugate and multiply exactly as MATLAB writes them |
+| `engine.worker.ts`, `medoid-job.ts` | The `medoid` worker task; `runMedoid(pool, x, y, {signal, onProgress})`, with the buffers moved to the worker |
+
+Indices are 0-based throughout; the golden file's are 1-based (`meta.index_base`).
+
+### Decisions
+
+- **Medoid with each distance computed once, bit for bit.** `getCenterCoordinate` is a double loop over all ordered pairs. `(a − b)²` equals `(b − a)²` exactly, and with `i` outer and `j > i` inner, every sum receives its terms in the same order as MATLAB's row. So the sums are bit-identical, at half the square roots: 715 million for all 37,818 shapes, not 1.43 billion. A unit test compares the sums with a literal copy of the MATLAB loop, bit for bit.
+- **`linspace`:** `d1 + (k·(d2 − d1))/(n − 1)`, ends set exactly. It reproduces the golden bounds bit for bit; `d1 + k·((d2 − d1)/(n − 1))` misses one inner bound on each axis. This settles S11.
+- **PCA** by the closed form for a 2 × 2 scatter matrix (`½·atan2(2sxy, sxx − syy)`), not an SVD, then MATLAB's sign rule (largest-magnitude element positive, first on ties). This agrees with MATLAB to 2e-15.
+- **The golden `pca_coeff` is the whole 2 × 2 matrix as a list of rows.** `c(1)`, `c(2)` are column 1: `pca_coeff[0][0]`, `pca_coeff[1][0]`.
+- **Group members** for the golden groups: every shape whose stack (`points/stack.u16`) is in the group's `stacks`, in ascending index. The two group medoids match, so the member order needs no other rule here (U6 defines groups properly).
+- **No sampled medoid.** Not needed by the brief, and the timings below suggest the exact one may do at every size: for X0 (Q12).
+
+### Golden comparison (`golden.test.ts`; skipped without the data folder, or set `SSE_EXAMPLE_DATA`)
+
+All against `golden_exp1.json` and the Experiment 1 bundle's `points/score.f64`:
+
+| Check | Result |
+|---|---|
+| x and y slice bounds | identical, bit for bit |
+| Every shape's slice (7,845 × 2) | identical |
+| Slice counts, step, centres | identical |
+| 10 slice references | identical |
+| 25 grid-square counts, 23 square references (2 empty) | identical |
+| 5 index-set medoids (50 to 7,845 shapes) | identical; distance sums within 2.3e-15 relative, the runner-up gaps 2.8e-5 to 5.6e-3 of the sum (no fragile choice) |
+| 2 group medoids (5,009 and 2,836 shapes) | identical |
+| Sign terms (10 strips, 23 squares) | identical |
+| PCA angle | within 8.9e-16 (strips), 2.1e-15 (squares) |
+| Display stages (after rotation, after sign, normalised, display) | within 1.2e-15 relative (strips), 2.2e-15 (squares); 4 of the 10 strip `display` arrays are bit for bit. The test allows 1e-12 |
+
+Unit tests on synthetic data run everywhere: 20 (ties, empty and single sets, NaN, a value exactly on a bound, the PCA sign convention, the S24 collapse to zeros, scaling).
+
+### Medoid timings (2026-12-23; one engine at a time; pseudo-random points; a worker that has already started)
+
+| Points | Chromium 161 | Firefox 162 | WebKit 27.2 | Node 24 (main thread) |
+|---|---|---|---|---|
+| 5,000 | 58 ms | 79-97 ms | 76-102 ms | 208 ms (the 5,009 group, before the JIT had warmed up; all 7,845 then took 117 ms) |
+| 20,000 | 0.79 s | 0.85-0.87 s | 0.81-0.84 s | |
+| 37,818 | 2.77-2.78 s | 2.98-2.99 s | 2.78-3.05 s | |
+
+Two runs each. Progress is reported about every 4 million distances, and cancelling terminates the worker (E3). For Q12, an exact medoid of all of Experiment 3 takes about 3 s in the background. A sampled "approximate" medoid may not be needed; the client decides at X0.
+
+## Other tasks (state on 2026-12-23)
+
+- **2. Chunk read times for X0: not started, blocked.** C's C4 variant bundles (chunk sizes 512, 1,024, 2,048) and their chunk lists are not in `sse_example_data/bundles/` yet; only `exp1` and `exp3` are there. Once they are, run `readRange` through `check-folder.html` in the three engines, then delete the variants.
+- **3. X0:** a meeting, to attend with the check page and L1 demo in each engine. Needs H1 (A) for the real-browser part.
+- **5. E2 (outline cache): not started.** It waits for A's E1 interface, which isn't written yet.
+
+## Branches (local only; the project owner pushes)
+
+| Branch | From | What | PR |
+|---|---|---|---|
+| `e3-followup` | `master` `5e65fc0` (rebased) | E3 follow-up, pool change, this log | PR "E3 follow-up", first |
+| `e6-reference-rules` | `e3-followup` | E6 | PR "E6", after the E3 follow-up merges |
+
+**Before closing the session:** delete the Playwright browsers and the npm cache from the scratchpad (about 1.2 GB).

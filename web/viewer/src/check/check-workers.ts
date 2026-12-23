@@ -9,8 +9,10 @@
  * @packageDocumentation
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-22 (ticket E3).
  * Updated by Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-22 (week 3): a second cancel
- * while the spares reload, and a forced pool size.
+ * while the spares reload, a forced pool size, and the E6 medoid timings.
  */
+import { createEngineWorker, runMedoid } from '../engine/medoid-job';
+import { medoid } from '../engine/medoid';
 import { WorkerPool, type WorkerLike } from '../workers/pool';
 
 /** Result of {@link measureCancel}. Times are in milliseconds from the abort. */
@@ -39,8 +41,23 @@ export interface TransferCheck {
   progressReports: number;
 }
 
+/** Result of {@link timeMedoid}. */
+export interface MedoidTiming {
+  /** Number of points. */
+  n: number;
+  /** From sending the job to its result, in milliseconds (the worker had already started). */
+  ms: number;
+  /** Progress values reported. */
+  progressReports: number;
+  /** The medoid's position. */
+  position: number;
+  /** True if the main thread finds the same position and sum (checked only up to 5,000 points). */
+  matchesMainThread: boolean | null;
+}
+
 /** The functions the page offers to Playwright. */
 export interface WorkerCheckApi {
+  timeMedoid: typeof timeMedoid;
   measureCancel: typeof measureCancel;
   measureSecondCancel: typeof measureSecondCancel;
   measureStartup: typeof measureStartup;
@@ -190,6 +207,39 @@ export async function measureSecondCancel(size?: number, spares?: number, delayM
 }
 
 /**
+ * Times the medoid (ticket E6) of `n` pseudo-random points in an engine worker, with progress: the
+ * timings for Q12 ("approximate beyond about 20,000 shapes").
+ *
+ * @param n - Number of points.
+ * @param seed - Seed for the points, so every engine gets the same ones.
+ * @returns The time, the progress reports and the result.
+ */
+export async function timeMedoid(n: number, seed = 1): Promise<MedoidTiming> {
+  let state = seed >>> 0;
+  const next = (): number => {
+    state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
+    return (state / 2 ** 32 - 0.5) * 4e-6; // Experiment 1's scores are about 1e-6
+  };
+  const x = Float64Array.from({ length: n }, next);
+  const y = Float64Array.from({ length: n }, next);
+  const expected = n <= 5_000 ? medoid(x, y) : null;
+
+  const pool = new WorkerPool({ createWorker: createEngineWorker, size: 1, spares: 0 });
+  try {
+    await pool.run({ task: 'medoid', payload: { x: new ArrayBuffer(0), y: new ArrayBuffer(0) } }); // start the worker
+    let progressReports = 0;
+    const t0 = performance.now();
+    const result = await runMedoid(pool, x, y, { onProgress: () => progressReports++ });
+    const ms = performance.now() - t0;
+    const matchesMainThread =
+      expected === null ? null : expected.position === result.position && expected.distanceSum === result.distanceSum;
+    return { n, ms, progressReports, position: result.position, matchesMainThread };
+  } finally {
+    pool.terminate();
+  }
+}
+
+/**
  * Sends a Float64Array to a worker by transfer, and checks the sum, the progress reports and that the
  * buffer moved both ways.
  *
@@ -234,7 +284,7 @@ export async function measureStartup(size?: number): Promise<number> {
   }
 }
 
-window.workerCheck = { measureCancel, measureSecondCancel, measureStartup, checkTransfer, hardwareConcurrency: navigator.hardwareConcurrency };
+window.workerCheck = { timeMedoid, measureCancel, measureSecondCancel, measureStartup, checkTransfer, hardwareConcurrency: navigator.hardwareConcurrency };
 
 const button = document.querySelector<HTMLButtonElement>('#run');
 const output = document.querySelector<HTMLElement>('#output');
