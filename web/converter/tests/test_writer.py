@@ -61,7 +61,7 @@ def bundle(synthetic: Synthetic, tmp_path: Path) -> tuple[Synthetic, Path, dict]
 
 
 def schema(name: str) -> dict:
-    return json.loads((SCHEMA_DIR / name).read_text())
+    return json.loads((SCHEMA_DIR / name).read_text(encoding="utf-8"))
 
 
 def test_round_trip(bundle):
@@ -265,7 +265,7 @@ def test_refuses_overlapping_groups(synthetic, tmp_path):
     [
         ([("a", [1]), (" a ", [2])], "group name 'a' is used twice (groups 1 and 2)"),
         ([("a", [1]), ("  ", [2])], "group 2 has an empty name"),
-        ([("a", [1, 2]), ("a", [2, 3])], "stack 2 is in groups 'a' and 'a'"),
+        ([("a", [1, 2]), ("a", [2, 3])], "stack 2 is in groups 'a' and 'a' (groups 1 and 2)"),
         ([("a", [2, 1])], "group 'a': stacks are not increasing without repeats"),
     ],
 )

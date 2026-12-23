@@ -101,3 +101,10 @@ Copilot's three inline points are the same as A's items 1, 2 and 4. All were che
   - CI tests `pipx install .`, not the git URL; the URL was tested by hand on 2026-12-23. An h5py open failure still prints h5py's text without the file name (not new). Both are left as they are.
 - Tests: 3 new in `test_cli_errors.py` (full disk at the marker leaves nothing; a failed cleanup keeps exit 130; a wrong folder is named before its `groups.mat`).
 - **Copilot's review of #72** (4 inline comments). Three repeat A's points 1 and 2, already fixed in `b2e55d6`: the neutral disk-full message, the marker written inside a cleanup, and a cleanup that only logs. The fourth says Windows bash keeps the CR of `python -c …` and `pipx environment` output. **The Windows log of run 51370877315 refutes it**: pipx installed with Python 3.12.10, the bundle passed `check`, and the mistake printed `D:\a\_temp\nowhere: no such folder`. Both captures now go through `tr -d '\r'` anyway, as a guard that costs nothing.
+
+### After A's approval (2026-12-23)
+- **Windows failure in my emoji test** (A, runs 51377371684 and 51379210139): the test's `read_groups_json` read `groups.json` with `read_text()` and no encoding, so Windows decoded the UTF-8 file as cp1252. The bundle was right; the converter writes UTF-8. All `json.loads(… .read_text())` calls in the tests now pass `encoding="utf-8"` (6 files). The other bare `read_text`/`write_text` calls in the tests are ASCII text a test writes and reads back. Linux can't show the failure (its locale is UTF-8, and Python 3.12 uses UTF-8 under `LC_ALL=C` too), so Windows CI is the check.
+- A's two nits:
+  - the `--groups-mat` note prints only when the word after it is a folder, not when the option is last or the real error is something else;
+  - an overlap between two groups with the same name gives their numbers ("stack 2 is in groups 'a' and 'a' (groups 1 and 2)").
+- 262 passed, 3 skipped, locally with data.
