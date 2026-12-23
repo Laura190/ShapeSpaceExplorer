@@ -1,0 +1,9 @@
+# Track ids (0-based BigCellDataStruct entries) of the F6 fixture bundle exp1-subset/.
+# Chosen 2026-12-22 by Claude (Opus 5.5, claude-opus-5-5) as C (ticket F6): the cheapest tracks
+# (outlines plus raw contours), alternating between the siKif1C (stacks 1-45) and siControl
+# (46-88) groups, until the bundle would pass about 940 KB. 18 tracks, 132 shapes, 12 stacks.
+# Track 49 has merged cell ids (6+7).
+# siKif1C
+1, 16, 46, 47, 49, 61, 64, 67, 68
+# siControl
+88, 89, 105, 138, 139, 148, 152, 170, 173
