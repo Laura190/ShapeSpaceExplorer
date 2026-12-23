@@ -86,7 +86,10 @@ def reasons_to_raise(base: str, head: str = "HEAD") -> list[str]:
     :param head: the commit with the change.
     :returns: one line per reason; empty when nothing installed changed.
     """
-    changed = git("diff", "--name-only", base, head, "--", f"{CONVERTER}/src").split()
+    # ":(top)" makes the path count from the repository's root, not from the folder this runs in:
+    # CI runs it from web/converter, where a plain path matched nothing and every change passed
+    # (#83's first run). `git show REF:PATH` already counts from the root.
+    changed = git("diff", "--name-only", base, head, "--", f":(top){CONVERTER}/src").split()
     reasons = [f"{path} changed" for path in changed if not path.endswith(".pyc")]
     old, new = (installed_requirements(show(ref, PYPROJECT)) for ref in (base, head))
     if old[0] != new[0]:
