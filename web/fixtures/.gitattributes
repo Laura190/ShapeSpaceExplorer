@@ -1,0 +1,4 @@
+# Fixture bundles are compared byte for byte with the sha256 and sizes in their manifests, so git
+# must never change their line endings (Windows checkouts default to core.autocrlf=true).
+# Author: Claude (Opus 5.5, claude-opus-5-5), working as C, 2026-12-23 (F6; moved here from CI gap 1 after A's review).
+* -text
