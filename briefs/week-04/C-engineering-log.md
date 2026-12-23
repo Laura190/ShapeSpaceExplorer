@@ -7,7 +7,7 @@
 ## 2026-12-23
 
 ### Owner's answers at the start
-- The client's 12 KB `groups.mat` **may** go into `web/fixtures/` (it holds only group names and stack numbers).
+- The client's 12 KB `groups.mat`: first **yes** to `web/fixtures/`. Then I found that every rule says no `.mat` in git (architecture decision D12, plan line 71; `web/README.md`; the fixtures README; `*.mat` in `.gitignore`), and asked again. **Final: keep it out of git.** CI uses synthetic files; the real-file tests read it from the data folder.
 - Open a GitHub issue for the F6 Playwright follow-up: done, #65.
 
 ### Week-3 leftovers (first commit, branch `c5-python-gap5`)
@@ -25,3 +25,18 @@
 - The matrix has a `python` key that is empty for the three original jobs, so their check names do not change. A `python` in `include` with only `os` would have been merged into the existing Ubuntu job instead of adding one, so the original matrix has `python: ['']`.
 - New check name: **"Converter and tools (Python 3.14, ubuntu-24.04)"**. To tell A and the project owner at merge time, so it is added to the required checks then.
 - Lint runs only on the 3.12 Linux job; the tools tests run on both Linux jobs.
+
+### `--groups-mat` (branch `c6-groups-mat`, stacked on `c5-python-gap5`, because both add to this log)
+- **What MATLAB writes.** Every `save` of `groups` in the repository uses `-v7.3`: `3-ShapeFeatures/Run_GroupSetup.m`, `5-Extended_Affinity_Propagation/Run_GroupAnalysis.m` and `Run_GroupAnalysisNEW.m`. `UiComponents/GroupMaking.m` builds a 1 x n cell of structs: `name` = `strtrim(C(1))` (a 1 x 1 cell holding a char array), `tracks` = a column of doubles. `GroupMakingNEW.m` adds `path` (the multi-folder set-up). `Run_GroupSetupNEW.m` cannot run (it uses `out.folder`, which it never sets). So no MATLAB 5 `groups.mat` comes from this code. The reader still takes one, because it goes through `matfile.py`, which reads both formats.
+- **New module** `sse_convert/groupsfile.py`: `read_groups_mat(path)` gives a list of `Group`s in the file's order. It accepts a name in a cell or as plain text, sorts each group's stacks and drops repeats (as `--group` does), and warns when `path` fields are present (the stack numbers are read as this folder's).
+- **Refused**, with the file and the group named: a missing file (the message points to `Run_GroupSetup`), a file that is not a `.mat`, no `groups` variable, `groups` not a cell, an entry that is not a struct, a missing `name` or `tracks`, an empty name, no stacks, stack numbers that are not whole numbers from 1 (NaN, 2.5, 0), a repeated name, or two groups sharing a stack (the first three stacks are shown, then "and N more").
+- **CLI.** `convert` and `model` take `--groups-mat [FILE]`. Without FILE it reads `groups.mat` in the analysis folder. The order is groups.mat, then `--group`, then `--experiment1-groups`, and the writer's existing checks catch a clash between them. `converter.options.groups_mat` records the file name, not the path. Errors print `ERROR …`, with no traceback, for `model` too: `_groups` was outside its `try` before.
+- **Stacks with no shapes** (new, for `--group` too). **Experiment 1 has no shapes in 10 of stacks 1-88:** 15, 18, 22-23, 40-41, 43, 59, 64 and 85. My first version warned about every missing stack, and so warned on the client's own correct file. Changed so that:
+  - a gap inside the folder's range is logged at INFO;
+  - a stack above the largest one, or a group with no shapes at all, is a WARNING.
+- `tests/matwriter.py` writes `str` as MATLAB `char` (v7.3: `uint16` codes with `MATLAB_int_decode` 2, as in the client's file).
+- **Tests** (`tests/test_groupsfile.py`, 37 tests, the synthetic folder in its three format mixes):
+  - synthetic v7.3 and MATLAB 5 files in MATLAB's layout, and the file's order kept;
+  - each refusal, the CLI default and named file, a clash with `--group`, and the stack warnings;
+  - **real data**: the client's file gives exactly `EXPERIMENT1_GROUPS`; converting Experiment 1 with `--groups-mat` (layers points and groups, `--skip-med`) and with `--experiment1-groups` gives the same `groups.json`, with no WARNING (15 s for both). Skipped without the data folder (`SSE_DATA`, `SSE_EXPERIMENT1`).
+- Local run, Python 3.12, with the data present: **234 passed, 3 skipped** (the Windows lock tests). ruff clean.

@@ -155,6 +155,9 @@ class Options:
         ids of ``tracks/index.json``) and their shapes, for a small bundle such as F6's
         fixture; ``None`` writes everything. Recorded in ``converter.options``. Added
         2026-12-22 by Claude (Opus 5.5, ``claude-opus-5-5``) as C (ticket F6).
+    :param groups_mat: the name of the MATLAB ``groups.mat`` the groups were read from, if any;
+        recorded in ``converter.options`` (the name only, not the path). Added 2026-12-23 by
+        Claude (Opus 5.5, ``claude-opus-5-5``) as C (week 4, ``--groups-mat``).
     """
 
     dataset: dict[str, Any]
@@ -166,6 +169,7 @@ class Options:
     check_med: bool = True
     created: str | None = None
     subset_tracks: list[int] | None = None
+    groups_mat: str | None = None
 
     def validate(self) -> None:
         """Check the options before any work starts.
@@ -270,6 +274,7 @@ def convert(folder: str | Path, out: str | Path, options: Options) -> dict[str, 
             manifest_layers["groups"] = {"file": files.json("groups.json", {"groups": groups})}
             for g, n in model.group_counts(options.groups).items():
                 log.info("group %s: %d shapes", g, n)
+            _warn_missing_stacks(options.groups, full)
 
     if "shapes" in layers:
         with _Stage("shapes"):
@@ -536,9 +541,42 @@ def _recorded_options(options: Options, layers: set[str]) -> dict[str, Any]:
     }
     if options.groups:
         recorded["groups"] = {g.name: _ranges(g.stacks) for g in options.groups}
+    if options.groups_mat is not None:
+        recorded["groups_mat"] = options.groups_mat
     if options.subset_tracks is not None:
         recorded["subset_tracks"] = sorted(set(options.subset_tracks))
     return recorded
+
+
+def _warn_missing_stacks(groups: list[Group], model: Model) -> None:
+    """Report group stacks that own no shapes in the folder.
+
+    Added 2026-12-23 by Claude (Opus 5.5, ``claude-opus-5-5``) as C (week 4); it applies to
+    ``--group`` and ``--groups-mat`` alike. A gap inside the folder's range of stacks is normal
+    (Experiment 1 has no shapes in 10 of stacks 1-88: an empty stack, or one whose entries were
+    all dropped), so it is only logged. A stack above the folder's largest one is likely a typo or
+    another folder's numbering, and a group with no shapes at all is surely a mistake: both are
+    warnings. Neither stops the conversion.
+
+    :param groups: the groups being written.
+    :param model: the whole folder's model (not a subset), so a subset does not warn.
+    """
+    present = set(np.unique(model.stack).tolist())
+    top = max(present, default=0)
+    for g in groups:
+        missing = [s for s in g.stacks if s not in present]
+        beyond = [s for s in missing if s > top]
+        if len(missing) == len(g.stacks):
+            log.warning("group %s: none of its stacks has shapes in this folder", g.name)
+        elif beyond:
+            log.warning(
+                "group %s: stacks %s are above this folder's largest stack (%d)",
+                g.name,
+                _ranges(beyond),
+                top,
+            )
+        if missing and len(missing) < len(g.stacks):
+            log.info("group %s: stacks %s have no shapes in this folder", g.name, _ranges(missing))
 
 
 def _ranges(stacks: list[int]) -> str:
