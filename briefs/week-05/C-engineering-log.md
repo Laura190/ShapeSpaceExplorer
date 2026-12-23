@@ -89,7 +89,7 @@
 - **SmartScreen and Gatekeeper:** written into guide outline section 3b, with what a user sees and what they click. It is marked *expected, to be confirmed on a real machine*: CI can't show these dialogs, and I have no Windows or Mac here. The Windows check fits P1's "done when" run. The Mac check fits the client's Mac (plan §3, "Browsers").
 - **Disk:** the build venv, the executable and PyInstaller's work folder were in the scratch folder, and I deleted them the same day (brief).
 
-### Task 3: review of A's E7 averages and FFT cases (waiting)
+### Task 3: review of A's E7 averages and FFT cases (done; see the review below)
 - **Not ready yet.** As of A's `a-week5` (`22e1f8e`) and `e5-many` (`57c50f4`), A has E5 and log commits only. A's brief puts the E7 averages on days 3-4. B's slicer averages (`e7-slicer-averages`) are B's half, not this review.
 - **What the cases must compare**, from `web/validation/matlab/export_golden.m` (`caseFft`, `caseIndexSets`, `caseGroups`, `shapemean`, `BAM`, `getCenterCoordinate`). I'll check A's cases against this list:
   - **FFT fields, shapes 1-10** (golden indices are 1-based, so shape 0 in TypeScript is index 1):
@@ -123,3 +123,22 @@
   - **Possible only by relicensing the converter's own code.** The executable contains `sse_convert`, which is GPL-2.0-or-later, so a copy of it must be passed on under the GPL. A different licence needs every copyright holder of `web/converter` to agree. It also needs the converter not to be derived from the GPL MATLAB code.
   - **The bundled parts would not block it:** numpy, h5py, SciPy and HDF5 are permissive. PyInstaller's bootloader exception and the GCC runtime exception both allow any licence for the combined program. PyInstaller's run-time hooks are Apache-2.0.
   - If the owner wants that, it is a decision for the owner and the copyright holders (A records it in plan §3), not a P1 change.
+
+### Branch upkeep (project owner's request)
+- The project owner asked me to push both branches and open the PRs: #83 (`c9-versioning` into `master`) and #84 (`c10-executables`, based on `c9-versioning`).
+- At their request I then merged `origin/master` (#80, #81) into `c9-versioning` (`cdd3be3`), and `c9-versioning` into `c10-executables` (`a0d2713`). Neither branch had commits from anyone else. Both merges were automatic and touched no converter code. CI restarted on both PRs.
+
+### Task 3 done: review of A's `e7-sets-groups-fft` (`505f2d3`), sent to A by message
+- Checked against the list above and against the fixture's `fft` section.
+- **Right as written:**
+  - `bamFields` conjugates before the FFT, and reverses the samples for `fft_flip` (`.reverse()`, as `flipud`).
+  - `relErr` compares real and imaginary parts, so a circular flip would fail. `fft.from_coords` is 1.8e-15.
+  - Index sets subtract `index_base`, use the golden reference, and take `random_500`'s indices from the file.
+  - Group means are not conjugated.
+  - An emptied section fails.
+- **A's questions:**
+  - **(a) The measures are right.** `coords_comp` is centred (centroid about 1e-16). The k=1 coefficient (about 57) dominates; the median coefficient is about 0.01. A max-norm relative error matches how errors reach BAM's `Xcorr`, a sum of products. Nit: the scale is the largest component, not the largest modulus.
+  - **(b) Pairing by name, and stack order, are fine.** Golden members are in ascending shape order; order only changes rounding, and E5 sums in chunk order. Asked: also compare the golden `stacks` with ours, so a renamed or changed group fails with a clear message.
+  - **(c) No extra failure for index sets:** golden `n` is `numel(idx)` by construction. For groups, put "n ours/golden" in the detail.
+- **Bug found:** when `stored_fields_in_file` is false, `export_golden.m` writes `stored_* = []`. `fft.matlab_stored` then calls `complexArray(undefined, undefined)` and throws, which would stop the harness on Experiment 3 or any folder where `BAM_DM_frame` never ran. Experiment 1 has the fields, so it doesn't show yet. Asked A to skip that case with a reason, widen the types, and add a test.
+- **Verdict:** fine to go to the project owner once the stored-fields fix is in, preferably with the stacks check. No re-review needed unless more changes.
