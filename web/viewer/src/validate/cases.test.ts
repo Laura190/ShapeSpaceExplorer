@@ -33,11 +33,11 @@ const failed = (results: CaseResult[]): string[] => results.filter((r) => r.stat
 const negate = (z: GoldenComplex): GoldenComplex => ({ re: z.re.map((v) => -v), im: z.im.map((v) => -v) });
 
 describe('runGoldenCases on the Experiment 1 fixture', () => {
-  it('passes every case, and skips only the E4 averages', () => {
+  it('passes every case, and skips only A\'s averages (index sets, groups, FFT)', () => {
     const results = runGoldenCases(fixture());
     expect(failed(results)).toEqual([]);
     expect(allPassed(results)).toBe(true);
-    expect(results.filter((r) => r.status === 'skip').map((r) => r.name)).toEqual(['averages']);
+    expect(results.filter((r) => r.status === 'skip').map((r) => r.name)).toEqual(['averages.index_sets_groups_fft']);
     expect(new Set(results.map((r) => r.kind))).toEqual(new Set(['slicer bins', 'references', 'display', 'groups', 'averages']));
     expect(formatReport(results)).toMatch(/\n20 passed, 0 failed, 1 skipped$/);
   });
@@ -150,8 +150,9 @@ describe('npm run validate (main)', () => {
     expect(await main(['--fixture', FIXTURE], (l) => lines.push(l))).toBe(0);
     const report = lines.join('\n');
     expect(report).toMatch(/^PASS {2}groups\.square_csv /m);
-    expect(report).toMatch(/^SKIP {2}averages /m);
-    expect(report).toContain('20 passed, 0 failed, 1 skipped');
+    expect(report).toMatch(/^SKIP {2}averages\.index_sets_groups_fft /m);
+    expect(report).toMatch(/^PASS {2}averages\.slicer\.squares /m);
+    expect(report).toContain('24 passed, 0 failed, 3 skipped');
   });
 
   // Added 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5) as B: A's review of #73, points 3 and 4.
@@ -165,7 +166,8 @@ describe('npm run validate (main)', () => {
       const lines: string[] = [];
       expect(await main(['--fixture', dir], (l) => lines.push(l))).toBe(1);
       expect(lines.join('\n')).toMatch(/^FAIL {2}display\.y\.strict /m);
-      expect(lines.join('\n')).toContain('19 passed, 1 failed, 1 skipped');
+      // The copy has no slicer_outlines.f32, so the six slicer averages are skipped too.
+      expect(lines.join('\n')).toContain('19 passed, 1 failed, 7 skipped');
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -188,6 +190,14 @@ describe('npm run validate (main)', () => {
     expect(await main(['--fixture', FIXTURE], log, engineRange)).toBe(3);
     expect(lines.filter((l) => l.startsWith('validate: the harness crashed: '))).toHaveLength(2);
     expect(lines.join('\n')).not.toContain("is it the golden file's dataset");
+  });
+
+  // Added 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5) as B (E7, week 5).
+  it('exits 3 when averaging crashes', async () => {
+    const lines: string[] = [];
+    const broken = () => () => Promise.reject(new TypeError('read failed'));
+    expect(await main(['--fixture', FIXTURE], (l) => lines.push(l), undefined, broken)).toBe(3);
+    expect(lines.join('\n')).toContain('validate: the harness crashed: TypeError: read failed');
   });
 
   it('exits 2 with the usage for missing or conflicting options, and for unreadable inputs', async () => {

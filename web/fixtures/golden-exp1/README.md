@@ -11,6 +11,7 @@
 | `stack.u16` | Each shape's stack number, unchanged from the bundle's `points/stack.u16` | 15,690 |
 | `golden_exp1.subset.json.gz` | The `slicer`, `index_sets` and `groups` sections of `golden_exp1.json` (MATLAB R2024a's output, ticket F5), with `format`, `format_version` and part of `meta`; gzip | 934,503 |
 | `4_Table_Group_Histograms.csv` | The client's MATLAB Space Slicer table of group counts per grid square (Experiment 1, 5 × 5, siKif1C and siControl), unchanged from `golden/slicer_exp1_5x5_received_2026-12-23/` (Q11; sha256 `9458a3c3…bcc8`, as in the client's `SHA256SUMS`). *Added 2026-12-23 by Claude (Opus 5.5, `claude-opus-5-5`) as B, for U6.* | 403 |
+| `slicer_outlines.f32`, `slicer_outlines.json` | The Experiment 1 bundle's Float32 outlines, unchanged and in its chunk layout (interleaved re, im, 512 points), of every Space Slicer strip and grid square of at most 64 shapes and of their references: y strip 1 and squares (1,2), (1,3), (1,4), (2,1), (2,4), (2,5), (3,5); 135 shapes. The JSON lists their 0-based indices in file order. E7 averages those strips and squares in CI. *Added 2026-12-23 by Claude (Opus 5.5, `claude-opus-5-5`) as B (E7, week 5).* | 552,960 and 1,297 |
 
 Shapes are in MATLAB's order (`CellShapeData.point`), as in the bundle. The golden indices are
 1-based. Every number is the same double as in the full files: `golden.test.ts` checks this when
@@ -40,5 +41,6 @@ the golden file or the Experiment 1 bundle changes, then run
 every slice, square, index-set and group reference; the display steps. `web/viewer/src/data/groups.test.ts` (U6):
 the group shape counts, and the group counts per grid square against the client's CSV, byte for
 byte. `web/viewer/src/validate/` (E7): `npm run validate -- --fixture ../fixtures/golden-exp1`, from
-`web/viewer` (npm runs scripts there), runs every golden case on it, in CI too. The `fft` and `tracks`
+`web/viewer` (npm runs scripts there), runs every golden case on it, in CI too, including the
+slicer averages of the strips and squares in `slicer_outlines.f32` (`src/validate/averages.ts`). The `fft` and `tracks`
 sections of the golden file are not here: E4 and E7 will need them, and can add them then.

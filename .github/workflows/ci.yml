@@ -130,6 +130,8 @@ jobs:
       - run: npm test
       # E7: the validation harness on the committed Experiment 1 fixture (every golden case the
       # engine runs so far). Added by Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-23.
+      # Week 5 (B): includes the slicer averages of the strips and squares whose outlines the fixture
+      # holds (64 shapes or fewer); the rest need the whole bundle and are skipped by name.
       - name: Validation harness on the golden fixture (E7)
         run: npm run validate -- --fixture ../fixtures/golden-exp1
       - run: npm run build
