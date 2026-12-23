@@ -11,6 +11,8 @@ test-results/
 *.egg-info/
 # setuptools' build folder, left by `pipx install .` or `pip install .`
 web/converter/build/
+# The commit the executable build writes before PyInstaller runs (P1); never committed
+web/converter/src/sse_convert/_build.py
 __pycache__/
 # Golden outputs from MATLAB live in the team data folder, not git (implementation plan F5)
 golden_*.json

@@ -3,6 +3,8 @@
 Author: Claude (Opus 5.5, ``claude-opus-5-5``), working as developer C, 2026-12-22 (ticket C3).
 Updated 2026-12-23 by Claude (Opus 5.5, ``claude-opus-5-5``) as C (ticket F6):
 ``Options.subset_tracks`` writes only some whole tracks, for the fixture bundle.
+Updated 2026-12-23 by Claude (Opus 5.5, ``claude-opus-5-5``) as C (week 5, P1 versioning): the
+manifest's ``converter`` records the commit too, when known (:mod:`sse_convert.buildinfo`).
 
 The format is ``web/schema/BUNDLE_FORMAT.md``. Layers are written in this order: points,
 features, groups, shapes, tracks. Then the §11 checks run (:func:`sse_convert.bundle.check_bundle`)
@@ -39,7 +41,7 @@ from typing import Any
 
 import numpy as np
 
-from . import __version__
+from .buildinfo import build_info
 from .bundle import (
     FORMAT,
     FORMAT_VERSION,
@@ -308,7 +310,8 @@ def convert(folder: str | Path, out: str | Path, options: Options) -> dict[str, 
             or datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
             "converter": {
                 "name": "sse-convert",
-                "version": __version__,
+                # version, and the commit when known (P1 versioning, BUNDLE_FORMAT §4).
+                **build_info().manifest_fields(),
                 "options": _recorded_options(options, layers),
                 "source_files": _source_files(folder, options),
                 "dropped_entries": [{"entry": e.index, "stack": e.stack} for e in model.dropped],

@@ -2,7 +2,7 @@
 
 - **Author:** Claude (Opus 5.5, `claude-opus-5-5`), working as C. **Date:** 2026-12-23 (week 4, P1 groundwork).
 - **Status:** headings and notes only. P3 writes the guide; P1's packaging may change the install steps.
-- **Reader:** a biologist who has run ShapeSpaceExplorer in MATLAB and wants to see their results in the web viewer. They may not use a terminal. Every step names the screen or command, and what they should see.
+- **Reader:** a biologist who has run ShapeSpaceExplorer in MATLAB and wants to see their results in the web viewer. They may not use a terminal. Every step names the screen or command, and what they should see. *Updated 2026-12-23 (C, week 5):* the first reader is the client, who converts Experiment 1 in week 9 (P1's "done when"; project owner).
 
 ## 1. What the converter does, in one paragraph
 - MATLAB results folder in, viewer bundle folder out. Nothing is uploaded: the viewer opens the bundle from the user's own disk.
@@ -16,9 +16,18 @@
 
 ## 3. Install
 - One command: `pipx install "git+https://github.com/Laura190/ShapeSpaceExplorer#subdirectory=web/converter"` (about 15 s on the development machine; P1 may change this to a release). Then `sse-convert --version`.
-- **Update:** `pipx upgrade sse-convert`. Note: while the version number stays the same, `pipx install --force` does **not** reinstall (pip sees the same version). Use `pipx reinstall sse-convert`, or uninstall and install. P1 should raise the version with every release so that upgrades work.
+- **Update:** `pipx upgrade sse-convert`. Then `sse-convert --version` shows the new version. *Updated 2026-12-23 (C, week 5, P1 versioning):* every change to the converter now raises its version, and CI checks this, so `pipx upgrade` always finds a change (`docs/versioning.md`). If a developer asks you to try a fix that has not been given a new version yet, use `pipx reinstall sse-convert`, which rebuilds whatever the version.
 - **Uninstall:** `pipx uninstall sse-convert`.
 - Screenshot or text of a good install on each system (P1: Windows first, since P1's "done when" is a non-developer on Windows).
+
+## 3b. Or download the converter as one file (no Python needed)
+*Added 2026-12-23 (C, week 5, P1).* Actions builds `sse-convert` as one executable file for Windows, macOS (Apple silicon) and Linux. Until P5 makes releases, it is a workflow artifact on GitHub, which needs a GitHub login to download. P5 replaces this with a release page.
+- **Size and speed** (C's week-5 log has the figures for each system): about 70 MB. Each start takes 1-2 s, because the file unpacks itself into a temporary folder every time. Converting Experiment 1 took 76 s on the development machine, against 69 s with the pipx install.
+- **Which file:** `sse-convert.exe` on Windows; `sse-convert.tar.gz` on macOS and Linux. Unpack it (double-click on macOS, `tar -xzf` on Linux) and it stays executable.
+- **Run it from a terminal:** `.\sse-convert.exe --version` (PowerShell), `./sse-convert --version` (macOS, Linux). Double-clicking opens a window that closes at once, because the converter needs arguments. The P1 open point on a double-click launcher still applies.
+- **Linux:** needs glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora 36, or newer), because the file is built on Ubuntu 22.04.
+- **Windows warning (unsigned):** *expected; to be confirmed with screenshots on a real Windows machine (P1's "done when").* The browser may warn that the file "isn't commonly downloaded": choose **Keep**. Started from Explorer, SmartScreen shows "Windows protected your PC": click **More info**, then **Run anyway**. Or, before the first run: right-click the file, then **Properties**, tick **Unblock**, then **OK**. Run from a terminal, it usually starts without the SmartScreen dialog. With Smart App Control on (some new Windows 11 installs), an unsigned program may be blocked with no way past it: use the pipx install instead. Signing is out of scope for Release 1 unless the project owner decides otherwise.
+- **macOS warning (unsigned, not notarised):** *expected; to be confirmed on the client's Mac.* The first run says Apple could not verify "sse-convert" is free of malware. Click **Done**, not Move to Trash. Then open **System Settings → Privacy & Security**, scroll to "sse-convert was blocked", click **Open Anyway** and confirm with your password. On the next run, click **Open**. In Terminal, `xattr -d com.apple.quarantine sse-convert` instead does the same in one step. macOS 15 no longer offers the older Control-click → Open way.
 
 ## 4. Convert your results
 - The command, built up one option at a time:
@@ -48,7 +57,7 @@ One line per message, what it means, what to do. Each message is a single line, 
 - "close any program using it" (Windows): a file of the old bundle is open, for example in the viewer or Explorer's preview. Close it and run again; the old bundle is kept.
 - Ctrl-C prints "Stopped." and removes the unfinished bundle.
 - **pipx refuses to install ("Cannot save pipx metadata … another account can change …").** pipx 1.22 refuses a folder that other accounts could write to. On Linux with a `umask` of 002, `~/.local` is group-writable. pipx then refuses when it cannot prove the group is yours alone, as on machines that get their accounts from a university directory (`sss` in `/etc/nsswitch.conf`; seen on the development machine, 2026-12-23). Fix: `chmod g-w ~/.local ~/.local/bin`, then install again.
-- Anything else, especially a traceback, is a bug. How to report it: the command, the full output, and `sse-convert --version`.
+- Anything else, especially a traceback, is a bug. How to report it: the command, the full output, and the whole line `sse-convert --version` prints (version, commit, Python and system).
 
 ## 7. Reference
 - Every option of `convert`, `check`, `inspect` and `model`, from `--help` (generate it, so that it cannot drift).
@@ -56,7 +65,8 @@ One line per message, what it means, what to do. Each message is a single line, 
 - Privacy: the bundle holds the dataset's own data and the options given. Only the file name of `groups.mat` is recorded, not its path.
 
 ## Open points for P1 and P3
-- Release or git install? Versioning (see the `--force` note in section 3).
+- Release or git install? Probably both: the executable for most users, pipx for those who have Python (versioning is settled in `docs/versioning.md`; the executables are built from week 5).
+- Intel Macs: the executable is built for Apple silicon only. Ask whether any user has an Intel Mac. If one does, add an Intel runner, or point them to pipx.
 - Windows `py` launcher versus `python`, and the PATH after `pipx ensurepath` (a new terminal is needed).
 - Whether a simple launcher (a double-click script) is worth it for users who never open a terminal.
 - Screenshots: from a real Windows run (P1's "done when"), not from CI.

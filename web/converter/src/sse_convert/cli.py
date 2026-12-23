@@ -5,7 +5,8 @@ C2).
 
 ``inspect`` describes an analysis folder; ``model`` builds the shape-to-stack/track/frame
 mapping and checks the files agree; ``convert`` writes a bundle and ``check`` re-runs a bundle's
-cross-file checks (C3, updated 2026-12-22).
+cross-file checks (C3, updated 2026-12-22). ``--version`` names the commit too (P1
+versioning, 2026-12-23).
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
-from . import __version__
+from .buildinfo import build_info
 from .bundle import BundleError, check_bundle, check_groups
 from .groupsfile import GROUPS_FILE, read_groups_mat
 from .inspection import (
@@ -284,9 +285,24 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
 
+class _VersionAction(argparse.Action):
+    """Print :meth:`BuildInfo.describe` on one line and exit.
+
+    argparse's own ``version`` action wraps the text at the terminal's width, which splits the
+    line a bug report should quote whole. The commit and Python tell apart two builds with the
+    same version (P1 versioning). Added 2026-12-23 by Claude (Opus 5.5, ``claude-opus-5-5``) as C.
+    """
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        print(build_info().describe())
+        parser.exit()
+
+
 def _main(argv: list[str] | None) -> int:
     parser = argparse.ArgumentParser(prog="sse-convert", description=__doc__.splitlines()[0])
-    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    parser.add_argument(
+        "--version", action=_VersionAction, nargs=0, help="show the version and commit, and exit"
+    )
     sub = parser.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("inspect", help="describe an analysis folder and check its consistency")
