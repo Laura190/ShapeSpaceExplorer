@@ -8,7 +8,11 @@
  *   of index order; golden sets `first_50`, `stack_1` and `random_500_seed_42` within plan §7.2's gate.
  * - **With `SSE_EXAMPLE_DATA`:** all five golden sets streamed from the Experiment 1 bundle on disk.
  *
+ * - **Many sets in one pass** (`streamShapeMeans`): each result bit-identical to its set alone; each
+ *   chunk read once; slot reads in runs and capped.
+ *
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-23 (ticket E5).
+ * Updated by Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-23 (ticket E5, week 5): many sets.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -22,7 +26,19 @@ import { WorkerPool, type WorkerLike } from '../workers/pool';
 import { serveTasks, type WorkerScope } from '../workers/worker-runtime';
 import { OUTLINE_POINTS, ShapeMeanAccumulator } from './bam';
 import type { ComplexArray } from './complex';
-import { planChunks, readOutline, SHAPEMEAN_CHUNK_TASK, shapeMeanChunk, streamShapeMean } from './stream-mean';
+import { ENGINE_TASKS } from './engine-tasks';
+import {
+  planChunks,
+  planSetChunks,
+  readOutline,
+  shapeMeanChunk,
+  slotRuns,
+  SLOT_READS,
+  streamShapeMean,
+  streamShapeMeans,
+  type StreamResult,
+  type StreamSet,
+} from './stream-mean';
 
 const FIXTURES = join(import.meta.dirname, '..', '..', '..', 'fixtures');
 const DATA = process.env.SSE_EXAMPLE_DATA;
@@ -39,7 +55,7 @@ interface GoldenSet {
   mean: { re: number[]; im: number[] };
 }
 
-/** A worker on this thread running the engine's chunk task through the real runtime; moves buffers like a real one. */
+/** A worker on this thread serving the engine's tasks through the real runtime; moves buffers like a real one. */
 class InProcessWorker implements WorkerLike {
   onmessage: ((event: MessageEvent<ReplyMessage>) => void) | null = null;
   onerror: ((event: ErrorEvent) => void) | null = null;
@@ -56,7 +72,7 @@ class InProcessWorker implements WorkerLike {
   };
 
   constructor() {
-    serveTasks({ [SHAPEMEAN_CHUNK_TASK]: shapeMeanChunk }, this.scope);
+    serveTasks(ENGINE_TASKS, this.scope);
   }
 
   postMessage(message: JobMessage, transfer: Transferable[]): void {
@@ -369,6 +385,161 @@ describe('streamShapeMean on a synthetic bundle', () => {
   });
 });
 
+describe('planSetChunks and slotRuns', () => {
+  const layout: OutlineLayout = {
+    chunks: [
+      { path: 'a', count: 4 },
+      { path: 'b', count: 4 },
+    ],
+    chunkOf: [1, 0, 1, 0, 1],
+    slotOf: [3, 2, 0, 0, 1],
+    pointsPerOutline: 4,
+  };
+
+  it('groups several sets by chunk, sets in order, each with its slots in selection order', () => {
+    expect(planSetChunks(layout, [[0, 1, 0], [], [4, 3, 2]])).toEqual([
+      { chunk: 0, firstSlot: 0, endSlot: 3, distinct: [0, 2], groups: [{ set: 0, slots: [2] }, { set: 2, slots: [0] }] },
+      { chunk: 1, firstSlot: 0, endSlot: 4, distinct: [0, 1, 3], groups: [{ set: 0, slots: [3, 3] }, { set: 2, slots: [1, 0] }] },
+    ]);
+    expect(planSetChunks(layout, [])).toEqual([]);
+    expect(() => planSetChunks(layout, [[0], [7]])).toThrow(RangeError);
+  });
+
+  it('splits slots into runs of neighbours', () => {
+    expect(slotRuns([1, 2, 3, 7, 9, 10])).toEqual([
+      [1, 4],
+      [7, 8],
+      [9, 11],
+    ]);
+    expect(slotRuns([])).toEqual([]);
+  });
+});
+
+describe('streamShapeMeans: many sets in one pass', () => {
+  const n = 64;
+  const outlines = randomOutlines(300, n, 11);
+  const order = [...outlines.keys()].sort((a, b) => ((a * 37) % 300) - ((b * 37) % 300));
+  const outline = (i: number): ComplexArray => outlines.get(i)!;
+  const shared = outline(7);
+  // Overlapping sets, two sharing one reference object, repeats, and an empty set.
+  const sets = [
+    { reference: outline(42), indices: Array.from({ length: 120 }, (_, k) => (k * 7) % 300) },
+    { reference: shared, indices: [5, 5, 299, 0, 150] },
+    { reference: shared, indices: Array.from({ length: 60 }, (_, k) => 299 - k * 3) },
+    { reference: outline(1), indices: [] as number[] },
+    { reference: outline(200), indices: [...outlines.keys()] },
+  ];
+
+  it('gives each set the same bits as streamShapeMean on that set alone, whatever the pool', async () => {
+    const alone: StreamResult[] = [];
+    for (const set of sets) {
+      const { source, layout } = layOut(outlines, 300, order, 32);
+      alone.push(await streamShapeMean(makePool(2), source, layout, set.reference, set.indices));
+    }
+    for (const [size, window] of [
+      [1, 1],
+      [3, 2],
+      [5, 9],
+    ]) {
+      const { source, layout } = layOut(outlines, 300, order, 32);
+      source.delayMs = size;
+      const together = await streamShapeMeans(makePool(size), source, layout, sets, { window });
+      expect(together).toHaveLength(sets.length);
+      together.forEach((result, k) => {
+        expect(result.count, `set ${k}`).toBe(alone[k].count);
+        expect(result.chunks, `set ${k}`).toBe(alone[k].chunks);
+        expect(Array.from(result.mean.re), `set ${k}`).toEqual(Array.from(alone[k].mean.re));
+        expect(Array.from(result.mean.im), `set ${k}`).toEqual(Array.from(alone[k].mean.im));
+      });
+    }
+    expect(relativeError(alone[1].mean, serialMean(outline, sets[1].indices, shared))).toBeLessThan(1e-12);
+    expect(alone[3]).toMatchObject({ count: 0, chunks: 0, bytesRead: 0 });
+  });
+
+  it('reads each chunk once for all the sets', async () => {
+    const { source, layout } = layOut(outlines, 300, order, 32); // 10 chunks
+    const results = await streamShapeMeans(makePool(3), source, layout, sets, { wholeChunkPer1024: 0 });
+    const paths = source.reads.map((read) => read.path);
+    expect(paths).toHaveLength(10);
+    expect(new Set(paths).size).toBe(10);
+    const bytes = source.reads.reduce((sum, read) => sum + read.end - read.start, 0);
+    expect(results[0].bytesRead).toBe(bytes);
+    expect(results[3].bytesRead).toBe(0);
+  });
+
+  it('reads neighbouring slots as one range, and caps one chunk\'s slot reads in flight', async () => {
+    const big = layOut(outlines, 300, order, 300); // one chunk of 300 slots
+    // Slots 0-2 (one run) and ten single slots far apart: 11 runs. Thirteen slots would read the chunk
+    // whole by default, so slot reads are forced.
+    const picked = [0, 1, 2, ...Array.from({ length: 10 }, (_, k) => 20 + k * 25)].map((slot) => order[slot]);
+    big.source.delayMs = 2;
+    let open = 0;
+    let most = 0;
+    const read = big.source.readRange.bind(big.source);
+    big.source.readRange = async (...args) => {
+      most = Math.max(most, ++open);
+      try {
+        return await read(...args);
+      } finally {
+        open--;
+      }
+    };
+    const slotBytes = 2 * n * 4;
+    const [result] = await streamShapeMeans(makePool(2), big.source, big.layout, [{ reference: outline(3), indices: picked }], {
+      wholeChunkPer1024: Infinity,
+      slotReads: 4,
+    });
+    expect(big.source.reads).toHaveLength(11);
+    expect(big.source.reads[0]).toEqual({ path: 'shapes/chunk_0.f32', start: 0, end: 3 * slotBytes });
+    expect(most).toBe(4);
+    expect(result.bytesRead).toBe(13 * slotBytes);
+    expect(relativeError(result.mean, serialMean(outline, picked, outline(3)))).toBeLessThan(1e-12);
+    expect(SLOT_READS).toBeGreaterThanOrEqual(1);
+  });
+
+  it('reports progress over all the sets\' shapes, ending at 1', async () => {
+    const { source, layout } = layOut(outlines, 300, order, 32);
+    const seen: number[] = [];
+    await streamShapeMeans(makePool(2), source, layout, sets, { onProgress: (f) => seen.push(f) });
+    expect([...seen].sort((a, b) => a - b)).toEqual(seen);
+    expect(seen.at(-1)).toBe(1);
+  });
+
+  it('refuses a bad slot cap or a wrong reference before reading; no sets reads nothing', async () => {
+    const { source, layout } = layOut(outlines, 300, order, 32);
+    const pool = makePool(1);
+    await expect(streamShapeMeans(pool, source, layout, sets, { slotReads: 0 })).rejects.toThrow(RangeError);
+    const short = { re: new Float64Array(8), im: new Float64Array(8) };
+    await expect(streamShapeMeans(pool, source, layout, [sets[0], { reference: short, indices: [1] }])).rejects.toThrow(/reference of 8 points/);
+    expect(await streamShapeMeans(pool, source, layout, [])).toEqual([]);
+    expect(source.reads).toEqual([]);
+  });
+
+  it('the worker task sums each group against its own reference, and refuses a missing one', () => {
+    const values = new Float32Array(2 * n * 2);
+    [outline(10), outline(11)].forEach(({ re, im }, slot) => {
+      for (let j = 0; j < n; j++) {
+        values[(slot * n + j) * 2] = re[j];
+        values[(slot * n + j) * 2 + 1] = im[j];
+      }
+    });
+    const ref = (i: number): { re: Float64Array; im: Float64Array } => ({ re: Float64Array.from(outline(i).re), im: Float64Array.from(outline(i).im) });
+    const states = shapeMeanChunk({
+      bytes: values.buffer.slice(0),
+      references: [ref(42), ref(7)],
+      groups: [
+        { reference: 1, offsets: Uint32Array.of(2 * n, 0) },
+        { reference: 0, offsets: Uint32Array.of(0) },
+      ],
+    });
+    expect(states.map((state) => state.count)).toEqual([2, 1]);
+    const one = new ShapeMeanAccumulator(outline(42));
+    one.add(outline(10));
+    expect(Array.from(states[1].sumRe)).toEqual(Array.from(one.state().sumRe));
+    expect(() => shapeMeanChunk({ bytes: values.buffer.slice(0), references: [], groups: [{ reference: 0, offsets: Uint32Array.of(0) }] })).toThrow(RangeError);
+  });
+});
+
 describe('streamShapeMean: golden sets from the committed fixture (CI)', () => {
   const n = OUTLINE_POINTS;
   const dir = join(FIXTURES, 'bam-exp1');
@@ -398,6 +569,18 @@ describe('streamShapeMean: golden sets from the committed fixture (CI)', () => {
     expect(relativeError(result.mean, set.mean)).toBeLessThan(1e-7);
     expect(relativeError(result.mean, serialMean((i) => outlines.get(i)!, indices, reference))).toBeLessThan(1e-12);
   });
+
+  it('streams all three sets in one pass, each with the same bits as alone', async () => {
+    const chosen = meta.f32_gate_sets.map((name) => golden.index_sets.sets.find((s) => s.name === name)!);
+    const sets = chosen.map((set) => ({ reference: outlines.get(set.reference_index - 1)!, indices: set.indices.map((i) => i - 1) }));
+    const together = await streamShapeMeans(makePool(3), source, layout, sets);
+    for (const [k, set] of sets.entries()) {
+      const alone = await streamShapeMean(makePool(2), source, layout, set.reference, set.indices);
+      expect(Array.from(together[k].mean.re), chosen[k].name).toEqual(Array.from(alone.mean.re));
+      expect(Array.from(together[k].mean.im), chosen[k].name).toEqual(Array.from(alone.mean.im));
+      expect(relativeError(together[k].mean, chosen[k].mean), chosen[k].name).toBeLessThan(GATE);
+    }
+  });
 });
 
 describe.skipIf(!haveData)('streamShapeMean on the Experiment 1 bundle: all five golden sets (SSE_EXAMPLE_DATA)', () => {
@@ -422,6 +605,37 @@ describe.skipIf(!haveData)('streamShapeMean on the Experiment 1 bundle: all five
       expect(error, set.name).toBeLessThan(GATE);
       expect(error, set.name).toBeLessThan(1e-7);
     }
+    pool.terminate();
+  });
+
+  it('streams all five golden sets in one pass, each with the same bits as alone', async () => {
+    const source = await openFsBundle(BUNDLE);
+    const manifest = JSON.parse(new TextDecoder().decode(await source.readFile('manifest.json'))) as OutlineManifest;
+    const layout = await readOutlineLayout(source, manifest);
+    const golden = JSON.parse(readFileSync(GOLDEN, 'utf8')) as { index_sets: { sets: GoldenSet[] } };
+    const pool = makePool(4);
+    const sets: StreamSet[] = [];
+    for (const set of golden.index_sets.sets) {
+      sets.push({ reference: await readOutline(source, layout, set.reference_index - 1), indices: set.indices.map((i) => i - 1) });
+    }
+    const started = performance.now();
+    const together = await streamShapeMeans(pool, source, layout, sets);
+    const ms = performance.now() - started;
+    let separately = 0;
+    for (const [k, set] of sets.entries()) {
+      const alone = await streamShapeMean(pool, source, layout, set.reference, set.indices);
+      separately += alone.bytesRead;
+      const name = golden.index_sets.sets[k].name;
+      expect(Array.from(together[k].mean.re), name).toEqual(Array.from(alone.mean.re));
+      expect(Array.from(together[k].mean.im), name).toEqual(Array.from(alone.mean.im));
+    }
+    if (process.env.BAM_REPORT) {
+      console.log(
+        `one pass, ${sets.length} sets: ${(together[0].bytesRead / 2 ** 20).toFixed(1)} MiB read ` +
+          `(${(separately / 2 ** 20).toFixed(1)} MiB one set at a time), ${ms.toFixed(0)} ms (in-process workers)`,
+      );
+    }
+    expect(together[0].bytesRead).toBeLessThan(separately);
     pool.terminate();
   });
 });
