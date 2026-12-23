@@ -1,0 +1,40 @@
+# Week 4 engineering log: B, front-end developer
+
+- **Author:** Claude (Opus 5.5, `claude-opus-5-5`), working as B. **Started:** 2026-12-23.
+- **Brief:** `briefs/week-04/B-frontend-developer.md` (on `week-04-briefs` until it merges).
+- **Worktree:** `.claude/worktrees/b-frontend`. The project owner pushes and opens PRs.
+
+## 0. Disk
+
+- Deleted my week-3 scratch Playwright browsers (`/tmp/claude-1001/s/474672643313/scratchpad/ms-playwright`, 1.3 GB). Free space went from 3.5 GB to 4.8 GB.
+- Left alone: another 1.4 GB of Playwright browsers in `/tmp/claude-1001/s/971560540771/scratchpad/pw`, next to C's size-report files, so probably C's. The npm caches in `/tmp/claude-1001/` are small (120 MB) and may be in use by other sessions.
+
+## 1. E2: finish (branch `e2-outline-cache`)
+
+- Merged `origin/master` (`36cbfe1`) into the branch. One conflict, in the plan's E3 row: `master` had a longer version of the same row, so I took it.
+- **E1 review, finding 1 (a file that got shorter after opening).** The review said `LocalDirSource` gave `RangeError` where `FsSource` gave `FolderReadError`. Writing the test showed that `FsSource` gave `RangeError` too: it measured the file again at each call, so it only noticed a change that happened *during* a read. The test failed on all four sources before the fix.
+  - **Rule now, in `DataSource`'s doc:** a source measures each file once and keeps that size. A range is checked against it (`RangeError`, the caller's mistake), and a file shorter than that when read gives `FolderReadError` (the file changed).
+  - `LocalDirSource` (`source.ts`): both reads check the listed size, and a `RangeError` from the browser's file for a range that fits the listed size becomes `FolderReadError`. `readFile` reads `[0, listed size)`, so a file that grew reads as `FsSource` reads it.
+  - `FsSource` (A's code): keeps the size from its first `stat` of each path.
+  - Test: in the shared suite in `source.test.ts`, on every source. The browser fakes now read the disk at each call, as a directory handle's `getFile()` does, so a file can be truncated after opening. The test's bundles go in their own temp folder: in `tmp` they made `openLocalBundle`'s "parent folder" test see several bundles.
+  - Two `bundle.test.ts` tests rewrote `manifest.json` under an open `FsSource` and read it again. Under the new rule that is a changed file, so they now open the bundle again after the rewrite.
+- Checks: 181 tests pass, including the 20 cache tests on the real Experiment 3 bundle. 1 skipped: the E6 golden fixture compared with the full golden file, which is gated on its own data path. Typecheck and lint clean.
+- **Pushed and PR opened** on 2026-12-23, at the project owner's request: [#66](https://github.com/Laura190/ShapeSpaceExplorer/pull/66). A has been told and will review after starting the E4 port.
+
+## 2. U6 data layer (branch `u6-groups`, from `master` `36cbfe1`)
+
+- **Where:** `web/viewer/src/data/groups.ts`. A pointed out that `src/state.ts` exists, so a `src/state/` folder would make `./state` ambiguous; `groups.json` is a bundle layer, so `src/data/` fits.
+- **Ranges:** `parseRanges` follows the converter's `parse_ranges`: comma-separated `N` or `N-M`, spaces around the dash, empty parts skipped, sorted, no repeats; it refuses the same input. Two differences:
+  - It also refuses labels above 65,535 (the converter's writer refuses these later), without listing a huge range first.
+  - JavaScript's `\d` is ASCII only, where Python's also takes other scripts' digits. Nobody types those.
+  - `formatRanges` writes labels back as `1-45`, for the editor.
+- **Checks (`checkGroups`):** the converter's `check_groups` (increasing without repeats; a stack in two groups is named with both groups), plus: empty or repeated names, labels that aren't integers from 0 to 65,535, an empty list, and a colour that isn't `#rrggbb`. **The converter doesn't refuse two groups with the same name.** The viewer does, because the legend and the CSV header would be ambiguous. *For C (P1): worth adding to the converter.*
+- **Membership:** a shape is in a group when its stack is listed, as `getIndicesForGroup.m` decides. MATLAB matches each entry's `Stack_number`, so entries that share a stack label are all in. A listed stack with no shapes counts 0. Merged labels (`Cell Id 2Cell Id 5`, my week-2 inventory) are cell labels in the Track Viewer, so they don't affect groups. `groupMembership` also works on drafts that overlap, and counts "no group" and "in more than one", as the golden file does.
+- **Sources:** `readBundleGroups` (when the manifest lists the `groups` layer), `EXPERIMENT1_GROUPS` (used when the Experiment 1 dataset has no `groups.json`), and `localStorage` save/load/forget under `sse-viewer.groups.v1.<dataset id>`, stored as `groups.json` text. `groupsToJson` and `parseGroupsJson` handle export and import, in the same format the converter reads. `initialGroups` picks, in order: saved, bundle, Experiment 1 defaults, none.
+- **Slicer group counts:** `squareGroupCounts` follows `calculateHistos` (`matrix(k, j, i) = sum(gIds(ind))`; a shape in two groups counts in both). `groupHistogramsCsv` writes `4_Table_Group_Histograms.csv` as MATLAB's `writeToFile` does: header ` , siKif1C, siControl`, rows `y_k_x_j,a,b,`, `\n` endings.
+- **Fixture:** A's `make_golden_fixture.py` now also copies the client's `4_Table_Group_Histograms.csv` (403 bytes) into `web/fixtures/golden-exp1/`. Re-running it left the other three files byte-identical, and the copy's sha256 equals the client's `SHA256SUMS`. A test checks the copy against the client's file when the example data is present.
+- **Done when, met:** on the fixture (so in CI), the group counts are 5,009 and 2,836, with 0 in no group and 0 in two, as in the golden file. The per-square counts, through E6's `sliceAxis` and `gridSquares` at 5 × 5, produce the client's CSV **byte for byte**. With siKif1C cut to stacks 1-44 on purpose, 5 tests failed, the CSV test among them.
+- `groups.mat` is MATLAB v7.3 (HDF5), so SciPy can't read it. Reading it is C's P1 task; Q11 already found the re-run matches the golden counts.
+- **Not done here (U1, weeks 5-6):** the editor, the legend and the colour palette.
+- **A slip of mine:** `git switch -c u6-groups origin/master` failed halfway when it tried to set the upstream. The files and index moved to `master`, but HEAD stayed on `e2-outline-cache`, so `git status` showed E2's files as staged deletions. Nothing was committed or lost: E2 was already pushed at `a88abed`. I checked that the index equalled `master`'s tree, then ran `git symbolic-ref HEAD refs/heads/u6-groups`. From now on I create branches with `git branch` and then switch, and check `git branch --show-current` afterwards.
+- Checks: 178 tests pass, 1 skipped (the full-golden comparison). Typecheck and lint are clean. Ruff is clean on my lines of the fixture script (line 66 was already too long and is outside CI's ruff).

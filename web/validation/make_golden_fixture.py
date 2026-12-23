@@ -9,7 +9,10 @@ Writes ``web/fixtures/golden-exp1/`` from the example data on the development ma
 - ``golden_exp1.subset.json.gz``: the ``slicer``, ``index_sets`` and ``groups`` sections of
   ``golden_exp1.json`` (ticket F5), with ``format``, ``format_version`` and part of ``meta``. The
   ``fft`` and ``tracks`` sections are left out (E4 and E7 use them, not E6). Every number is
-  written back with Python's shortest round-trip form, so each double is unchanged.
+  written back with Python's shortest round-trip form, so each double is unchanged;
+- ``4_Table_Group_Histograms.csv``: the client's MATLAB Space Slicer table of group counts per grid
+  square (Experiment 1, 5 x 5, siKif1C and siControl; Q11), copied unchanged from
+  ``golden/slicer_exp1_5x5_received_2026-12-23/``. U6 and E7 compare the viewer's counts with it.
 
 Run from the repository root, with the example data in ``$SSE_EXAMPLE_DATA``::
 
@@ -19,6 +22,8 @@ Run from the repository root, with the example data in ``$SSE_EXAMPLE_DATA``::
 also checks that the fixture still equals the full files.
 
 Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-23 (E6 golden checks in CI).
+Updated by Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-23: copies the client's group
+histogram table (ticket U6).
 """
 
 from __future__ import annotations
@@ -33,6 +38,9 @@ import numpy as np
 SECTIONS = ("format", "format_version", "slicer", "index_sets", "groups")
 META_KEYS = ("script", "script_version", "created", "analysis_folder", "index_base", "notes")
 ENV_KEYS = ("matlab_version", "matlab_release", "input_files")
+#: The client's Space Slicer run that Q11 checked, and the table U6 compares with.
+SLICER_RUN = "slicer_exp1_5x5_received_2026-12-23"
+GROUP_TABLE = "4_Table_Group_Histograms.csv"
 
 
 def golden_subset(golden: dict) -> dict:
@@ -76,6 +84,8 @@ def main() -> None:
     text = json.dumps(golden_subset(golden), separators=(",", ":"), allow_nan=False)
     # mtime=0 keeps the file byte-identical from one run to the next.
     (args.out / "golden_exp1.subset.json.gz").write_bytes(gzip.compress(text.encode(), 9, mtime=0))
+    table = args.data / "golden" / SLICER_RUN / GROUP_TABLE
+    (args.out / GROUP_TABLE).write_bytes(table.read_bytes())
 
 
 if __name__ == "__main__":
