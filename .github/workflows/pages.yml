@@ -3,7 +3,8 @@
 #
 # Layout of the deployed site (plan §3, "Pages deployment"; architecture §3.4):
 #   <base>/          the Jekyll docs from docs/, URLs unchanged
-#   <base>/viewer/   the viewer from web/viewer/ (index, check-folder and check-workers pages)
+#   <base>/viewer/   the viewer from web/viewer/ (index and the check-folder, check-workers
+#                    and check-scatter pages)
 # <base> is /ShapeSpaceExplorer/ in the fork and upstream alike. The site URL comes from Pages
 # itself, so the same workflow serves laura190.github.io now and cmcb-warwick.github.io after P6.
 #
@@ -78,7 +79,7 @@ jobs:
       - name: Check the site's layout
         run: |
           for page in index.html 404.html getting_started/index.html about/index.html \
-            viewer/index.html viewer/check-folder.html viewer/check-workers.html; do
+            viewer/index.html viewer/check-folder.html viewer/check-workers.html viewer/check-scatter.html; do
             test -s "_site/$page" || { echo "missing: $page"; exit 1; }
           done
           # No bundle data may be deployed: the app opens bundles from the user's disk.

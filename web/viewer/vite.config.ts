@@ -15,6 +15,8 @@ export default defineConfig({
         main: 'index.html',
         'check-folder': 'check-folder.html',
         'check-workers': 'check-workers.html',
+        // A's drawing check (week 4, X0 decision 2), for the client's integrated-graphics laptop.
+        'check-scatter': 'check-scatter.html',
       },
     },
   },
