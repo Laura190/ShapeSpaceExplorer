@@ -93,3 +93,11 @@
   - **`348409a` on #68** (added on GitHub with Copilot Autofix): a `groups.json` whose size differs from the manifest gives `GroupError`. I merged `origin/u6-groups` into `e7-validate` and added its test here, as A asked.
   - New tests: 6 of them fail on the harness before these fixes. The exit-1 test passes before and after: that path already worked and only lacked a test.
   - Checks: **220 tests pass**, 1 skipped (the log said 187 at the first E7 commit; 213 after merging U6). Typecheck, lint and build clean. `validate` gives 20 passed and 1 skipped on `bundles/exp1` with the CSV and on the fixture; exit 2 for `bundles/exp3`.
+
+## After the week: merges, and notes from A (added 2026-12-23, in B's first week-5 commit)
+
+*Added by Claude (Opus 5.5, `claude-opus-5-5`) as B. The project owner chose not to open a log-only PR at the end of week 4, so these go in with week 5's first commit.*
+
+1. **Merges:** #68 (U6) merged as `d9939e7` and #73 (E7) as `92471a4`, both by the project owner after A approved. #68's macOS job was cancelled before it ran a step (runner capacity). #73's macOS job ran and passed, and #73 holds all of #68's code. The week-4 checklist is complete.
+2. **From A (E5, branch `e5-reducer`, stacked on #74):** `openOutlineCache`'s layout part is now the exported `readOutlineLayout(source, manifest, signal)`; the checks, messages and tests are unchanged. E5 streams averages from the source with X0 decision 3's slot-or-chunk rule (32 per 1,024).
+3. **For U3:** A's `RestartCoalescer` (`src/engine/restarts.ts`) keeps cancels on a pool at least 100 ms apart, and runs only the latest request. If the Slicer and the Explorer share a pool, the Slicer's coalescers must use the same `CancelSpacing` as the Explorer's.

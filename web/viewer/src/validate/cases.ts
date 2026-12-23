@@ -14,7 +14,9 @@
  *   rotation is negated, and the sign step cancels it);
  * - **groups** (U6): shapes per group, "no group" and overlaps, and, when given, the client's
  *   `4_Table_Group_Histograms.csv`;
- * - **averages** (E4, A, week 5): a marked place, reported as skipped until then.
+ * - **averages**: the slicer strip and square means are in `averages.ts` (B, week 5) and run from
+ *   the command line, which has the outlines; A's half (index sets, groups, FFT) is a marked place,
+ *   reported as skipped until then.
  *
  * @packageDocumentation
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-23 (ticket E7).
@@ -327,10 +329,11 @@ export function runGoldenCases(input: ValidationInput): CaseResult[] {
     });
   }
 
-  // ---- E4: averages. A adds these in week 5: the five index-set means, the slice and square
-  // means, and each group's mean against the golden `mean` fields, and the FFT section. Replace this
-  // skip with the cases (keep the names `averages.*`).
-  results.push(skip('averages', 'averages', 'E4 (A, week 5): index-set, slice, square and group means; FFT fields'));
+  // ---- E4: averages. A adds these in week 5: the five index-set means and each group's mean against
+  // the golden `mean` fields, and the FFT section. Replace this skip with the cases (keep the names
+  // `averages.*`). The slicer strip and square means are B's, in `averages.ts` (`averages.slicer.*`):
+  // they need outlines, so the command line runs them after these.
+  results.push(skip('averages', 'averages.index_sets_groups_fft', 'A, week 5: index-set and group means; FFT fields'));
 
   return results;
 }
@@ -388,8 +391,11 @@ function countDiffering<T>(a: readonly T[], b: readonly T[]): number {
   return n;
 }
 
-/** Largest absolute difference relative to the largest magnitude in `want`; Infinity on a length mismatch or a missing stage. */
-function relErr(got: ComplexArray | undefined, want: GoldenComplex, sign = 1): number {
+/**
+ * Largest absolute difference relative to the largest magnitude in `want`; Infinity on a length
+ * mismatch or a missing stage. Exported for `averages.ts` (week 5).
+ */
+export function relErr(got: ComplexArray | undefined, want: GoldenComplex, sign = 1): number {
   if (got === undefined || got.re.length !== want.re.length) return Infinity;
   let scale = 0;
   let err = 0;
