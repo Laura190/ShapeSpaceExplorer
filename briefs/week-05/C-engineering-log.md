@@ -117,7 +117,7 @@
 
 ### Task 4 and a licence question (project owner, 2026-12-23)
 - **Who converts Experiment 1 in week 9:** the client. The guide outline now names the client as its first reader.
-  - Open: P1's "done when" says Windows. The client's laptop check (X0) ran Chrome and Firefox on Linux, and the client also has a Mac. Which system the client will convert on is still to confirm, and if it is the Mac, whether it is Apple silicon (the only Mac build so far).
+  - **The client also has Windows** (project owner, 2026-12-23), so P1's "done when" stands as written: the client converts Experiment 1 on Windows, following only the guide. The Windows SmartScreen steps in guide section 3b get confirmed on that run, with screenshots. The Mac (Apple silicon or Intel?) is secondary now; ask when convenient.
 - **The owner asked whether the executables can have a different licence from the repository.** My answer, which is not legal advice:
   - **Not needed for week 9.** The GPL sets conditions on distributing the program, not on running it. The client can convert their data with a GPL executable, and their data and bundles are not affected.
   - **Possible only by relicensing the converter's own code.** The executable contains `sse_convert`, which is GPL-2.0-or-later, so a copy of it must be passed on under the GPL. A different licence needs every copyright holder of `web/converter` to agree. It also needs the converter not to be derived from the GPL MATLAB code.
