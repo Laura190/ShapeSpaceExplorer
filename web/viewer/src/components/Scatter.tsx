@@ -6,6 +6,8 @@
  * the frame rate); constant point size when zooming, as in MATLAB; colours as hex.
  *
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-22 (ticket V1).
+ * Updated 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5), working as A (week 4): `onPlot` hands
+ * the plot to the drawing check page, which moves its camera.
  */
 import { useEffect, useRef } from 'preact/hooks';
 import createScatterplot from 'regl-scatterplot';
@@ -17,16 +19,21 @@ interface Props {
   onDrawn?: (ms: number) => void;
   /** Called if WebGL is unavailable or drawing fails. */
   onError?: (message: string) => void;
+  /** Called with the plot once its points are drawn, and with null when it is destroyed. */
+  onPlot?: (plot: Scatterplot | null) => void;
 }
 
-export function Scatter({ points, onDrawn, onError }: Props) {
+/** A regl-scatterplot instance. */
+export type Scatterplot = ReturnType<typeof createScatterplot>;
+
+export function Scatter({ points, onDrawn, onError, onPlot }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const container = box.current!;
     const started = performance.now();
-    let plot: ReturnType<typeof createScatterplot> | null = null;
+    let plot: Scatterplot | null = null;
     let observer: ResizeObserver | null = null;
     let cancelled = false;
     try {
@@ -48,7 +55,9 @@ export function Scatter({ points, onDrawn, onError }: Props) {
       const p = plot;
       p.draw({ x, y, valueA: category }, { zDataType: 'categorical' }).then(
         () => {
-          if (!cancelled) onDrawn?.(performance.now() - started);
+          if (cancelled) return;
+          onDrawn?.(performance.now() - started);
+          onPlot?.(p);
         },
         (e: unknown) => onError?.(`Drawing failed: ${String(e)}`),
       );
@@ -61,6 +70,7 @@ export function Scatter({ points, onDrawn, onError }: Props) {
     }
     return () => {
       cancelled = true;
+      if (plot !== null) onPlot?.(null);
       observer?.disconnect();
       plot?.destroy();
     };
