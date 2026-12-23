@@ -17,7 +17,8 @@ import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { afterAll, describe, expect, it } from 'vitest';
 import { readPoints } from '../data/bundle';
-import { FsSource, openFsBundle } from '../data/fs-source.node';
+import { openFsBundle } from '../data/fs-source.node';
+import type { DataSource } from '../data/source';
 import { readOutlineLayout, type OutlineLayout } from '../data/outline-cache';
 import { ShapeMeanAccumulator } from '../engine/bam';
 import type { ComplexArray } from '../engine/complex';
@@ -26,6 +27,7 @@ import { inProcessPool } from '../workers/in-process-worker';
 import type { WorkerPool } from '../workers/pool';
 import { AVERAGE_TOLERANCE, perSetAverager, runSlicerAverageCases, type Averager, type AverageSet } from './averages';
 import type { CaseResult, GoldenFile, ValidationInput } from './cases';
+import { fixtureOutlines } from './cli.node';
 
 const FIXTURE = join(import.meta.dirname, '..', '..', '..', 'fixtures', 'golden-exp1');
 const DATA = process.env.SSE_EXAMPLE_DATA;
@@ -52,28 +54,16 @@ function fixture(): ValidationInput {
   };
 }
 
-/** The fixture's outlines as one chunk, as `cli.node.ts` lays them out. */
-function fixtureOutlines(): { source: FsSource; layout: OutlineLayout; have: Set<number> } {
-  const list = JSON.parse(readFileSync(join(FIXTURE, 'slicer_outlines.json'), 'utf8')) as { points_per_outline: number; shapes: number[] };
-  const shapes = 7845;
-  const chunkOf = new Uint16Array(shapes).fill(0xffff);
-  const slotOf = new Uint32Array(shapes);
-  list.shapes.forEach((shape, slot) => {
-    chunkOf[shape] = 0;
-    slotOf[shape] = slot;
-  });
-  return {
-    source: new FsSource(FIXTURE),
-    layout: { chunks: [{ path: 'slicer_outlines.f32', count: list.shapes.length }], chunkOf, slotOf, pointsPerOutline: list.points_per_outline },
-    have: new Set(list.shapes),
-  };
+/** The fixture's outlines, as `cli.node.ts` lays them out (both outline files). */
+async function outlines(): Promise<{ source: DataSource; layout: OutlineLayout; have: (shape: number) => boolean }> {
+  const o = (await fixtureOutlines(FIXTURE, 7845))!;
+  return { source: o.source, layout: o.layout, have: o.available! };
 }
 
 const byName = (results: CaseResult[]): Record<string, CaseResult> => Object.fromEntries(results.map((r) => [r.name, r]));
 
-describe('runSlicerAverageCases on the committed fixture', () => {
-  const { source, layout, have } = fixtureOutlines();
-  const available = (shape: number): boolean => have.has(shape);
+describe('runSlicerAverageCases on the committed fixture', async () => {
+  const { source, layout, have: available } = await outlines();
 
   it('passes y1 and the nine small squares, and names the slices it skips', async () => {
     const results = byName(await runSlicerAverageCases(fixture(), perSetAverager(pool(), source, layout), { available, missingReason: 'not in the fixture' }));
@@ -130,9 +120,9 @@ describe('runSlicerAverageCases on the committed fixture', () => {
   });
 });
 
-describe('perSetAverager', () => {
-  const { source, layout, have } = fixtureOutlines();
-  const shapes = [...have];
+describe('perSetAverager', async () => {
+  const { source, layout, have } = await outlines();
+  const shapes = Array.from({ length: 7845 }, (_, i) => i).filter(have);
   const sets: AverageSet[] = [
     { reference: shapes[3], indices: shapes.slice(0, 40) },
     { reference: -1, indices: [] },

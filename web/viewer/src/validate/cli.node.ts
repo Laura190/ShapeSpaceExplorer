@@ -30,7 +30,7 @@
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-23 (ticket E7).
  */
 import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { parseArgs } from 'node:util';
 import { readPoints } from '../data/bundle';
@@ -55,6 +55,9 @@ const FIXTURE_FILES = {
   outlines: 'slicer_outlines.f32',
   outlineList: 'slicer_outlines.json',
 };
+
+/** E4's outline fixture, beside the golden one (`web/fixtures/bam-exp1/README.md`). */
+const BAM_FIXTURE = { dir: 'bam-exp1', outlines: 'outlines.f32', list: 'vectors.json' };
 
 /** Where the outlines come from, for the average cases. */
 export interface Outlines {
@@ -121,30 +124,50 @@ export async function readInputs(args: string[]): Promise<Inputs> {
 }
 
 /**
- * The fixture's outlines of the small strips and squares, laid out as one chunk; `undefined` if the
- * fixture has none. A shape without an outline is put in chunk 0xFFFF, which does not exist, so reading
- * it by mistake fails loudly instead of averaging the wrong outline.
+ * The fixture's outlines, laid out as chunks of one source rooted at `web/fixtures`: the golden
+ * fixture's `slicer_outlines.f32` (the strips and squares of 64 shapes or fewer) and, if it is beside
+ * it, E4's `bam-exp1/outlines.f32` (golden sets `first_50`, `stack_1`, `random_500_seed_42`, for A's
+ * index-set cases). A shape in both is read from the first. `undefined` if the golden fixture has no
+ * outlines. A shape without an outline is put in chunk 0xFFFF, which does not exist, so reading it by
+ * mistake fails loudly instead of averaging the wrong outline.
+ *
+ * *Changed 2026-12-23 (B, at A's request):* one layout for both outline files.
+ *
+ * @param dir - The golden fixture folder (`web/fixtures/golden-exp1`).
+ * @param shapes - Shapes in the dataset (Experiment 1: 7,845).
+ * @returns The outlines, or `undefined`.
+ * @throws What reading or parsing the lists throws, except a missing `slicer_outlines.json`.
  */
-async function fixtureOutlines(dir: string, shapes: number): Promise<Outlines | undefined> {
-  let list: { points_per_outline: number; shapes: number[] };
+export async function fixtureOutlines(dir: string, shapes: number): Promise<Outlines | undefined> {
+  const root = dirname(resolve(dir));
+  const files: { path: string; shapes: number[]; points: number }[] = [];
   try {
-    list = JSON.parse(await readFile(join(dir, FIXTURE_FILES.outlineList), 'utf8')) as typeof list;
+    const list = JSON.parse(await readFile(join(dir, FIXTURE_FILES.outlineList), 'utf8')) as { points_per_outline: number; shapes: number[] };
+    files.push({ path: relative(root, join(resolve(dir), FIXTURE_FILES.outlines)), shapes: list.shapes, points: list.points_per_outline });
   } catch (error) {
     if ((error as { code?: string }).code === 'ENOENT') return undefined;
     throw error;
   }
+  try {
+    const vectors = JSON.parse(await readFile(join(root, BAM_FIXTURE.dir, BAM_FIXTURE.list), 'utf8')) as { f32_shapes: number[] };
+    files.push({ path: `${BAM_FIXTURE.dir}/${BAM_FIXTURE.outlines}`, shapes: vectors.f32_shapes, points: files[0].points });
+  } catch (error) {
+    if ((error as { code?: string }).code !== 'ENOENT') throw error;
+  }
   const chunkOf = new Uint16Array(shapes).fill(0xffff);
   const slotOf = new Uint32Array(shapes);
-  list.shapes.forEach((shape, slot) => {
-    chunkOf[shape] = 0;
-    slotOf[shape] = slot;
+  files.forEach((file, chunk) => {
+    file.shapes.forEach((shape, slot) => {
+      if (chunkOf[shape] !== 0xffff) return; // already in an earlier file
+      chunkOf[shape] = chunk;
+      slotOf[shape] = slot;
+    });
   });
-  const have = new Set(list.shapes);
   return {
-    source: new FsSource(dir),
-    layout: { chunks: [{ path: FIXTURE_FILES.outlines, count: list.shapes.length }], chunkOf, slotOf, pointsPerOutline: list.points_per_outline },
-    available: (shape) => have.has(shape),
-    missingReason: 'over 64 shapes: not in the fixture',
+    source: new FsSource(root),
+    layout: { chunks: files.map((f) => ({ path: f.path.split(sep).join('/'), count: f.shapes.length })), chunkOf, slotOf, pointsPerOutline: files[0].points },
+    available: (shape) => shape >= 0 && shape < shapes && chunkOf[shape] !== 0xffff,
+    missingReason: 'not in the fixture',
   };
 }
 
