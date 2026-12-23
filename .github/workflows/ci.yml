@@ -82,6 +82,10 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      # E7: the validation harness on the committed Experiment 1 fixture (every golden case the
+      # engine runs so far). Added by Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-23.
+      - name: Validation harness on the golden fixture (E7)
+        run: npm run validate -- --fixture ../fixtures/golden-exp1
       - run: npm run build
 
   # CI gap 3 (plan §7.3): the converter writes bundles from its synthetic analysis folders (all

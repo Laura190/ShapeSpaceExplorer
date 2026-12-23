@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- Drawing check page: draws a bundle with the viewer's plot and measures the frame rate while it
+     pans (X0 decision 2, the client's integrated-graphics laptop).
+     Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-23 (week 4). -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ShapeSpaceExplorer: drawing check</title>
+    <link rel="icon" href="data:," />
+    <style>
+      /* The results float over the plot, so showing them does not resize the canvas between runs. */
+      .results { position: fixed; right: 1rem; bottom: 1rem; max-width: 36rem; max-height: 60vh; overflow: auto;
+        background: #fff; border: 1px solid #888; border-radius: 6px; padding: 0.5rem 1rem; box-shadow: 0 2px 8px #0003; }
+      .results h2 { font-size: 1rem; margin: 0.25rem 0; }
+      .results p { margin: 0.25rem 0; }
+      .results pre { background: #f4f4f4; padding: 0.5rem; white-space: pre-wrap; user-select: all; }
+      #start { font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <main id="app"></main>
+    <script type="module" src="/src/check/check-scatter.tsx"></script>
+  </body>
+</html>
