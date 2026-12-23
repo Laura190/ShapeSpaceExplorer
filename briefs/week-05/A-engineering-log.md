@@ -137,3 +137,27 @@ Read in full from `u1-app-shell` (`700fd0a`), `briefs/week-05/B-engineering-log.
   - slot reads in runs, capped at 8;
   - the sampled mode;
   - the Experiment 3 profile (attach `briefs/week-05/e5-heap-profile/e5-heap-profile.png`).
+
+## 2026-12-23, review: B's #80 (E7 slicer averages) and #81 (U1 app shell)
+
+The project owner asked through B ("ask A to auto fix and review both"). Under the standing rule, I committed the fixes locally for the project owner to push. Neither PR had commits from anyone but B.
+
+- **CI:** 11 of 12 checks pass on both, including WebKit on #81 (B's picture comparisons hold in Firefox and WebKit). macOS (not required) was still queued on both when I stopped, so it is not yet read. No CI failure to fix.
+- **#80, run locally at `b836ccd`:** 315 unit tests pass with the data. `npm run validate` on Experiment 1 gives 26 passed and 1 skipped (my half): all 30 slicer cases pass, worst 5.1e-8 (sq(2,1)), matching B's figures.
+- **Fixes, branch `a-fix-80` (`d02e008`, on `b836ccd`):**
+  1. **Bug:** `worst()` in `averages.ts` kept the largest error with `>`, which is false for NaN. `relErr` returns NaN when our mean holds a NaN, so such a strip or square **passed**. A NaN now counts as Infinity. A new test puts a NaN in y1's mean; it failed before the fix ("expected 'pass' to be 'fail'") and fails again if the fix is reverted.
+  2. **Gap:** nothing checked `slicer_outlines.f32` against the bundle (`golden.test.ts` checks only the golden fixture), so a stale fixture would have passed quietly. With `SSE_EXAMPLE_DATA`, it is now compared outline by outline, byte for byte. A one-byte corruption is caught.
+  3. The no-outlines skips report `AVERAGE_TOLERANCE`, not 0.
+- **#81, my error, branch `a-fix-81` (`a49ef3a`, on `1460120`, with `a-fix-80` merged as `aeaf7d1`):** I had asked for the camera centre "in data units, to 4 significant figures". At a 1,000× zoom, a centre near 100 then moves by up to 0.05 in a view 0.2 wide.
+  - `Camera` is now the centre in the scatter's normalised coordinates (the data box mapped to [-1, 1] by `normalisePositions`, which regl-scatterplot's camera uses), written to 3 + ⌈log₁₀ zoom⌉ decimals. That keeps it within 1/2,000 of the view at any zoom.
+  - A test covers zooms from 1 to 123,456; the old rule fails it. This is U2's contract for `cam`.
+- **Read and found right in #81:**
+  - the store: opening and aborting, the batch on open, filters and `selectedVisible`, groups dropping the group filter;
+  - hash sync: the first `replaceState` and the effect don't fight;
+  - selection: sorting, de-duplication, and validating the original values;
+  - recent folders: the permission request after an `await` is fine, because user activation lasts a few seconds;
+  - tabs, the keyboard, and the selection line;
+  - the Scatter changes, already approved.
+  - Notes needing no change: a feature name with a comma would break `ax`; the FNV fallback key never matches a SHA key (harmless in a secure context).
+- **Checks:** `a-fix-80`: 317 unit tests and the fixture validation (24 passed, 3 skipped). `a-fix-81`: 348 unit tests. Typecheck, lint and build are clean on both. e2e was not rerun (Chromium deleted; no e2e test touches the camera).
+- **To land:** the project owner pushes `a-fix-80` to `e7-slicer-averages` and `a-fix-81` to `u1-app-shell`. Both are fast-forwards of B's heads. Told B.
