@@ -1,14 +1,14 @@
 // Unit tests for the V1 bundle reader, on bundles from the shared generator.
 // Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-22 (ticket V1).
-import { openAsBlob } from 'node:fs';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+// Updated 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5), working as A (ticket E1): reads
+// through FsSource; the same reads on every source are in source.test.ts.
+import { mkdtemp, readFile, rm, truncate, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { makeTestBundle, type TestBundleOptions } from '../../scripts/make-test-bundle.mjs';
-import {
-  BundleError, filesFromDirectoryInput, normalisePositions, readPoints, stackColours, type BundleFiles,
-} from './bundle';
+import { BundleError, normalisePositions, readPoints, stackColours } from './bundle';
+import { FsSource, openFsBundle } from './fs-source.node';
 
 let dir: string;
 beforeEach(async () => {
@@ -18,13 +18,10 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-/** Writes a test bundle and returns it as the path map the folder picker gives. */
-async function bundle(options: TestBundleOptions = {}): Promise<BundleFiles> {
-  const manifest = await makeTestBundle(dir, { force: true, ...options });
-  const paths = ['manifest.json', ...Object.values(manifest.layers.points.files).map((f) => f.path)];
-  const map = new Map<string, Blob>();
-  for (const p of paths) map.set(p, await openAsBlob(join(dir, p)));
-  return map;
+/** Writes a test bundle and opens it. */
+async function bundle(options: TestBundleOptions = {}): Promise<FsSource> {
+  await makeTestBundle(dir, { force: true, ...options });
+  return openFsBundle(dir);
 }
 
 describe('readPoints', () => {
@@ -45,44 +42,27 @@ describe('readPoints', () => {
 
   it('refuses a file whose size does not match the manifest', async () => {
     await expect(readPoints(await bundle({ broken: 'bytes' }))).rejects.toThrow(/points\/score\.f64 should be 2000 bytes/);
-    const files = new Map(await bundle());
-    files.set('points/stack.u16', new Blob([new Uint8Array(10)]));
-    await expect(readPoints(files)).rejects.toThrow(/stack\.u16 is 10 bytes but the manifest says 100/);
+    const source = await bundle();
+    await truncate(join(dir, 'points/stack.u16'), 10);
+    await expect(readPoints(source)).rejects.toThrow(/stack\.u16 is 10 bytes but the manifest says 100/);
   });
 
   it('explains a missing manifest, a missing file and a foreign manifest', async () => {
-    const files = new Map(await bundle());
-    files.delete('points/stack.u16');
-    await expect(readPoints(files)).rejects.toThrow(/no file points\/stack\.u16/);
-    await expect(readPoints(new Map())).rejects.toThrow(/no manifest\.json/);
-    const foreign = new Map([['manifest.json', new Blob(['{"format": "other"}'])]]);
-    await expect(readPoints(foreign)).rejects.toBeInstanceOf(BundleError);
+    const source = await bundle();
+    await unlink(join(dir, 'points/stack.u16'));
+    await expect(readPoints(source)).rejects.toThrow(/no file points\/stack\.u16/);
+    await writeFile(join(dir, 'manifest.json'), '{"format": "other"}');
+    await expect(readPoints(source)).rejects.toBeInstanceOf(BundleError);
+    await unlink(join(dir, 'manifest.json'));
+    await expect(readPoints(source)).rejects.toThrow(/no manifest\.json/);
   });
 
   it('ignores manifest keys and layers it does not know (BUNDLE_FORMAT §10)', async () => {
-    await makeTestBundle(dir, { shapes: true, points: 40, chunkSize: 16 });
+    const source = await bundle({ shapes: true, points: 40, chunkSize: 16 });
     const m = JSON.parse(await readFile(join(dir, 'manifest.json'), 'utf8')) as Record<string, unknown>;
     m.future_key = { anything: true };
     await writeFile(join(dir, 'manifest.json'), JSON.stringify(m));
-    const map = new Map<string, Blob>();
-    for (const p of ['manifest.json', 'points/score.f64', 'points/stack.u16']) map.set(p, await openAsBlob(join(dir, p)));
-    await expect(readPoints(map)).resolves.toMatchObject({ n: 40 });
-  });
-});
-
-describe('filesFromDirectoryInput', () => {
-  const file = (rel: string) => Object.assign(new File(['x'], rel.split('/').pop()!), { webkitRelativePath: rel });
-
-  it('drops the chosen folder name', () => {
-    const map = filesFromDirectoryInput([file('exp3/manifest.json'), file('exp3/points/score.f64')]);
-    expect([...map.keys()].sort()).toEqual(['manifest.json', 'points/score.f64']);
-  });
-
-  it('finds the bundle when its parent folder was chosen', () => {
-    const map = filesFromDirectoryInput([
-      file('bundles/exp3/manifest.json'), file('bundles/exp3/points/score.f64'), file('bundles/notes.txt'),
-    ]);
-    expect([...map.keys()].sort()).toEqual(['manifest.json', 'points/score.f64']);
+    await expect(readPoints(source)).resolves.toMatchObject({ n: 40 });
   });
 });
 
