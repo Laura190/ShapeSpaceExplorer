@@ -203,3 +203,22 @@ The project owner asked for the PR, so I pushed `e5-many` (`64dec85`) and opened
   - the group details give our count and the golden one; the details say "largest component".
   - C's optional point (a one-line list of the fixture's skips) was not done: each skip's own line already names it.
   - After the fixes: Experiment 1 gives 36 passed, 0 skipped; the fixture 30 passed, 6 skipped; 355 unit tests pass. C needs no re-review.
+
+## 2026-12-23, review: B's #87 (U6 group editor and legend) and #88 (one-pass Averager)
+
+The project owner asked through B ("auto fix and review both"). Under the standing rule, I committed fixes locally for the project owner to push.
+- **CI:** 11 of 12 pass on both; macOS (not required) was still queued. B's new `e2e/group-editor.spec.ts` passed first time on all three browsers. No CI failure to fix.
+- **#88:** right as written. `c6247cb` takes my `sample` nit. I also checked it merged with master `be21687`: 367 tests pass, and the Experiment 1 errors are unchanged.
+- **#87, fixes on `a-fix-87` (`ad04da0`, a fast-forward of `40ebcc4`):**
+  1. `pointColouring` read all of `settings`, so every setting change rebuilt it and redrew every point. That would happen on each pan frame once U2 writes the camera. It now reads a computed `colourBy` kind. A test fails without the fix.
+  2. Scatter: a colouring that changed during the first draw was lost. The first draw now recolours when it finishes. The aria-label now follows the colouring.
+  3. The export's blob URL is revoked after 10 s instead of at once (Safari and older Firefox).
+- **Read and found right:**
+  - the `jet` port (against `jet.m`), and the flip and dimming;
+  - last-group-wins painting;
+  - the editor model and its per-field problems;
+  - apply, save and forget;
+  - the legend;
+  - the dialog's accessibility.
+- **Two notes for B, needing no change:** "Forget" is disabled after Save then Apply; colour=group with no groups left.
+- **Checks:** 357 tests pass and 5 skip without the data; typecheck, lint and build clean. e2e was not run locally; CI covers the Scatter change.
