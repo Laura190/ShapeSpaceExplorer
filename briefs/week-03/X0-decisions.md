@@ -22,3 +22,19 @@ At the review we show Experiment 3 (37,818 shapes) opened from a folder on a com
 
 ## Recorded after the review
 Decisions go in issue #16 and in the implementation plan (§3 defaults, §6 X0 row), and #16 is closed.
+
+### Outcome (2026-12-23, the client's answers via the project owner)
+
+*Recorded by Claude (Opus 5.5, `claude-opus-5-5`), as technical lead.*
+
+| # | Decision | Outcome |
+|---|---|---|
+| 1 | Drawing library | **Agreed:** regl-scatterplot |
+| 2 | Laptops with built-in graphics | **Open.** The client has such a laptop and runs the drawing check (`briefs/week-04/S-integrated-gpu-check.md`) once A's `check-scatter.html` is live |
+| 3 | Chunk size | **Agreed:** 1,024, read per chunk as single outlines or the whole chunk |
+| 4 | Outline precision | **Agreed:** Float32 |
+| 5 | How close is close enough | **Agreed:** for every test average, no point differs from MATLAB's by more than 1e-5 of the shape's size (0.001%), and the reference shapes and bins are identical (plan §7.2) |
+| 6 | Very large selections | **Agreed:** exact medoid up to about 40,000 shapes; above that a fixed-seed sample, labelled "approximate (N of M)" |
+| 7 | Go / no-go for the engine | **Deferred.** The client wants more information about the averaging engine first. Sent: `briefs/week-04/S-averaging-engine.md` |
+
+**M1 stays open** until decisions 2 and 7 are settled. #16 stays open, and the outcome above is posted on it. **Until the go:** E4 (the TypeScript port) continues, because its layer-2 result is part of the evidence the client asked for. E5 and E7's averaging cases wait. The M2 date is agreed with the go.
