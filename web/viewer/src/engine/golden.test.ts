@@ -1,0 +1,185 @@
+/**
+ * E6's "done when": every golden reference is picked identically, compared with MATLAB R2024a's own
+ * output (`golden_exp1.json`, made by `web/validation/matlab/export_golden.m`, ticket F5).
+ *
+ * @remarks
+ * Needs the example data on the development machine (`/home/camdu/Documents/sse_example_data`, or
+ * the folder in `SSE_EXAMPLE_DATA`): the golden file and the Experiment 1 bundle's `score.f64`. Skipped
+ * elsewhere, as CI has no data (like the converter's golden test, `tests/test_poly2mask.py`).
+ *
+ * - **Identical:** slice bounds and every shape's slice (bit for bit), slice step and centres, square
+ *   counts, every reference index (slices, squares, the five index sets, both groups), each sign term.
+ * - **To rounding:** the medoid's distance sum (the golden one is computed vectorised, so its last bits
+ *   differ), the PCA angle and every display stage (MATLAB's SVD and libm against ours).
+ *
+ * Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-22 (ticket E6).
+ */
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { complexArray, type ComplexArray } from './complex';
+import { slicerDisplay } from './display';
+import { gatherXY, medoid } from './medoid';
+import { axisDistance, gridSquares, referenceByAxisDistance, sliceAxis, type SliceAxis } from './slicer';
+
+const DATA = process.env.SSE_EXAMPLE_DATA ?? '/home/camdu/Documents/sse_example_data';
+const GOLDEN = join(DATA, 'golden', 'golden_exp1.json');
+const BUNDLE = join(DATA, 'bundles', 'exp1');
+const haveData = existsSync(GOLDEN) && existsSync(join(BUNDLE, 'manifest.json'));
+
+/** A golden complex array; an empty one is `[]`. */
+type GoldenComplex = { re: number[]; im: number[] };
+interface GoldenSlice {
+  slice: number;
+  n: number;
+  reference_index: number;
+  mean: GoldenComplex;
+  /** The whole 2 × 2 coefficient matrix, as a list of rows. */
+  pca_coeff: [[number, number], [number, number]];
+  pca_theta: number;
+  after_rotation: GoldenComplex;
+  sign_term: number;
+  after_sign: GoldenComplex;
+  normalised: GoldenComplex;
+  display: GoldenComplex;
+}
+interface GoldenAxis {
+  bounds: number[];
+  bin: number[];
+  bin_counts: number[];
+  step: number;
+  centres: number[] | GoldenComplex;
+  slices: GoldenSlice[];
+}
+interface GoldenCell {
+  y_slice: number;
+  x_slice: number;
+  n: number;
+  reference_index: number | [];
+  mean: GoldenComplex | [];
+  pca_coeff: [[number, number], [number, number]] | [];
+  pca_theta: number | [];
+  sign_term: number | [];
+  normalised: GoldenComplex | [];
+}
+interface Golden {
+  meta: { index_base: number };
+  index_sets: {
+    sets: { name: string; n: number; indices: number[]; reference_index: number; medoid_distance_sum: number; medoid_runner_up_gap: number }[];
+  };
+  slicer: { x_slices: number; y_slices: number; x: GoldenAxis; y: GoldenAxis; squares: { counts: number[][]; cells: GoldenCell[] } };
+  groups: { groups: { name: string; stacks: number[]; n: number; reference_index: number }[] };
+}
+
+/** Largest absolute difference between two complex vectors, relative to the larger magnitude in `want`. */
+function relativeError(got: ComplexArray, want: GoldenComplex): number {
+  let scale = 0;
+  let err = 0;
+  for (let k = 0; k < want.re.length; k++) {
+    scale = Math.max(scale, Math.abs(want.re[k]), Math.abs(want.im[k]));
+    err = Math.max(err, Math.abs(got.re[k] - want.re[k]), Math.abs(got.im[k] - want.im[k]));
+  }
+  return err / scale;
+}
+
+/** Display stages agree with MATLAB to this relative error (measured: 2.2e-15 at worst; B's week-3 log). */
+const DISPLAY_TOLERANCE = 1e-12;
+
+describe.skipIf(!haveData)('E6 against the golden file (Experiment 1)', () => {
+  const golden = haveData ? (JSON.parse(readFileSync(GOLDEN, 'utf8')) as Golden) : (undefined as unknown as Golden);
+  const manifest = haveData ? (JSON.parse(readFileSync(join(BUNDLE, 'manifest.json'), 'utf8')) as { layers: { points: { score_dims: number } } }) : undefined;
+  const dims = manifest?.layers.points.score_dims ?? 0;
+  const read = (path: string): Buffer => readFileSync(join(BUNDLE, path));
+  const scoreBytes = haveData ? read('points/score.f64') : Buffer.alloc(0);
+  const score = new Float64Array(scoreBytes.buffer.slice(scoreBytes.byteOffset, scoreBytes.byteOffset + scoreBytes.byteLength));
+  const base = golden?.meta.index_base ?? 1; // golden indices are 1-based
+
+  it('uses 1-based golden indices and the right shape count', () => {
+    expect(base).toBe(1);
+    expect(score.length / dims).toBe(golden.slicer.x.bin.length);
+  });
+
+  for (const axis of ['x', 'y'] as SliceAxis[]) {
+    it(`cuts ${axis} slices identically: bounds bit for bit, every shape's slice, step and centres`, () => {
+      const g = golden.slicer[axis];
+      const s = sliceAxis(score, dims, axis, g.slices.length);
+      expect([...s.bounds]).toEqual(g.bounds);
+      expect(Array.from(s.bin, (b) => b + base)).toEqual(g.bin);
+      expect(s.members.map((m) => m.length)).toEqual(g.bin_counts);
+      expect(s.step).toBe(g.step);
+      const centres = Array.isArray(g.centres) ? g.centres : g.centres.im; // the y strip stores i·centre
+      expect([...s.centres]).toEqual(centres);
+    });
+
+    it(`picks every ${axis}-slice reference identically and normalises its average as MATLAB does`, () => {
+      const g = golden.slicer[axis];
+      const s = sliceAxis(score, dims, axis, g.slices.length);
+      const distance = axisDistance(score, dims, axis);
+      for (const slice of g.slices) {
+        const members = s.members[slice.slice - base];
+        expect(members.length).toBe(slice.n);
+        expect(referenceByAxisDistance(members, distance) + base).toBe(slice.reference_index);
+
+        const steps = slicerDisplay(complexArray(slice.mean.re, slice.mean.im), s.step);
+        expect(steps.signTerm).toBe(slice.sign_term);
+        expect(Math.abs(steps.theta - slice.pca_theta)).toBeLessThan(1e-13);
+        // c(1) and c(2): column 1 of the matrix, MATLAB's linear indexing.
+        expect(Math.abs(steps.pcaCoeff[0] - slice.pca_coeff[0][0])).toBeLessThan(1e-13);
+        expect(Math.abs(steps.pcaCoeff[1] - slice.pca_coeff[1][0])).toBeLessThan(1e-13);
+        expect(relativeError(steps.afterRotation, slice.after_rotation)).toBeLessThan(DISPLAY_TOLERANCE);
+        expect(relativeError(steps.afterSign, slice.after_sign)).toBeLessThan(DISPLAY_TOLERANCE);
+        expect(relativeError(steps.normalised, slice.normalised)).toBeLessThan(DISPLAY_TOLERANCE);
+        expect(relativeError(steps.display!, slice.display)).toBeLessThan(DISPLAY_TOLERANCE);
+      }
+    });
+  }
+
+  it('fills every grid square identically, picks its reference by smallest |x|, and normalises without scaling', () => {
+    const { x_slices: nx, y_slices: ny, squares } = golden.slicer;
+    const xs = sliceAxis(score, dims, 'x', nx);
+    const ys = sliceAxis(score, dims, 'y', ny);
+    const cells = gridSquares(xs.bin, ys.bin, nx, ny);
+    expect(cells.map((row) => row.map((m) => m.length))).toEqual(squares.counts);
+    const distance = axisDistance(score, dims, 'y'); // vect = [0 1] for every square (S15)
+    for (const cell of squares.cells) {
+      const members = cells[cell.y_slice - base][cell.x_slice - base];
+      expect(members.length).toBe(cell.n);
+      if (cell.n === 0) {
+        expect(referenceByAxisDistance(members, distance)).toBe(-1);
+        continue;
+      }
+      expect(referenceByAxisDistance(members, distance) + base).toBe(cell.reference_index);
+      const mean = cell.mean as GoldenComplex;
+      const steps = slicerDisplay(complexArray(mean.re, mean.im));
+      expect(steps.signTerm).toBe(cell.sign_term);
+      expect(Math.abs(steps.theta - (cell.pca_theta as number))).toBeLessThan(1e-13);
+      expect(relativeError(steps.normalised, cell.normalised as GoldenComplex)).toBeLessThan(DISPLAY_TOLERANCE);
+      expect(steps.display).toBeUndefined();
+    }
+  });
+
+  it('picks the medoid of every golden index set identically', () => {
+    for (const set of golden.index_sets.sets) {
+      const { x, y } = gatherXY(score, dims, set.indices.map((i) => i - base));
+      const result = medoid(x, y);
+      expect(set.indices[result.position], set.name).toBe(set.reference_index);
+      expect(Math.abs(result.distanceSum - set.medoid_distance_sum) / set.medoid_distance_sum).toBeLessThan(1e-12);
+      expect(Math.abs(result.runnerUpGap - set.medoid_runner_up_gap) / set.medoid_distance_sum).toBeLessThan(1e-12);
+    }
+  });
+
+  it('picks the medoid of both groups identically (members: shapes of the group\'s stacks, ascending)', () => {
+    const stackBytes = read('points/stack.u16');
+    const stack = new Uint16Array(stackBytes.buffer.slice(stackBytes.byteOffset, stackBytes.byteOffset + stackBytes.byteLength));
+    for (const group of golden.groups.groups) {
+      const wanted = new Set(group.stacks);
+      const members: number[] = [];
+      stack.forEach((s, i) => {
+        if (wanted.has(s)) members.push(i);
+      });
+      expect(members.length, group.name).toBe(group.n);
+      const { x, y } = gatherXY(score, dims, members);
+      expect(members[medoid(x, y).position] + base, group.name).toBe(group.reference_index);
+    }
+  });
+});
