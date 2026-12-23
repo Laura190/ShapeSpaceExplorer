@@ -366,7 +366,7 @@ class FolderReader implements LocalFolder {
   async readFile(path: string, signal?: AbortSignal): Promise<ArrayBuffer> {
     signal?.throwIfAborted();
     const file = await this.backend.file(normalisePath(path), signal);
-    return abortable(file.arrayBuffer(), signal);
+    return readBytes(file, path, signal);
   }
 
   async readRange(path: string, start: number, end: number, signal?: AbortSignal): Promise<ArrayBuffer> {
@@ -375,7 +375,26 @@ class FolderReader implements LocalFolder {
     if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || start > end || end > file.size) {
       throw new RangeError(`Range [${start}, ${end}) is outside "${path}" (${file.size} bytes)`);
     }
-    return abortable(file.slice(start, end).arrayBuffer(), signal);
+    return readBytes(file.slice(start, end), path, signal);
+  }
+}
+
+/**
+ * Reads a file's (or a slice's) bytes, reporting a refusal as {@link asNotFound} does: a file that
+ * changed after a folder input or a drop took its snapshot gives `NotReadableError`, which becomes
+ * {@link FolderReadError}. *Added 2026-12-23 by Claude (Opus 5.5, `claude-opus-5-5`) as B (A's
+ * review of #66, point 4).*
+ *
+ * @param blob - The file, or a slice of it.
+ * @param path - The path that was asked for, for messages.
+ * @param signal - Cancels the read.
+ * @returns The bytes.
+ */
+async function readBytes(blob: Blob, path: string, signal?: AbortSignal): Promise<ArrayBuffer> {
+  try {
+    return await abortable(blob.arrayBuffer(), signal);
+  } catch (error) {
+    throw asNotFound(error, path, signal);
   }
 }
 

@@ -99,3 +99,9 @@
 
   Nits: `_retry` is typed `Callable[[], object]`, retries are logged at WARNING, and the marker removal is guarded. Tests: 7 swap tests (4 reworked, 3 new) plus the Windows test.
 - **Local runs:** converter 197 pass, 3 Windows-only tests skipped here; the real data was present and nothing else was skipped. Viewer 95 tests with the synthetic bundles; lint and typecheck clean.
+
+### After the reviews (2026-12-23, written up on 2026-12-23 in week 4's first commit)
+- **A mistake of mine, and the repair.** The push commands I gave for the review fixes overwrote the #53 merge on `c4-size-report` (merge `45a230e`), because I gave them without fetching first. I rebuilt the branch locally as `45a230e`, then `8ff3ce5`, then `c31a5a9`; `ci-gap1-os-matrix` ended at `290bef8`. The project owner force-pushed both. Lesson: fetch, and compare with the remote branch, before giving any push command.
+- A approved; #52, #53 and #54 merged. macOS passed on #54, and was later taken out of the required checks (it still runs).
+- My review of #49 is on `c-review-49`, PR #62 (merged).
+- The Playwright part of F6 is issue #65, opened 2026-12-23 at the project owner's request.
