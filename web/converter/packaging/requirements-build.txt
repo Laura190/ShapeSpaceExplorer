@@ -1,0 +1,10 @@
+# Tools for building the one-file executables (P1), on top of requirements-dev.txt.
+# Author: Claude (Opus 5.5, claude-opus-5-5), working as C, 2026-12-23 (week 5).
+# Licences (plan section 3; web/tools/licence_policy.toml): PyInstaller is GPL-2.0-or-later with
+# an exception for the bootloader that goes into each executable; its run-time hooks, which also
+# go in, are Apache-2.0. pyinstaller-hooks-contrib: GPL-2.0-or-later, run-time hooks Apache-2.0.
+# altgraph: MIT. On Windows, pefile (MIT) and pywin32-ctypes (BSD-3-Clause); on macOS, macholib
+# (MIT). The executables workflow runs the licence report on this environment.
+pyinstaller==6.22.3
+pyinstaller-hooks-contrib==2026.11
+altgraph==0.17.5

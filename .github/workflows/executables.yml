@@ -1,0 +1,84 @@
+# One-file converter executables for Windows, macOS and Linux (P1).
+# Author: Claude (Opus 5.5, claude-opus-5-5), working as C, 2026-12-23 (week 5).
+#
+# Builds sse-convert with PyInstaller on each system, runs the built file as a user would
+# (packaging/smoke_test.py: --version, a conversion of the synthetic folder with its groups.mat,
+# check, and one user mistake), and uploads it as a workflow artifact. No releases yet (P5).
+# Not a required check. The licence report runs on the build environment, because everything in
+# it that the converter imports goes into the executable.
+#
+# Linux builds on ubuntu-22.04, not 24.04: the executable needs the glibc of the system it was
+# built on or newer, so the older runner reaches more users' machines (glibc 2.35 and later).
+# macos-latest is Apple silicon (arm64); Intel Macs are not covered yet (C's week-5 log).
+# Actions are pinned to full commit SHAs, with the release in a comment, as in ci.yml.
+
+name: Converter executables
+
+on:
+  pull_request:
+    paths:
+      - web/converter/**
+      - web/tools/check_licences.py
+      - web/tools/licence_policy.toml
+      - .github/workflows/executables.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: executables-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Executable (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest, macos-latest]
+    defaults:
+      run:
+        shell: bash
+        working-directory: web/converter
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The pull request's own commit, not the merge with its base that pull requests get by
+          # default: the executable names its commit, which should be one that exists on a branch.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: web/converter/.python-version
+          cache: pip
+          cache-dependency-path: |
+            web/converter/requirements-dev.txt
+            web/converter/packaging/requirements-build.txt
+      - name: Install the pinned environment and PyInstaller
+        run: python -m pip install -r requirements-dev.txt -r packaging/requirements-build.txt
+      - name: Licence report on the build environment
+        run: python ../tools/check_licences.py python
+      - name: Build
+        run: python packaging/build_executable.py --dist "$RUNNER_TEMP/dist" --work "$RUNNER_TEMP/work"
+      - name: Smoke test the built file, and time it
+        run: |
+          commit=$(git rev-parse HEAD)
+          exe="$RUNNER_TEMP/dist/sse-convert"
+          if [ "$RUNNER_OS" = Windows ]; then exe="$exe.exe"; fi
+          python packaging/smoke_test.py "$exe" --commit "$commit" --summary "$GITHUB_STEP_SUMMARY"
+      # An artifact is a zip, which drops the executable bit on Linux and macOS: a user would have
+      # to chmod +x first. A tar inside it keeps the bit. Windows needs no bit.
+      - name: Keep the executable bit (Linux, macOS)
+        if: runner.os != 'Windows'
+        working-directory: ${{ runner.temp }}/dist
+        run: tar -czf sse-convert.tar.gz sse-convert && rm sse-convert
+      - name: Upload the executable
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sse-convert-${{ runner.os }}-${{ runner.arch }}
+          path: ${{ runner.temp }}/dist/
+          if-no-files-found: error
+          retention-days: 14

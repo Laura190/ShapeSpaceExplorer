@@ -253,7 +253,7 @@ Each decision lists the choice, why, alternatives rejected, and what would make 
 - **Why:** most of its 495 MB is per-shape images, pixel lists and hulls. Colouring needs only scalars, one file per feature.
 
 ### D6. Port `shapemean` to JavaScript, in a Web Worker pool, with sampling
-- **Why:** average shape of a brushed selection is the core interaction; it is cheap per shape and runs fast enough in the browser. A running sum keeps working memory flat. Workers keep the UI responsive; pool size comes from `hardwareConcurrency`. Large selections are sampled and labelled approximate, which also bounds outline fetching.
+- **Why:** average shape of a brushed selection is the core interaction; it is cheap per shape and runs fast enough in the browser. A running sum keeps working memory flat. Workers keep the UI responsive; pool size comes from `hardwareConcurrency`. Large selections are sampled and labelled approximate, which also bounds outline fetching. *Corrected 2026-12-23 by Claude (Opus 5.5, `claude-opus-5-5`) as A (E5, week 5):* on local data it does not bound reads. A random sample still touches most chunks, densely enough that each is read whole (2,000 of Experiment 3's 37,818 shapes read 143 of 148 MiB). It bounds the alignment work and the time instead (191 ms against 2.3 s in Node). For Phase 2b's network reads, sampling would have to draw whole chunks or slot runs to bound the download.
 - **Rejected:** precomputed averages only (no arbitrary lassos); a Python server (fallback only, and the client wants no server).
 - **Revisit if:** the port does not match MATLAB closely, or typical selections are too slow even when sampled. The sample cap must be checked against exact results on the example data.
 

@@ -166,4 +166,11 @@ Stacked on `u1-app-shell` (#81), because it uses the U1 store. Not pushed.
   - (a) After Save then Apply, "Forget saved groups" was disabled although saved groups exist. It now follows `hasSavedGroups()`, which reads the storage.
   - (b) Removing every group while colouring by group left a disabled option selected. `setGroups` now falls back to colouring by stack.
   - Two store tests cover these. I also moved `pointColouring`'s doc comment back above it (the `colourKind` insert had separated them). 364 tests pass with the data; typecheck, lint and build clean.
-  - That commit was made and pushed from my worktree by another session (the reflog shows a commit I didn't run), with my message and files; the content is what I tested.
+  - *Corrected:* that commit was made and pushed in my own worktree, one second apart, exactly as my commit-and-push command would, but that command's output said it had stopped at its first step (a `git rev-parse --short` with two names, which fails on git 2.34). The cause is unexplained; it was not A's session, whose push log shows only `ad04da0`. The content is what I tested.
+
+## 2026-12-23: the lasso e2e test was flaky in WebKit; branch `e2e-lasso-webkit`
+
+- A found `app-shell.spec.ts` "switching tabs keeps the selection…" failing now and then in WebKit, on `master` (runs 51446399411, 51448578210): after the shift-drag the status still read "Nothing selected", through every retry.
+- **Cause, from regl-scatterplot's source:** the lasso's `extend` is throttled to one point per `lassoMinDelay` (10 ms), and moves in between are dropped. My test fired 32 `mouse.move`s back to back. When the browser dispatches them faster than 10 ms apiece, the lasso keeps one or two points and selects nothing. WebKit is the fastest to dispatch here, hence flaky, not broken.
+- **Fix:** a `lasso()` helper paces the drag: 6 steps per side, 25 ms after each, so every corner is kept. Shift is still the modifier, read from `shiftKey` on mousedown, which Playwright sets in all three browsers. The app is unchanged.
+- Not run locally (no browsers installed); CI's WebKit job is the check. A rerun is a fair test only after a few green runs, since the failure was intermittent.

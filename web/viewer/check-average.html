@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- E5 averaging check page: an exact average of a whole bundle, streamed through real Web Workers.
+     Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-23 (ticket E5). -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ShapeSpaceExplorer: averaging check</title>
+    <!-- An empty icon, so the browser requests no favicon. -->
+    <link rel="icon" href="data:," />
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
+      pre { background: #f4f4f4; padding: 0.75rem; overflow-x: auto; }
+    </style>
+  </head>
+  <body>
+    <h1>Averaging check</h1>
+    <p>Opens a bundle folder and computes the exact average shape of all its shapes, streamed chunk by
+    chunk through background workers. Nothing leaves this computer.</p>
+    <p><label>Bundle folder <input id="folder" type="file" webkitdirectory /></label></p>
+    <button id="run" type="button" disabled>Average all shapes</button>
+    <pre id="output"></pre>
+    <script type="module" src="/src/check/check-average.ts"></script>
+  </body>
+</html>

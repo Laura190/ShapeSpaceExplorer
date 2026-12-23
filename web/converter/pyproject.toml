@@ -10,7 +10,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sse-convert"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Convert ShapeSpaceExplorer MATLAB results into web viewer bundles"
 license = "GPL-2.0-or-later"
 # Tested on 3.12 (all three systems) and 3.14 (Linux) in CI. Capped below 3.15 because h5py has no
@@ -38,6 +38,11 @@ sse-convert = "sse_convert.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+# The version is written once, in sse_convert/__init__.py (P1 versioning, docs/versioning.md).
+# Added 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5), working as C.
+[tool.setuptools.dynamic]
+version = { attr = "sse_convert.__version__" }
 
 [tool.pytest.ini_options]
 minversion = "9.0"

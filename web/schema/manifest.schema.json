@@ -34,6 +34,15 @@
       "properties": {
         "name": { "type": "string" },
         "version": { "type": "string" },
+        "commit": {
+          "description": "The full git commit the converter was built from, when known (P1 versioning). Added 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5), working as developer C.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"
+        },
+        "uncommitted_changes": {
+          "description": "Present, and true, only when the converter's files differed from commit (a developer's editable install).",
+          "const": true
+        },
         "options": { "type": "object" },
         "source_files": {
           "type": "array",
