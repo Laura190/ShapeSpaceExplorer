@@ -15,7 +15,8 @@ Shapes are in MATLAB's order (`CellShapeData.point`), as in the bundle. The gold
 1-based. Every number is the same double as in the full files: `golden.test.ts` checks this when
 `SSE_EXAMPLE_DATA` points to the example data.
 
-**Source and licence.** Derived from *ShapeSpaceExplorer example data*, Experiment 1, Zenodo,
+**Source and licence.** Derived from *ShapeSpaceExplorer example data* by Anne Straube (data
+manager), Laura Cooper (data curator) and Samuel Jeffreyes (data collector), Experiment 1, Zenodo,
 [doi:10.5281/zenodo.14999396](https://doi.org/10.5281/zenodo.14999396), licensed
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes: two of the five score columns
 and the stack numbers, unchanged otherwise; the golden file is the output of this repository's
