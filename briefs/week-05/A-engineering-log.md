@@ -19,3 +19,8 @@
 - **B's E7 plan (message from B):** agreed. B owns `src/validate/averages.ts` (with `AVERAGE_TOLERANCE`, `AverageSet`, `Averager`, `perSetAverager`) and the pool plumbing in `cli.node.ts`. In `cases.ts`, B exports `relErr` and renames the averages skip. My index-set, group and FFT cases go in a new `src/validate/golden-averages.ts`. I gave B the many-accumulator signature to code against:
   `streamShapeMeans(pool, source, layout, sets: readonly { reference: ComplexArray; indices: ArrayLike<number> }[], options?): Promise<StreamResult[]>`, in `stream-mean.ts`, with one result per set in set order, each bit-identical to `streamShapeMean` on that set.
 - **Tooling note:** in the sandbox, `npm ci` fails with ENOENT and "corrupted" tarballs, because `~/.npm` isn't writable there. Run installs outside the sandbox.
+- **The project owner's answers (later on day 1):**
+  - The M2 sign-off is on **day 4**. That's in Q12 and the brief.
+  - The client sent no other browser results, so Edge and Safari wait for R4.
+  - The oxlint move is done **this week, after E5**, so B isn't waiting on E5's many-accumulator function. #56 closes after it. Written into plan §9.1 (week-5 row and a dated note), the F2 row, and the brief (day-1 item 6, and the end-of-week list).
+- **Tooling note:** `gh` keeps its token in the keyring now, which the sandbox can't reach, so `gh` runs outside the sandbox.
