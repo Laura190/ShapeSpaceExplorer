@@ -22,3 +22,19 @@ At the review we show Experiment 3 (37,818 shapes) opened from a folder on a com
 
 ## Recorded after the review
 Decisions go in issue #16 and in the implementation plan (§3 defaults, §6 X0 row), and #16 is closed.
+
+### Outcome (2026-12-23, the client's answers via the project owner)
+
+*Recorded by Claude (Opus 5.5, `claude-opus-5-5`), as technical lead.*
+
+| # | Decision | Outcome |
+|---|---|---|
+| 1 | Drawing library | **Agreed:** regl-scatterplot |
+| 2 | Laptops with built-in graphics | **Settled with no change** (2026-12-23). On the client's laptop (Intel HD Graphics 520), Experiment 3 panned at about 60 fps in Firefox (the screen's rate) and a steady 30 in Chrome. No drawing setting raised Chrome above 30, so the viewer keeps 3 px round, blended points. Details: `briefs/week-04/A-engineering-log.md`, #76, #77 |
+| 3 | Chunk size | **Agreed:** 1,024, read per chunk as single outlines or the whole chunk |
+| 4 | Outline precision | **Agreed:** Float32 |
+| 5 | How close is close enough | **Agreed:** for every test average, no point differs from MATLAB's by more than 1e-5 of the shape's size (0.001%), and the reference shapes and bins are identical (plan §7.2) |
+| 6 | Very large selections | **Agreed:** exact medoid up to about 40,000 shapes; above that a fixed-seed sample, labelled "approximate (N of M)" |
+| 7 | Go / no-go for the engine | **Go** (2026-12-23). The client first asked for more information about the averaging engine, and decided after reading `briefs/week-04/S-averaging-engine.md` |
+
+~~**M1 stays open only for decision 2,** the client's laptop check. Decision 2 can change only how the scatter is drawn, not the engine. #16 stays open with the outcome posted on it, and closes when decision 2 is settled.~~ *Updated 2026-12-23 by Claude (Opus 5.5, `claude-opus-5-5`), as technical lead:* decision 2 is settled, the outcome is posted on #16, and **#16 and M1 are closed**. **The engine goes ahead:** E4, then E5 and E7's averaging cases. The client has agreed to meet for the M2 sign-off in week 5; **the date is still to set** (`briefs/week-05/A-tech-lead.md`, day 1).
