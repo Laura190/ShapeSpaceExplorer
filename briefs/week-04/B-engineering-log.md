@@ -20,6 +20,13 @@
   - Two `bundle.test.ts` tests rewrote `manifest.json` under an open `FsSource` and read it again. Under the new rule that is a changed file, so they now open the bundle again after the rewrite.
 - Checks: 181 tests pass, including the 20 cache tests on the real Experiment 3 bundle. 1 skipped: the E6 golden fixture compared with the full golden file, which is gated on its own data path. Typecheck and lint clean.
 - **Pushed and PR opened** on 2026-12-23, at the project owner's request: [#66](https://github.com/Laura190/ShapeSpaceExplorer/pull/66). A has been told and will review after starting the E4 port.
+- **A's review of #66 (2026-12-23): approve after two changes.**
+  - **Four commits were added on GitHub after my push** (`b398b27`, `4cdb43e`, `90a22d3`, `9e8038b`, by the project owner with Copilot Autofix, plus the merge `b388311`). I pulled them (fast-forward) before changing anything, so no force-push was needed.
+  - *Point 2:* the slot and chunk checks moved from `planReads` to `openOutlineCache`, run once over every shape: table lengths, `chunkOf[i] < chunks.length` and `slotOf[i] < count`. They now throw `BundleError`, naming the file and the shape. Before, `get()` could start reads for some chunks and then throw for a later one, and a bad table is the bundle's fault, not a caller's `RangeError`.
+  - *Nit 4:* `NotReadableError` (a folder-input or dropped `File` whose file changed on disk) is now mapped in `LocalFolder`, whose reads go through `asNotFound` (new `readBytes`). So the check-folder page gets it too. With that, `LocalDirSource.readRange` keeps only the shorter-file case. *Nit 3:* its no-op abort line is gone. *Nit 5:* there is now a comment on `FsSource` keeping the first of two racing stats.
+  - *Point 1, tests:* the bad tables (one short, an unknown chunk, a slot past the end) and `NotReadableError` from `readFile` and `readRange`. Each fails on the code as pushed to GitHub. The `NotReadableError` test also fails on `a88abed`.
+  - Checks: 183 tests pass, 1 skipped; typecheck and lint clean. Fixes in `918e3aa`.
+- **#66 merged** on 2026-12-23. Its macOS converter job was cancelled before running any step (runner capacity; not a required check). Every other check passed.
 
 ## 2. U6 data layer (branch `u6-groups`, from `master` `36cbfe1`)
 

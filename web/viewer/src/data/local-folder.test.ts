@@ -282,6 +282,23 @@ describe('errors other than "not found" (A\'s review)', () => {
     }
   });
 
+  // Added 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5) as B: A's review of #66, points 1 and 4.
+  it('gives FolderReadError when a snapshot File cannot be read any more (NotReadableError)', async () => {
+    const cause = new DOMException('changed on disk', 'NotReadableError');
+    const file = new File(['0123456789'], 'score.f64');
+    Object.defineProperty(file, 'webkitRelativePath', { value: 'bundle/score.f64' });
+    // A folder input's File is a snapshot: after the file changes on disk, reading it is refused.
+    const refuse = (): Promise<ArrayBuffer> => Promise.reject(cause);
+    vi.spyOn(file, 'arrayBuffer').mockImplementation(refuse);
+    vi.spyOn(file, 'slice').mockImplementation(() => Object.assign(new Blob(['x']), { arrayBuffer: refuse }));
+    const folder = folderFromFileList([file]);
+    for (const read of [() => folder.readFile('score.f64'), () => folder.readRange('score.f64', 2, 6)]) {
+      const error: unknown = await read().catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(FolderReadError);
+      expect(error).toMatchObject({ path: 'score.f64', cause });
+    }
+  });
+
   it('maps NotFoundError, TypeMismatchError and TypeError to FileNotFoundError', async () => {
     for (const cause of [new DOMException('x', 'NotFoundError'), new DOMException('x', 'TypeMismatchError'), new TypeError('bad name')]) {
       await expect(failing(cause).readFile('manifest.json')).rejects.toBeInstanceOf(FileNotFoundError);
