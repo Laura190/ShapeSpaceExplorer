@@ -58,6 +58,7 @@ export interface MedoidTiming {
 /** The functions the page offers to Playwright. */
 export interface WorkerCheckApi {
   timeMedoid: typeof timeMedoid;
+  cancelMedoid: typeof cancelMedoid;
   measureCancel: typeof measureCancel;
   measureSecondCancel: typeof measureSecondCancel;
   measureStartup: typeof measureStartup;
@@ -240,6 +241,41 @@ export async function timeMedoid(n: number, seed = 1): Promise<MedoidTiming> {
 }
 
 /**
+ * Starts a medoid on `n` points in a worker, cancels it once it has reported progress (so it is in the
+ * middle of its double loop), and times the rejection. Added by B on 2026-12-23 (A's review of #44).
+ *
+ * @param n - Number of points; large enough that the medoid takes seconds.
+ * @returns The error's name, the time from the abort to the rejection, and the progress before it.
+ */
+export async function cancelMedoid(n = 37_818): Promise<{ errorName: string; rejectMs: number; progressAtAbort: number }> {
+  const x = Float64Array.from({ length: n }, (_, k) => Math.sin(k));
+  const y = Float64Array.from({ length: n }, (_, k) => Math.cos(3 * k));
+  const pool = new WorkerPool({ createWorker: createEngineWorker, size: 1, spares: 0 });
+  try {
+    const controller = new AbortController();
+    let progressAtAbort = 0;
+    let t0 = 0;
+    const job = runMedoid(pool, x, y, {
+      signal: controller.signal,
+      onProgress: (fraction) => {
+        if (t0 !== 0) return;
+        progressAtAbort = fraction;
+        t0 = performance.now();
+        controller.abort();
+      },
+    });
+    try {
+      await job;
+      return { errorName: 'none', rejectMs: NaN, progressAtAbort };
+    } catch (error) {
+      return { errorName: (error as Error).name, rejectMs: performance.now() - t0, progressAtAbort };
+    }
+  } finally {
+    pool.terminate();
+  }
+}
+
+/**
  * Sends a Float64Array to a worker by transfer, and checks the sum, the progress reports and that the
  * buffer moved both ways.
  *
@@ -284,7 +320,7 @@ export async function measureStartup(size?: number): Promise<number> {
   }
 }
 
-window.workerCheck = { timeMedoid, measureCancel, measureSecondCancel, measureStartup, checkTransfer, hardwareConcurrency: navigator.hardwareConcurrency };
+window.workerCheck = { timeMedoid, cancelMedoid, measureCancel, measureSecondCancel, measureStartup, checkTransfer, hardwareConcurrency: navigator.hardwareConcurrency };
 
 const button = document.querySelector<HTMLButtonElement>('#run');
 const output = document.querySelector<HTMLElement>('#output');

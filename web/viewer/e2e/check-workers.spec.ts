@@ -35,6 +35,7 @@ interface MedoidTiming {
 }
 interface WorkerCheckApi {
   timeMedoid(n: number, seed?: number): Promise<MedoidTiming>;
+  cancelMedoid(n?: number): Promise<{ errorName: string; rejectMs: number; progressAtAbort: number }>;
   measureCancel(size?: number, spares?: number): Promise<CancelMeasurement>;
   measureSecondCancel(size?: number, spares?: number, delayMs?: number): Promise<SecondCancelMeasurement>;
   checkTransfer(n?: number): Promise<TransferCheck>;
@@ -181,4 +182,15 @@ test('the medoid runs in a worker with progress; timings at 5,000, 20,000 and 37
   await testInfo.attach('medoid timings', { body: JSON.stringify(timings, null, 2), contentType: 'application/json' });
   expect(timings[0].matchesMainThread).toBe(true);
   for (const t of timings) expect(t.progressReports).toBeGreaterThan(1);
+});
+
+// Cancelling a medoid in the middle of its double loop: the worker never yields, so this checks that
+// cancel-by-terminate reaches E6's code end to end (A's review of #44).
+test(`a medoid cancelled mid-loop rejects with AbortError within ${TARGET_MS} ms`, async ({ page }) => {
+  await openCheckPage(page);
+  const result = await page.evaluate(() => (globalThis as unknown as PageScope).workerCheck.cancelMedoid());
+  expect(result.errorName).toBe('AbortError');
+  expect(result.progressAtAbort).toBeGreaterThan(0);
+  expect(result.progressAtAbort).toBeLessThan(1);
+  expect(result.rejectMs).toBeLessThan(TARGET_MS);
 });

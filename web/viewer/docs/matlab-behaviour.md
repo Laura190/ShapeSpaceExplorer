@@ -50,6 +50,7 @@ Read from `UiComponents/guiShapeSlicer.fig` and `guiShapeSlicer.m:90-97`.
 | S17 | **Group averages**: the reference is the **medoid** in `SCORE(:,1:2)`: the shape with the smallest sum of Euclidean distances to all others in the group (`getCenterCoordinate`, a double loop, strict `<`, so the first minimum wins). O(n²). | `SpaceSlicer.m:166`, `:195-210` (G2) | Copies, in a worker with progress (E6). Beyond about 20,000 shapes, a sampled medoid labelled "approximate" is to be agreed with the client at X0 |
 | S18 | An **empty group** leaves `getCenterCoordinate` at `idx = -1`, so `ax(ix)` fails and MATLAB stops with an error. | `:163-168`, `:197` | Changes: an empty group gets no average and a message |
 | S19 | An **empty slice** gives an empty strip entry (`avshapes{i} = []`) and nothing is drawn; an empty square draws an invisible point. | `:479-481`, `:281-283` | Copies: empty cells show nothing |
+| S19a | **Duplicate (x, y) scores in the Interactive Shape Slicer**: `findSelectedIdx` loops over every shape with no `break`, so with two shapes at the same point it keeps the **last** match, and lists that shape twice among the members. *Added 2026-12-23 by Claude (Opus 5.5, `claude-opus-5-5`) as B, from A's review of #44.* | `InteractiveShapeSlicer.m:345-360` | Changes: selection is by index, so each shape is listed once and the medoid's tie goes to the first (S17). Latent: Experiments 1 and 3 have no duplicate pairs, and the golden file records `explorer_lookup_matches = true` for all five sets (asserted in `golden.test.ts`) |
 
 ### 1.5 Averaging and display normalisation — golden
 
@@ -165,7 +166,7 @@ Written by `writeToFile` (`SpaceSlicer.m:342-362`) with `dlmwrite`, line by line
 | Track path in shape space | `cell_indices == AbsIdx`; wrong in Experiment 3 | By track id | T12 |
 | Which entry a (stack, cell) opens | First match; duplicates and merged labels unreachable | Every track listed by id | T5, T6 |
 | Stack menu | 1 … max, including empty numbers | Stacks that have tracks | T4 |
-| Explorer selection | Exact SCORE match (`InteractiveShapeSlicer.m:345-360`) | Indices | plan §2 |
+| Explorer selection | Exact SCORE match (`InteractiveShapeSlicer.m:345-360`); with duplicate points, the last match, listed twice | Indices, each shape once | plan §2, S19a |
 | Empty group | Error | Message, no average | S18 |
 | One-frame track | Slider moves, shows frame 1 | Slider disabled | T17 |
 | Large group medoid | Always exact, O(n²) | Exact, or sampled and labelled "approximate" above about 20,000 shapes, if the client agrees at X0 | S17 |

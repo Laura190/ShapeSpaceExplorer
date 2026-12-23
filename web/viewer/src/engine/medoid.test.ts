@@ -2,10 +2,18 @@
  * Unit tests for the medoid (ticket E6): synthetic sets, ties and edge cases. The golden comparison
  * with MATLAB is in `golden.test.ts`.
  *
+ * Tie-breaking and summation order are tested only here, against `matlabLoop`, a JavaScript copy of
+ * MATLAB's `getCenterCoordinate`. The golden file cannot test them: summing in reverse order, or with
+ * `hypot`, picks the same references there, because its gaps between the best and second-best sums are
+ * 5 to 9 orders of magnitude above rounding (A's review of #44). Recording MATLAB's own choice needs a
+ * golden case with exact ties (a duplicated point, or a square's four corners) if F5 is ever re-run.
+ *
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-22 (ticket E6).
  */
 import { describe, expect, it } from 'vitest';
 import { gatherXY, medoid } from './medoid';
+import { runMedoid, type MedoidPayload } from './medoid-job';
+import type { WorkerPool } from '../workers/pool';
 
 /** `getCenterCoordinate` as MATLAB writes it: the full double loop, strict `<`. */
 function matlabLoop(x: Float64Array, y: Float64Array): { idx: number; cDist: number; sums: number[] } {
@@ -83,5 +91,21 @@ describe('gatherXY', () => {
     const { x, y } = gatherXY(score, 3, [2, 0]);
     expect([...x]).toEqual([100, 1]);
     expect([...y]).toEqual([200, 2]);
+  });
+});
+
+describe('runMedoid', () => {
+  it('copies y when it shares a buffer with x, so the transfer list has no duplicate (A\'s review of #44)', async () => {
+    const sent: { payload: MedoidPayload; transfer: Transferable[] }[] = [];
+    const pool = { run: (job: { payload: MedoidPayload; transfer: Transferable[] }) => (sent.push(job), Promise.resolve(null)) } as unknown as WorkerPool;
+    const both = new Float64Array(8);
+    await runMedoid(pool, both.subarray(0, 4), both.subarray(4, 8));
+    const whole = new Float64Array(4);
+    await runMedoid(pool, whole, whole);
+    for (const { payload, transfer } of sent) {
+      expect(new Set(transfer).size).toBe(transfer.length);
+      expect(payload.x).not.toBe(payload.y);
+    }
+    expect(sent[1].payload.x).toBe(whole.buffer); // x's whole buffer still moves
   });
 });

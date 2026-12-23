@@ -79,10 +79,11 @@ describe('axisDistance and referenceByAxisDistance', () => {
     expect(referenceByAxisDistance([], dx)).toBe(-1);
   });
 
-  it('skips NaN distances and accepts a lone Infinity, as MATLAB min does', () => {
-    const d = Float64Array.of(Number.NaN, 2, Infinity);
+  it('skips NaN distances, accepts a lone Infinity, and takes the first member when all are NaN, as MATLAB min does', () => {
+    const d = Float64Array.of(Number.NaN, 2, Infinity, Number.NaN);
     expect(referenceByAxisDistance([0, 1], d)).toBe(1);
-    expect(referenceByAxisDistance([0], d)).toBe(-1);
+    expect(referenceByAxisDistance([0], d)).toBe(0);
+    expect(referenceByAxisDistance([3, 0], d)).toBe(3); // [~, i] = min([NaN NaN]) gives i = 1
     expect(referenceByAxisDistance([2], d)).toBe(2);
   });
 });

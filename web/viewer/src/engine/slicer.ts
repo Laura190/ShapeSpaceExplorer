@@ -179,7 +179,8 @@ export function gridSquares(xBin: Uint16Array, yBin: Uint16Array, nx: number, ny
  *
  * @param members - Shape indices, in MATLAB's order (ascending).
  * @param distance - Each shape's distance to the axis (from {@link axisDistance}).
- * @returns The reference's shape index, or −1 for no members (or only NaN distances).
+ * @returns The reference's shape index, or −1 for no members. With only NaN distances it is the first
+ * member, as MATLAB's `min` returns index 1 for an all-NaN vector.
  */
 export function referenceByAxisDistance(members: ArrayLike<number>, distance: Float64Array): number {
   let best = Infinity;
@@ -192,5 +193,6 @@ export function referenceByAxisDistance(members: ArrayLike<number>, distance: Fl
       reference = members[k];
     }
   }
-  return reference;
+  // All NaN: MATLAB's [~, i] = min(...) gives i = 1 (A's review of #44).
+  return reference === -1 && members.length > 0 ? members[0] : reference;
 }
