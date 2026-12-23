@@ -25,11 +25,13 @@ one pass and hashed as it is written.
 
 from __future__ import annotations
 
+import glob
 import logging
+import os
 import re
 import shutil
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -308,7 +310,6 @@ def convert(folder: str | Path, out: str | Path, options: Options) -> dict[str, 
     if problems:
         raise BundleError("the bundle fails its checks:\n  " + "\n  ".join(problems))
     write_manifest(tmp, manifest)
-    (tmp / MARKER).unlink()
     _swap_in(tmp, out)
     log.info(
         "wrote %s: %s layers, %.1f MB, in %.0f s",
@@ -339,46 +340,175 @@ def _is_bundle(path: Path) -> bool:
 def _prepare_tmp(out: Path) -> Path:
     """Create ``<out>.tmp`` with an "incomplete" marker, after checking ``out`` may be replaced.
 
+    *Updated 2026-12-23 by Claude (Opus 5.5, ``claude-opus-5-5``) as C, after A's review of CI
+    gap 1:* a ``<out>.old`` bundle with no ``<out>`` beside it is the only copy (a run died
+    between the two renames of :func:`_swap_in`), so it is renamed back to ``<out>``, never
+    deleted. Folders are deleted through a trash folder (:func:`_discard`), and trash left by
+    an earlier run is cleared first.
+
     :param out: the final bundle folder.
     :returns: the temporary folder, empty except for the marker.
     :raises ConvertError: if ``out`` exists and is neither a bundle nor empty, if
         ``<out>.old`` exists and is not a bundle (the swap at the end would fail on it, after
-        the whole conversion; A's review), or if ``<out>.tmp`` exists without the marker (so
-        it is not a converter's leftover).
+        the whole conversion; A's review), if ``<out>.tmp`` exists without the marker (so it
+        is not a converter's leftover), or if a folder that must move cannot.
     """
-    if out.exists() and not (out.is_dir() and (_is_bundle(out) or not any(out.iterdir()))):
-        raise ConvertError(f"{out} exists and is not a bundle; choose another output folder")
+    _clear_trash(out)
     old = out.with_name(out.name + ".old")
     if old.exists() and not (old.is_dir() and _is_bundle(old)):
         raise ConvertError(f"{old} exists and is not a bundle; remove it first")
+    if old.exists() and not out.exists():
+        _retry(lambda: old.rename(out), f"restore {out} from {old.name}")
+        log.warning("restored %s from %s, left by a run that stopped while swapping", out, old)
+    if out.exists() and not (out.is_dir() and (_is_bundle(out) or not any(out.iterdir()))):
+        raise ConvertError(f"{out} exists and is not a bundle; choose another output folder")
+    if old.exists():
+        # A bundle a swap could not delete, beside a newer <out>. Discard it now, not after the
+        # whole conversion: on Windows that fails while another program has a file in it open.
+        _discard(old, out)
+        if old.exists():
+            raise ConvertError(f"cannot clear {old}; close any program using it and try again")
     tmp = out.with_name(out.name + ".tmp")
     if tmp.exists():
         if not (tmp / MARKER).is_file():
             raise ConvertError(f"{tmp} exists and was not left by sse-convert; remove it first")
         log.info("removing %s, left by an earlier run that did not finish", tmp)
-        shutil.rmtree(tmp)
+        _discard(tmp, out)
+        if tmp.exists():
+            raise ConvertError(f"cannot clear {tmp}; close any program using it and try again")
     tmp.mkdir(parents=True)
     (tmp / MARKER).write_text("sse-convert is writing this folder\n")
     return tmp
 
 
+#: Attempts and first wait for a rename or delete that the system refuses (CI gap 1). Windows
+#: refuses while any program, such as an antivirus scan or a browser that opened the bundle,
+#: has a file in the folder open; scans usually let go within a second or two.
+RETRIES = 5
+RETRY_WAIT_S = 0.2
+
+#: Folders being deleted are first renamed ``<out>.trash-<pid>-<n>``, so that a delete that
+#: stops half-way never leaves a damaged ``.old`` or ``.tmp`` behind; only these names are
+#: deleted without a manifest or marker to check.
+TRASH = ".trash-"
+
+
+def _retry(action: Callable[[], object], what: str) -> None:
+    """Run a file-system action, retrying on ``PermissionError`` with a doubling wait.
+
+    Added 2026-12-23 by Claude (Opus 5.5, ``claude-opus-5-5``) as C (CI gap 1). Each retry is
+    logged as a warning, so the user sees why the run paused (about 3 s in all).
+
+    :param action: the action, called with no arguments.
+    :param what: what it does, for the message.
+    :raises ConvertError: if the last attempt is refused too, saying what to close.
+    """
+    wait = RETRY_WAIT_S
+    for attempt in range(RETRIES):
+        try:
+            action()
+            return
+        except PermissionError as exc:
+            if attempt + 1 == RETRIES:
+                raise ConvertError(
+                    f"cannot {what}: {exc}. Another program probably has a file in it open "
+                    "(the viewer in a browser tab, a file browser, an antivirus scan); close it "
+                    "and run sse-convert again"
+                ) from exc
+            log.warning("cannot %s yet (%s); retrying in %.1f s", what, exc, wait)
+            time.sleep(wait)
+            wait *= 2
+
+
+def _discard(path: Path, out: Path) -> None:
+    """Delete a folder by renaming it to a trash name first, then deleting the trash.
+
+    The rename is retried (:func:`_retry`); if it is still refused, the folder is left whole
+    and a warning says so. If the delete stops half-way, the half-deleted folder has a trash
+    name, which the next run clears (:func:`_clear_trash`).
+
+    :param path: the folder, beside ``out``.
+    :param out: the bundle folder, whose name the trash name starts with.
+    """
+    n = 0
+    while (trash := out.with_name(f"{out.name}{TRASH}{os.getpid()}-{n}")).exists():
+        n += 1
+    try:
+        _retry(lambda: path.rename(trash), f"move {path.name} to the trash")
+    except ConvertError as exc:
+        log.warning("%s; %s is left as it is, and a later run deletes it", exc, path.name)
+        return
+    try:
+        _retry(lambda: shutil.rmtree(trash), f"delete {trash.name}")
+    except ConvertError as exc:
+        log.warning("%s; a later run deletes it", exc)
+
+
+def _clear_trash(out: Path) -> None:
+    """Delete trash folders an earlier run left beside ``out``; failures are only logged.
+
+    :param out: the bundle folder.
+    """
+    if not out.parent.is_dir():
+        return
+    for trash in out.parent.glob(f"{glob.escape(out.name)}{TRASH}*"):
+        if trash.is_dir():
+            try:
+                shutil.rmtree(trash)
+            except OSError as exc:
+                log.warning("cannot delete %s yet (%s)", trash, exc)
+
+
 def _swap_in(tmp: Path, out: Path) -> None:
-    """Replace ``out`` with ``tmp`` by two renames, then delete the old bundle.
+    """Replace ``out`` with ``tmp`` by two renames, then discard the old bundle.
 
     Readers see either the old bundle or the new one, except for the moment between the two
     renames, when ``out`` is absent.
 
-    :param tmp: the finished bundle.
+    *Updated 2026-12-23 by Claude (Opus 5.5, ``claude-opus-5-5``) as C (CI gap 1, then A's
+    review):* each step retries while the system refuses it (:func:`_retry`), as Windows does
+    when a file inside is open.
+
+    - If ``out`` cannot be moved aside, nothing has changed, and ``tmp`` keeps its
+      "incomplete" marker, so the next run clears it.
+    - If ``tmp`` cannot be moved in, the old bundle is put back. If even that is refused, the
+      error says where the old bundle is, and the next run puts it back
+      (:func:`_prepare_tmp`).
+    - The marker is removed only once the new bundle is in place.
+    - The old bundle is discarded through the trash (:func:`_discard`); if that is refused,
+      it stays whole as ``<out>.old`` and the next run discards it.
+
+    :param tmp: the finished bundle, with the marker.
     :param out: the folder to replace.
+    :raises ConvertError: if ``out`` cannot be moved aside or ``tmp`` cannot be moved in.
     """
     old = out.with_name(out.name + ".old")
-    if old.exists() and _is_bundle(old):
-        shutil.rmtree(old)
-    if out.exists():
-        out.rename(old)
-    tmp.rename(out)
     if old.exists():
-        shutil.rmtree(old)
+        _discard(old, out)
+    if old.exists():
+        raise ConvertError(f"cannot clear {old}; close any program using it and try again")
+    moved = out.exists()
+    if moved:
+        _retry(lambda: out.rename(old), f"move {out} aside to {old.name}")
+    try:
+        _retry(lambda: tmp.rename(out), f"rename {tmp.name} to {out.name}")
+    except ConvertError as exc:
+        if moved:
+            try:
+                _retry(lambda: old.rename(out), f"put {old.name} back as {out.name}")
+            except ConvertError as back:
+                raise ConvertError(
+                    f"{exc}\nThe previous bundle is in {old} and could not be put back "
+                    f"({back}); the next run of sse-convert restores it, or rename it to "
+                    f"{out.name} yourself"
+                ) from exc
+        raise
+    try:
+        _retry(lambda: (out / MARKER).unlink(), f"remove {MARKER} from {out}")
+    except ConvertError as exc:
+        log.warning("%s; delete that file yourself (the viewer reports it as unlisted)", exc)
+    if moved:
+        _discard(old, out)
 
 
 def _folder_bytes(path: Path) -> int:
