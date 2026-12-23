@@ -40,3 +40,31 @@
   - each refusal, the CLI default and named file, a clash with `--group`, and the stack warnings;
   - **real data**: the client's file gives exactly `EXPERIMENT1_GROUPS`; converting Experiment 1 with `--groups-mat` (layers points and groups, `--skip-med`) and with `--experiment1-groups` gives the same `groups.json`, with no WARNING (15 s for both). Skipped without the data folder (`SSE_DATA`, `SSE_EXPERIMENT1`).
 - Local run, Python 3.12, with the data present: **234 passed, 3 skipped** (the Windows lock tests). ruff clean.
+
+### P1 groundwork (branch `c7-pipx`, stacked on `c6-groups-mat`)
+- **`pipx install` works on Linux.** pipx 1.22.0 (through `uvx`), Python 3.12:
+  - from the local folder: 3.5 s;
+  - from `git+https://github.com/Laura190/ShapeSpaceExplorer#subdirectory=web/converter` (that is `master`): 15 s;
+  - `sse-convert --version` gives `sse-convert 0.1.0` both times.
+  The installs went into `/tmp/claude-1001/px*`, not the user's `~/.local`.
+- **Finding: pipx 1.22 refuses group-writable folders.** It checks every folder above its home. It accepts group write only if it can prove the group is the user's alone, and it can't when accounts come from a directory service. On the development machine, `/etc/nsswitch.conf` has `compat systemd sss`, the umask is 002, and `~/.local` is `rwxrwxr-x`. pipx's own check (`changeable_by_others`) names `~/.local` for the default `~/.local/share/pipx`. So a plain `pipx install` here would be refused. **I did not change the user's folders.** The fix (`chmod g-w ~/.local ~/.local/bin`) is in the guide outline, and the problem is in the plan's P1 row.
+- **Finding: `pipx install --force .` does not reinstall while the version is unchanged** (pip says it is already satisfied), so it kept running the old code. Use uninstall and install, or `pipx reinstall`. Noted for P1's versioning.
+- **Finding: `pipx install .` leaves `web/converter/build/`** (setuptools). Added `build/` to `.gitignore`; nothing tracked is under a `build/` folder.
+- **Plain messages for the common mistakes.** Before, `inspect` and `model` gave a traceback for a wrong folder, and `convert` gave a bare `[Errno 2] …` line. Now:
+  - `check_analysis_folder` (`inspection.py`) runs before anything is created. It reports "no such folder", "is a file, not an analysis folder (give the folder that holds it)", "is missing X (needed: …)" or "is not a ShapeSpaceExplorer analysis folder".
+  - `main()` turns `OSError` into one sentence (`describe_os_error`): disk full (ENOSPC/EDQUOT), permission denied (EACCES/EPERM), read-only disk (EROFS), not found. Ctrl-C prints "Stopped." and returns 130. Other exceptions are bugs and keep their traceback.
+  - **Writer:** a run that stops before the swap now removes its own `<out>.tmp`, on any exception including Ctrl-C. Before, it stayed until the next run. On a full disk, that frees the space again.
+- **Tests** (`tests/test_cli_errors.py`, 24 with the three format mixes):
+  - each message;
+  - a real permission test (POSIX, not root);
+  - disk full and Ctrl-C simulated in the first layer: the old bundle is unchanged, and no `.tmp` or trash is left;
+  - a first run that fails leaves nothing;
+  - a bug keeps its traceback.
+  A real full disk needs a small file system (root), so it is simulated.
+- **CI** (`python` job, the three 3.12 jobs):
+  - `pipx install --python <setup-python's python> .`, so the installed environment gets pyproject's minimums from PyPI, not the pins;
+  - then the installed `sse-convert`, by its full path (the dev environment has one on PATH too): `--version`; a conversion of `tests/make_synthetic_folder.py`'s folder with its `groups.mat` (`--groups-mat`); `check`; and one mistake, which must exit 1 with "no such folder" and no traceback.
+  The step's script ran locally against a pipx install of this branch and passed. Not yet run on GitHub: Windows (`cygpath` for the pipx bin folder) and macOS are untested until the PR runs.
+- **Guide outline:** `web/converter/docs/guide-outline.md`, headings and notes for P3, including the pipx and `--force` findings.
+- **Plan:** P1's row says what was done, that groups come from `--groups-mat` or `--group` (no `groups.yaml`), and the two open points.
+- Local run, Python 3.12, data present: **258 passed, 3 skipped** (Windows lock tests). ruff clean.

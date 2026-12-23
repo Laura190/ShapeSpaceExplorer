@@ -11,6 +11,7 @@ cross-file checks (C3, updated 2026-12-22).
 from __future__ import annotations
 
 import argparse
+import errno
 import json
 import logging
 import sys
@@ -20,7 +21,14 @@ from pathlib import Path
 from . import __version__
 from .bundle import BundleError, check_bundle
 from .groupsfile import GROUPS_FILE, read_groups_mat
-from .inspection import inspect_folder, peak_rss_mb, print_report, write_json
+from .inspection import (
+    FolderError,
+    check_analysis_folder,
+    inspect_folder,
+    peak_rss_mb,
+    print_report,
+    write_json,
+)
 from .model import EXPERIMENT1_GROUPS, Group, ModelError, build_model
 from .writer import LAYERS, ConvertError, Options, convert
 
@@ -107,7 +115,7 @@ def _run_convert(args: argparse.Namespace) -> int:
             subset_tracks=None if args.subset_tracks is None else read_ids(args.subset_tracks),
         )
         convert(args.folder, args.out, options)
-    except (ConvertError, BundleError, ModelError, ValueError, OSError) as exc:
+    except (ConvertError, BundleError, ModelError, ValueError) as exc:
         print(f"ERROR {exc}")
         return 1
     return 0
@@ -157,6 +165,7 @@ def _run_model(args: argparse.Namespace) -> int:
     :returns: 0 on success, 1 when the files do not fit together.
     """
     try:
+        check_analysis_folder(args.folder)
         groups = _groups(args)
         model = build_model(
             args.folder, check_contours=not args.skip_contours, check_med=not args.skip_med
@@ -217,7 +226,53 @@ def _add_group_options(parser: argparse.ArgumentParser) -> None:
     )
 
 
+def describe_os_error(exc: OSError) -> str:
+    """Say in plain words what a refused file operation means for the user.
+
+    Added 2026-12-23 by Claude (Opus 5.5, ``claude-opus-5-5``) as C (week 4, P1 groundwork).
+
+    :param exc: the error, as raised by the system (or by h5py, which keeps ``errno``).
+    :returns: one sentence, naming the file when the error does.
+    """
+    where = f" ({exc.filename})" if exc.filename else ""
+    if exc.errno in (errno.ENOSPC, getattr(errno, "EDQUOT", errno.ENOSPC)):
+        return (
+            f"the disk is full{where}. The unfinished bundle was removed; free some space, or "
+            "write the bundle to another disk, and run again"
+        )
+    if exc.errno in (errno.EACCES, errno.EPERM):
+        return (
+            f"permission denied{where}. Choose an output folder you can write to, and check "
+            "that you can read the analysis folder"
+        )
+    if exc.errno == errno.EROFS:
+        return f"the disk is read-only{where}. Choose an output folder on another disk"
+    if exc.errno == errno.ENOENT:
+        return f"no such file or folder{where}"
+    return str(exc)
+
+
 def main(argv: list[str] | None = None) -> int:
+    """Run ``sse-convert``.
+
+    Updated 2026-12-23 by Claude (Opus 5.5, ``claude-opus-5-5``) as C (week 4, P1 groundwork):
+    a refused file operation and Ctrl-C give one line, not a traceback. Other errors are bugs
+    and keep their traceback, so that they can be reported.
+
+    :param argv: the arguments, without the program name; ``sys.argv[1:]`` by default.
+    :returns: the exit code: 0 success, 1 refused or failed, 2 bad usage, 130 stopped.
+    """
+    try:
+        return _main(argv)
+    except KeyboardInterrupt:
+        print("Stopped.")
+        return 130
+    except OSError as exc:
+        print(f"ERROR {describe_os_error(exc)}")
+        return 1
+
+
+def _main(argv: list[str] | None) -> int:
     parser = argparse.ArgumentParser(prog="sse-convert", description=__doc__.splitlines()[0])
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -288,9 +343,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "check":
         return _run_check(args)
     if args.command == "inspect":
-        report = inspect_folder(
-            args.folder, compare_med=not args.skip_med, classify_morph=not args.skip_morph
-        )
+        try:
+            report = inspect_folder(
+                args.folder, compare_med=not args.skip_med, classify_morph=not args.skip_morph
+            )
+        except FolderError as exc:
+            print(f"ERROR {exc}")
+            return 1
         print_report(report)
         if args.json:
             write_json(report, args.json)

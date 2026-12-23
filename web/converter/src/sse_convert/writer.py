@@ -52,7 +52,7 @@ from .bundle import (
     write_manifest,
 )
 from .hilbert import hilbert_order
-from .inspection import peak_rss_mb
+from .inspection import check_analysis_folder, peak_rss_mb
 from .model import Group, Model, build_model
 from .poly2mask import track_centres
 from .readers import (
@@ -234,87 +234,96 @@ def convert(folder: str | Path, out: str | Path, options: Options) -> dict[str, 
     """
     options.validate()
     folder, out = Path(folder), Path(out)
+    check_analysis_folder(folder)
     layers = {"points", *options.layers}
     tmp = _prepare_tmp(out)
 
-    t0 = time.perf_counter()
-    with _Stage("model"):
-        full = build_model(
-            folder, check_contours=options.check_contours, check_med=options.check_med
-        )
-        if options.subset_tracks is None:
-            model, keep = full, None
-        else:
-            model, keep = full.subset(options.subset_tracks)
-            log.info(
-                "subset: %d of %d tracks, %d of %d shapes",
-                len(model.tracks),
-                len(full.tracks),
-                model.n_shapes,
-                full.n_shapes,
+    # A run that stops before the swap removes its own <out>.tmp (also on Ctrl-C, and when
+    # the disk is full, which frees the space again). Added 2026-12-23 by Claude (Opus 5.5,
+    # ``claude-opus-5-5``) as C (week 4, P1 groundwork); it used to stay until the next run.
+    try:
+        t0 = time.perf_counter()
+        with _Stage("model"):
+            full = build_model(
+                folder, check_contours=options.check_contours, check_med=options.check_med
             )
-    files = FileWriter(tmp)
-    manifest_layers: dict[str, Any] = {}
-    counts: dict[str, int] = {"shapes": model.n_shapes}
+            if options.subset_tracks is None:
+                model, keep = full, None
+            else:
+                model, keep = full.subset(options.subset_tracks)
+                log.info(
+                    "subset: %d of %d tracks, %d of %d shapes",
+                    len(model.tracks),
+                    len(full.tracks),
+                    model.n_shapes,
+                    full.n_shapes,
+                )
+        files = FileWriter(tmp)
+        manifest_layers: dict[str, Any] = {}
+        counts: dict[str, int] = {"shapes": model.n_shapes}
 
-    with _Stage("points"):
-        score, points = _write_points(folder, model, files, keep)
-        counts["stacks"] = int(np.unique(model.stack).size)
-        manifest_layers["points"] = {"score_dims": int(score.shape[1]), "files": points}
+        with _Stage("points"):
+            score, points = _write_points(folder, model, files, keep)
+            counts["stacks"] = int(np.unique(model.stack).size)
+            manifest_layers["points"] = {"score_dims": int(score.shape[1]), "files": points}
 
-    skipped_fields: list[str] = []
-    if "features" in layers:
-        with _Stage("features"):
-            items, skipped_fields = _write_features(folder, files, keep)
-            manifest_layers["features"] = {"items": items}
+        skipped_fields: list[str] = []
+        if "features" in layers:
+            with _Stage("features"):
+                items, skipped_fields = _write_features(folder, files, keep)
+                manifest_layers["features"] = {"items": items}
 
-    if "groups" in layers and options.groups:
-        with _Stage("groups"):
-            groups = [{"name": g.name, "stacks": g.stacks} for g in options.groups]
-            manifest_layers["groups"] = {"file": files.json("groups.json", {"groups": groups})}
-            for g, n in model.group_counts(options.groups).items():
-                log.info("group %s: %d shapes", g, n)
-            _warn_missing_stacks(options.groups, full)
+        if "groups" in layers and options.groups:
+            with _Stage("groups"):
+                groups = [{"name": g.name, "stacks": g.stacks} for g in options.groups]
+                manifest_layers["groups"] = {"file": files.json("groups.json", {"groups": groups})}
+                for g, n in model.group_counts(options.groups).items():
+                    log.info("group %s: %d shapes", g, n)
+                _warn_missing_stacks(options.groups, full)
 
-    if "shapes" in layers:
-        with _Stage("shapes"):
-            manifest_layers["shapes"] = _write_shapes(
-                folder, score, options.chunk_size, files, keep=keep
-            )
-            points["chunk"], points["slot"] = manifest_layers["shapes"].pop("_columns")
-            counts["chunks"] = len(manifest_layers["shapes"]["chunks"])
+        if "shapes" in layers:
+            with _Stage("shapes"):
+                manifest_layers["shapes"] = _write_shapes(
+                    folder, score, options.chunk_size, files, keep=keep
+                )
+                points["chunk"], points["slot"] = manifest_layers["shapes"].pop("_columns")
+                counts["chunks"] = len(manifest_layers["shapes"]["chunks"])
 
-    if "tracks" in layers:
-        with _Stage("tracks"):
-            manifest_layers["tracks"] = _write_tracks(folder, full, model, files)
-            points["track"] = files.array("points/track.u32", model.track, "u32", "track id")
-            points["frame"] = files.array("points/frame.u16", model.frame, "u16", "frame")
-            counts["tracks"] = len(model.tracks)
+        if "tracks" in layers:
+            with _Stage("tracks"):
+                manifest_layers["tracks"] = _write_tracks(folder, full, model, files)
+                points["track"] = files.array("points/track.u32", model.track, "u32", "track id")
+                points["frame"] = files.array("points/frame.u16", model.frame, "u16", "frame")
+                counts["tracks"] = len(model.tracks)
 
-    manifest = {
-        "format": FORMAT,
-        "format_version": FORMAT_VERSION,
-        "dataset": options.dataset,
-        "created": options.created
-        or datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
-        "converter": {
-            "name": "sse-convert",
-            "version": __version__,
-            "options": _recorded_options(options, layers),
-            "source_files": _source_files(folder, options),
-            "dropped_entries": [{"entry": e.index, "stack": e.stack} for e in model.dropped],
-            **({"skipped_fields": skipped_fields} if skipped_fields else {}),
-        },
-        "counts": counts,
-        **({"calibration": options.calibration} if options.calibration else {}),
-        "layers": manifest_layers,
-    }
+        manifest = {
+            "format": FORMAT,
+            "format_version": FORMAT_VERSION,
+            "dataset": options.dataset,
+            "created": options.created
+            or datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
+            "converter": {
+                "name": "sse-convert",
+                "version": __version__,
+                "options": _recorded_options(options, layers),
+                "source_files": _source_files(folder, options),
+                "dropped_entries": [{"entry": e.index, "stack": e.stack} for e in model.dropped],
+                **({"skipped_fields": skipped_fields} if skipped_fields else {}),
+            },
+            "counts": counts,
+            **({"calibration": options.calibration} if options.calibration else {}),
+            "layers": manifest_layers,
+        }
 
-    with _Stage("checks (BUNDLE_FORMAT §11)"):
-        problems = check_bundle(tmp, manifest, verify_hashes=False)
-    if problems:
-        raise BundleError("the bundle fails its checks:\n  " + "\n  ".join(problems))
-    write_manifest(tmp, manifest)
+        with _Stage("checks (BUNDLE_FORMAT §11)"):
+            problems = check_bundle(tmp, manifest, verify_hashes=False)
+        if problems:
+            raise BundleError("the bundle fails its checks:\n  " + "\n  ".join(problems))
+        write_manifest(tmp, manifest)
+    except BaseException:
+        log.info("removing %s: the conversion did not finish", tmp.name)
+        _discard(tmp, out)
+        raise
     _swap_in(tmp, out)
     log.info(
         "wrote %s: %s layers, %.1f MB, in %.0f s",
