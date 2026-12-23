@@ -26,6 +26,24 @@
 - **CI gap 4 (`1f14263`, branch `ci-dependabot`):** `.github/dependabot.yml` for actions, npm (`web/viewer`), pip (`web/converter`) weekly and bundler (`docs`) monthly. Each is grouped (majors in their own group) to keep it to about one PR per ecosystem per week. Merge after `ci-docs-build`: `master`'s broken Gemfile pin would make the bundler update fail.
 - **X0 paper drafted:** `briefs/week-03/X0-decisions.md`, with C4's numbers. B's read times are still to come (B's day 3).
 
+### Day 2: E1 and the start of E4
+
+- **E1 (`f2f1bb1`, branch `e1-datasource`):** `src/data/source.ts` (the `DataSource` interface, `LocalDirSource` on B's `LocalFolder`, `openLocalBundle`) and `src/data/fs-source.node.ts` (`FsSource`; `*.node.ts` is left out of the browser tsconfig). `readPoints` reads through a source. The app now offers the folder picker button where `showDirectoryPicker` exists, the folder input, and dropping a folder on the page; a new open aborts the read in progress.
+  - **Interface without a listing:** the manifest says which files exist, and a hosted bundle (Phase 2b) cannot be listed. `size()` comes from the listing for local folders and `stat` for Node.
+  - **Done when:** `source.test.ts` runs one 11-test suite on `FsSource` and on `LocalDirSource` opened each of the three ways in (fakes of the handle and entry objects built from a generated bundle). 120 unit tests pass; lint and typecheck clean. Playwright in Chromium: 2 new tests pass, and Experiment 3 opens in 43 ms, drawn in 277 ms, no requests. Firefox and WebKit run in CI (not installed here: about 1 GB).
+  - **Two bugs found by the shared suite and fixed:** `LocalDirSource.size` threw instead of rejecting on an aborted signal (mine); and in B's `local-folder.ts`, a caller's own abort reason was wrapped in a `FolderReadError` for directory handles and dropped entries, against the module's documented behaviour. **B:** please look at the fix in `asNotFound` when reviewing E1.
+- **E4 numpy reference (`f164cb1`, branch `e4-bam`):** `web/converter/scripts/bam_reference.py`, with the MATLAB-semantics checklist in its docstring.
+
+  | Golden set (Experiment 1) | n | Float64 reference vs MATLAB | Float32 outlines vs MATLAB | Shifts changed by Float32 | Smallest \|Xcorr\| gap |
+  |---|---:|---:|---:|---:|---:|
+  | first_50 | 50 | 4.3e-16 | 9.6e-9 | 0 | 8.4e-7 |
+  | stack_1 | 68 | 5.4e-16 | 7.5e-9 | 0 | 6.6e-6 |
+  | random_500_seed_42 | 500 | 2.2e-15 | 3.2e-9 | 0 | 6.9e-7 |
+  | siKif1C_stacks_1_45 | 5,009 | 4.7e-15 | 8.4e-10 | 0 | 1.4e-8 |
+  | all | 7,845 | 6.5e-15 | 1.3e-9 | 0 | 1.1e-8 |
+
+  Errors are max pointwise |difference| / max |MATLAB average| (the §7.2 measure; gate 1e-5). The reference runs the full set in about 0.5 s in numpy. **Next:** the TypeScript radix-2 FFT, BAM and `shapemean`, tested against this script's `--vectors` output to 1e-12.
+
 ### Problems met
 
 - **I switched the shared main checkout's branch under another session.** C's session had switched it to `c4-size-report` a minute before; `git switch master` moved C's three uncommitted converter files onto my branch. Found when they showed in `git status`, and switched back with the files intact. From now on, A works in its own worktree (`.claude/worktrees/a-week3`).
@@ -33,7 +51,7 @@
 
 ## For the project owner
 
-1. **Push** `ci-docs-build`, `h1-pages` and `ci-dependabot`, and open PRs in that order (`h1-pages` contains `ci-docs-build`'s commit). Also push `a-week3-docs` (this log, the X0 paper and the plan's §9.1).
+1. **Push** `ci-docs-build`, `h1-pages` and `ci-dependabot`, and open PRs in that order (`h1-pages` contains `ci-docs-build`'s commit). Also push `e1-datasource` (E1, `Closes` nothing yet: E1 has no issue), `e4-bam` (E4 reference) and `a-week3-docs` (this log, the X0 paper and the plan's §9.1).
 2. **Pages:** Settings → Pages → Build and deployment → Source: **GitHub Actions**. Then run the Pages workflow by hand from `h1-pages` before merging, or merge and let it run. The site is then at `https://laura190.github.io/ShapeSpaceExplorer/`, with the viewer at `.../viewer/`.
 3. **Branch protection on `master`:** require the CI checks to pass before merging, and require branches to be up to date. That includes the new `Docs site (Jekyll build)` check once it has run once (review problem 1).
 4. **Dependabot security updates:** Settings → Code security → turn on Dependabot alerts and security updates. Version updates need only the file.
