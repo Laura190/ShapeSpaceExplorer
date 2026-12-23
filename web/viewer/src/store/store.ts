@@ -123,9 +123,15 @@ export const groupPalette = computed(() => [...groupColours(groups.value.groups)
  * The points' colouring when colouring by group (category = the last group listing the shape's stack,
  * as MATLAB paints; "no group" last), or `null` for the scatter's own stack colours.
  */
+/**
+ * What the points are coloured by, alone: a computed string, so {@link pointColouring} is rebuilt only
+ * when it changes, not when another setting does. *Added 2026-12-23 by Claude (Opus 5.5,
+ * claude-opus-5-5) as A, review of #87.*
+ */
+const colourKind = computed(() => settings.value.colourBy.kind);
 export const pointColouring = computed(() => {
   const b = ready.value;
-  if (b === null || settings.value.colourBy.kind !== 'group') return null;
+  if (b === null || colourKind.value !== 'group') return null;
   return groupCategories(b.points.stack, groups.value.groups);
 });
 

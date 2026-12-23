@@ -14,6 +14,8 @@
  * again; the selection is linked to the store (`selected`, `onSelect`): shift-drag draws a lasso.
  * Updated 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5), working as B (ticket U6): `colouring`
  * recolours the points (by group) without rebuilding the plot, so the camera and selection stay.
+ * Updated 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5) as A, review of #87: a colouring that
+ * changes while the first draw is still running is drawn when it finishes, not lost.
  */
 import { useEffect, useRef } from 'preact/hooks';
 import createScatterplot from 'regl-scatterplot';
@@ -60,6 +62,22 @@ export function Scatter({ points, onDrawn, onError, onPlot, drawing = VIEWER_DRA
   colouringRef.current = colouring;
   /** The positions drawn, kept for recolouring. */
   const xyRef = useRef<{ x: Float32Array; y: Float32Array } | null>(null);
+  /** The colouring last drawn (`undefined`: by stack). */
+  const drawnColouringRef = useRef<Colouring | undefined>(undefined);
+
+  /** Draws the same points with the current colouring, then shows the selection again. */
+  const recolour = (p: Scatterplot): void => {
+    const xy = xyRef.current;
+    if (xy === null) return;
+    const wanted = colouringRef.current;
+    drawnColouringRef.current = wanted;
+    const { category, colours } = wanted ?? stackColours(points.stack);
+    void p.set({ pointColor: colours });
+    p.draw({ x: xy.x, y: xy.y, valueA: category }, { zDataType: 'categorical' }).then(
+      () => showSelection(p, selectedRef.current),
+      (e: unknown) => onError?.(`Drawing failed: ${String(e)}`),
+    );
+  };
 
   useEffect(() => {
     const container = box.current!;
@@ -76,6 +94,7 @@ export function Scatter({ points, onDrawn, onError, onPlot, drawing = VIEWER_DRA
       const shown = () => container.clientWidth > 0 && container.clientHeight > 0;
       const { x, y } = normalisePositions(points.score, points.n, points.dims);
       xyRef.current = { x, y };
+      drawnColouringRef.current = colouringRef.current;
       const { category, colours } = colouringRef.current ?? stackColours(points.stack);
       plot = createScatterplot({
         canvas: canvas.current!,
@@ -93,6 +112,8 @@ export function Scatter({ points, onDrawn, onError, onPlot, drawing = VIEWER_DRA
         () => {
           if (cancelled) return;
           plotRef.current = p;
+          // The colouring changed while this draw ran (the effect below had no plot yet): draw it now.
+          if (colouringRef.current !== drawnColouringRef.current) recolour(p);
           showSelection(p, selectedRef.current);
           onDrawn?.(performance.now() - started);
           onPlot?.(p);
@@ -129,14 +150,7 @@ export function Scatter({ points, onDrawn, onError, onPlot, drawing = VIEWER_DRA
   // New colours (group edits, colour-by): redraw the same points, keeping the camera and selection.
   useEffect(() => {
     const p = plotRef.current;
-    const xy = xyRef.current;
-    if (p === null || xy === null) return;
-    const { category, colours } = colouring ?? stackColours(points.stack);
-    void p.set({ pointColor: colours });
-    p.draw({ x: xy.x, y: xy.y, valueA: category }, { zDataType: 'categorical' }).then(
-      () => showSelection(p, selectedRef.current),
-      (e: unknown) => onError?.(`Drawing failed: ${String(e)}`),
-    );
+    if (p !== null && colouring !== drawnColouringRef.current) recolour(p);
   }, [colouring]);
 
   // A new selection from the store (another tab, a cleared bundle): show it without an event back.
@@ -145,7 +159,7 @@ export function Scatter({ points, onDrawn, onError, onPlot, drawing = VIEWER_DRA
   }, [selected]);
 
   return (
-    <div ref={box} class="scatter" aria-label="Shape space scatter plot, dimensions 1 and 2, coloured by stack">
+    <div ref={box} class="scatter" aria-label={`Shape space scatter plot, dimensions 1 and 2, coloured by ${colouring === undefined ? 'stack' : 'group'}`}>
       <canvas ref={canvas} />
     </div>
   );

@@ -234,5 +234,7 @@ function download(name: string, text: string): void {
   a.href = url;
   a.download = name;
   a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  // Not at once: Safari and older Firefox can cancel a download whose URL is revoked straight after the
+  // click (A's review of #87).
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }

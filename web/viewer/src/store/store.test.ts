@@ -34,6 +34,7 @@ import {
   setFilters,
   setGroups,
   setTab,
+  updateSettings,
   settings,
   tabProblems,
   viewNote,
@@ -184,6 +185,20 @@ describe('groups: apply, save, forget, and the colours', () => {
     expect(Array.from(colouring.category).every((c, i) => c === (stack[i] <= 45 ? 0 : 1))).toBe(true);
     setColourBy({ kind: 'stack' });
     expect(pointColouring.value).toBeNull();
+  });
+
+  // Added 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5) as A, review of #87: a new object makes the
+  // scatter redraw every point, so it must not change when another setting does (U2 writes the camera
+  // to the settings while panning).
+  it('keeps the same point colouring when an unrelated setting changes', async () => {
+    await openFolder(await fixtureFolder(), environment());
+    const before = pointColouring.value;
+    expect(before).not.toBeNull();
+    setTab('slicer');
+    updateSettings((s) => ({ ...s, slicer: { xSlices: 7, ySlices: 3 } }));
+    expect(pointColouring.value).toBe(before);
+    applyGroups([{ name: 'early', stacks: [1, 2, 3] }]);
+    expect(pointColouring.value).not.toBe(before); // new groups do recolour
   });
 
   it('applies for the visit, saves for the dataset, and forgets back to the bundle\'s groups', async () => {
