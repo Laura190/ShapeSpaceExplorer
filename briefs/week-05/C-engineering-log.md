@@ -142,3 +142,8 @@
   - **(c) No extra failure for index sets:** golden `n` is `numel(idx)` by construction. For groups, put "n ours/golden" in the detail.
 - **Bug found:** when `stored_fields_in_file` is false, `export_golden.m` writes `stored_* = []`. `fft.matlab_stored` then calls `complexArray(undefined, undefined)` and throws, which would stop the harness on Experiment 3 or any folder where `BAM_DM_frame` never ran. Experiment 1 has the fields, so it doesn't show yet. Asked A to skip that case with a reason, widen the types, and add a test.
 - **Verdict:** fine to go to the project owner once the stored-fields fix is in, preferably with the stacks check. No re-review needed unless more changes.
+- **A's fixes (`630e96f`) checked and approved, by message.**
+  - The missing-stored-fields skip triggers on `stored_fields_in_file === false`, or on `[]` values, so older golden files are covered too.
+  - The group stacks are compared as sets, with a clear message.
+  - The details say "largest component", and the groups give "N (golden N)".
+  - A reports Experiment 1 at 36 passed, 0 skipped; the fixture at 30 passed, 6 skipped; and 355 unit tests passing.
