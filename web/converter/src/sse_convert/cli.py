@@ -19,7 +19,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from . import __version__
-from .bundle import BundleError, check_bundle
+from .bundle import BundleError, check_bundle, check_groups
 from .groupsfile import GROUPS_FILE, read_groups_mat
 from .inspection import (
     FolderError,
@@ -62,6 +62,7 @@ def _groups(args: argparse.Namespace) -> list[Group]:
     :param args: parsed arguments.
     :returns: the groups, in the order given.
     :raises sse_convert.groupsfile.GroupsFileError: if the ``groups.mat`` cannot be used.
+    :raises ValueError: if the groups together repeat a name or share a stack.
     """
     groups = []
     if args.groups_mat is not None:
@@ -69,6 +70,12 @@ def _groups(args: argparse.Namespace) -> list[Group]:
     groups += [Group.parse(spec) for spec in args.group]
     if args.experiment1_groups:
         groups += list(EXPERIMENT1_GROUPS)
+    # The combined groups are checked here, for `model` as well as `convert` (Copilot's review
+    # of #71: `model` keyed its counts by name, so a repeated name silently replaced a count).
+    problems = check_groups([{"name": g.name, "stacks": g.stacks} for g in groups])
+    if problems:
+        more = f"; and {len(problems) - 3} more" if len(problems) > 3 else ""
+        raise ValueError("the groups conflict: " + "; ".join(problems[:3]) + more)
     return groups
 
 
@@ -339,7 +346,16 @@ def _main(argv: list[str] | None) -> int:
     k.add_argument("bundle", help="bundle folder (with manifest.json)")
     k.add_argument("--no-hashes", action="store_true", help="skip recomputing sha256")
 
-    args = parser.parse_args(argv)
+    try:
+        args = parser.parse_args(argv)
+    except SystemExit:
+        given = sys.argv[1:] if argv is None else argv
+        if "--groups-mat" in given:  # it took the next word as FILE (A's review of #71)
+            print(
+                "note: put --groups-mat after the folders, or write --groups-mat=FILE",
+                file=sys.stderr,
+            )
+        raise
     if args.command == "check":
         return _run_check(args)
     if args.command == "inspect":

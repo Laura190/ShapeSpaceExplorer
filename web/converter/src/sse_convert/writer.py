@@ -190,8 +190,11 @@ class Options:
             raise ConvertError(f"chunk size {self.chunk_size}: must be 1 to 65,535")
         # Names are compared without surrounding spaces, as the viewer does (U6).
         names = [g.name.strip() for g in self.groups]
-        if len(set(names)) != len(names) or not all(names):
-            raise ConvertError(f"group names must be non-empty and different: {names}")
+        if not all(names):
+            raise ConvertError("a group has an empty name")
+        repeated = sorted({n for n in names if names.count(n) > 1})
+        if repeated:
+            raise ConvertError(f"group names repeat: {', '.join(map(repr, repeated))}")
         overlap = check_groups([{"name": g.name, "stacks": g.stacks} for g in self.groups])
         if overlap:
             raise ConvertError("groups overlap: " + "; ".join(overlap))
@@ -572,7 +575,10 @@ def _warn_missing_stacks(groups: list[Group], model: Model) -> None:
     :param model: the whole folder's model (not a subset), so a subset does not warn.
     """
     present = set(np.unique(model.stack).tolist())
-    top = max(present, default=0)
+    # The largest stack the folder knows, including entries dropped because they have no frames
+    # (Copilot's review of #71): a group listing such a stack gets INFO, not a false warning.
+    known = present | {e.stack for e in model.dropped if e.stack is not None}
+    top = max(known, default=0)
     for g in groups:
         missing = [s for s in g.stacks if s not in present]
         beyond = [s for s in missing if s > top]

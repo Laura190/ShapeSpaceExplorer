@@ -280,7 +280,7 @@ def test_check_groups_accepts_distinct_names_and_one_owner_per_stack():
 @pytest.mark.parametrize("names", [("a", " a"), ("a", "")])
 def test_refuses_repeated_or_empty_group_names(synthetic, tmp_path, names):
     groups = [Group(names[0], [1]), Group(names[1], [2])]
-    with pytest.raises(ConvertError, match="group names must be non-empty and different"):
+    with pytest.raises(ConvertError, match=r"group names repeat: 'a'|a group has an empty name"):
         convert(synthetic.folder, tmp_path / "b", options(groups=groups))
 
 
@@ -444,7 +444,7 @@ def test_cli_convert_reports_refusals(synthetic, tmp_path, capsys):
         ]
     )
     assert code == 1
-    assert "ERROR groups overlap: stack 2" in capsys.readouterr().out
+    assert "ERROR the groups conflict: stack 2 is in groups" in capsys.readouterr().out
 
 
 # Subsets (ticket F6). Added 2026-12-22 by Claude (Opus 5.5, ``claude-opus-5-5``) as C.

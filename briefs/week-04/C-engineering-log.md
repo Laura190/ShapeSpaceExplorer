@@ -76,3 +76,15 @@
 - `BUNDLE_FORMAT.md` §9: one line, names non-empty and distinct; also the converter's options are `--groups-mat`/`--group`, not `--groups`.
 - Tests: `check_groups` cases (repeated with spaces, empty, same-named overlap, unsorted) and the writer refusing them. Whole suite, data present: 245 passed, 3 skipped.
 - Then `c6-groups-mat` was merged into `c7-pipx` (not rebased), so #72 needs no force-push.
+
+### Reviews of #71: Copilot (5 comments) and A (approve after 1-4)
+Copilot's three inline points are the same as A's items 1, 2 and 4. All were checked against the code and are real. Fixed in a separate worktree at #71's head, because `c-data` was on `c7-pipx`.
+1. **`model` did not check the combined groups.** Only `convert` ran `Options.validate`, and `group_counts` is keyed by name, so `--groups-mat` plus `--group early=46` replaced the file's `early` without a word. `_groups()` now runs `check_groups` on the merged list for both commands. It prints "ERROR the groups conflict: …", and `test_cli_model` now uses groups that don't overlap.
+2. **Names outside the BMP** (an emoji) crashed when written to `groups.json`. MATLAB stores `char` as UTF-16 code units, but `matfile.py` turned each unit into its own character, so a surrogate pair stayed unpaired. Now it decodes UTF-16 (`surrogatepass`, so a lone surrogate is kept, not fatal). `matwriter.py` writes UTF-16 units. Tested in both formats, through to `groups.json`.
+3. **Multi-folder `groups.mat`** (A). `GroupMakingNEW.m` numbers each folder's stacks from 1, so the overlap check fired before the `path` warning, and the user saw only "stack 1 is in groups 'A' and 'B'". Now a repeat or overlap error in a file naming several folders says why, and to make a one-folder `groups.mat` with `Run_GroupSetup`.
+4. **False "above the largest stack" warning.** The largest stack now includes the stacks of dropped (empty) entries.
+- A's nits:
+  - Stack numbers are 0 to 65,535 for `--group` and `--groups-mat` alike (`model.STACK_MAX`; UInt16, as the schema and the viewer allow). Before, `--groups-mat` refused 0, and over-large stacks were caught only at the end of the run.
+  - `--groups-mat` before the folders now gets a note on how to write it, after argparse's error.
+  - The writer names repeated names instead of printing a Python list, and says when a name is empty.
+- Local run, Python 3.12, data present (real-data tests ran): **262 passed, 3 skipped** (Windows-only). ruff clean.

@@ -15,6 +15,7 @@ import logging
 import os
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -23,6 +24,7 @@ from matwriter import Cell, write
 from sse_convert.cli import main
 from sse_convert.groupsfile import GROUPS_FILE, GroupsFileError, read_groups_mat
 from sse_convert.model import EXPERIMENT1_GROUPS, Group
+from sse_convert.writer import _warn_missing_stacks
 
 DATA = Path(os.environ.get("SSE_DATA", Path.home() / "Documents" / "sse_example_data"))
 CLIENT_GROUPS = DATA / "golden" / "slicer_exp1_5x5_received_2026-12-23" / GROUPS_FILE
@@ -85,9 +87,13 @@ def test_multi_folder_file_is_reported(tmp_path, caplog):
     ("entries", "message"),
     [
         ([entry("a", [])], r"group 1 \('a'\) has no stacks"),
-        ([entry("a", [1, 2.5])], r"group 1 \('a'\): stack numbers must be whole numbers from 1"),
-        ([entry("a", [np.nan])], "must be whole numbers from 1 \\(nan\\)"),
-        ([entry("a", [0, 1])], "must be whole numbers from 1 \\(0\\)"),
+        (
+            [entry("a", [1, 2.5])],
+            r"group 1 \('a'\): stack numbers must be whole numbers from 0 to 65,535",
+        ),
+        ([entry("a", [np.nan])], "to 65,535 \\(nan\\)"),
+        ([entry("a", [-1, 1])], "to 65,535 \\(-1\\)"),
+        ([entry("a", [65536])], "to 65,535 \\(65536\\)"),
         ([entry("a", [1]), entry("a", [2])], "group names repeat: 'a'"),
         (
             [entry("a", [1, 2]), entry("b", [2, 3])],
@@ -105,6 +111,24 @@ def test_refusals_name_the_file_and_the_group(tmp_path, entries, message):
     with pytest.raises(GroupsFileError, match=message) as info:
         read_groups_mat(path)
     assert str(path) in str(info.value)
+
+
+def test_stack_zero_is_a_stack(tmp_path):
+    """0 to 65,535, as the schema, the viewer and ``--group`` allow (A's review of #71)."""
+    path = groups_file(tmp_path / GROUPS_FILE, [entry("a", [0, 65535])])
+    assert read_groups_mat(path) == [Group("a", [0, 65535])]
+
+
+def test_multi_folder_overlap_is_explained(tmp_path):
+    """GroupMakingNEW.m numbers each folder's stacks from 1, so its groups overlap; say why."""
+    path = groups_file(
+        tmp_path / GROUPS_FILE,
+        [entry("A", [1, 2], path="/data/one"), entry("B", [1, 2], path="/data/two")],
+    )
+    with pytest.raises(GroupsFileError, match="groups overlap: stack 1") as info:
+        read_groups_mat(path)
+    assert "multi-folder group set-up" in str(info.value)
+    assert "make a groups.mat for it with Run_GroupSetup" in str(info.value)
 
 
 def test_overlap_message_is_short(tmp_path):
@@ -183,12 +207,40 @@ def test_cli_reports_a_bad_file_without_a_traceback(synthetic, tmp_path, capsys,
     assert "groups overlap: stack 1 is in groups 'a' and 'b'" in capsys.readouterr().out
 
 
-def test_cli_groups_mat_clash_with_group(synthetic, tmp_path, capsys):
+@pytest.mark.parametrize("command", ["convert", "model"])
+def test_cli_groups_mat_clash_with_group(synthetic, tmp_path, capsys, command):
+    """Checked after merging, for both commands (Copilot's review of #71: ``model`` counted
+    groups by name, so a repeated name silently replaced a count)."""
     groups_file(synthetic.folder / GROUPS_FILE, [entry("early", [1, 2])])
-    args = convert_args(synthetic.folder, tmp_path / "b", "--groups-mat", "--group", "early=46")
-    assert main(args) == 1
+    for extra, problem in [
+        ("early=46", "group name 'early' is used twice (groups 1 and 2)"),
+        ("late=2,46", "stack 2 is in groups 'early' and 'late'"),
+    ]:
+        args = convert_args(synthetic.folder, tmp_path / "b", "--groups-mat", "--group", extra)
+        if command == "model":
+            args = ["model", str(synthetic.folder), "--groups-mat", "--group", extra]
+        assert main(args) == 1
+        assert f"ERROR the groups conflict: {problem}" in capsys.readouterr().out
+    assert not (tmp_path / "b").exists()
+
+
+@pytest.mark.parametrize("fmt", ["7.3", "5"])
+def test_names_outside_the_bmp(synthetic, tmp_path, fmt):
+    """MATLAB stores char as UTF-16 code units: 🧪 is a surrogate pair (Copilot's review of #71)."""
+    groups_file(synthetic.folder / GROUPS_FILE, [entry("🧪 assay", [1, 2])], fmt)
+    assert read_groups_mat(synthetic.folder / GROUPS_FILE) == [Group("🧪 assay", [1, 2])]
+    out = tmp_path / "b"
+    assert main(convert_args(synthetic.folder, out, "--groups-mat")) == 0
+    assert read_groups_json(out)[0] == [{"name": "🧪 assay", "stacks": [1, 2]}]
+
+
+def test_groups_mat_before_the_folders_gets_a_hint(synthetic, tmp_path, capsys):
+    """``--groups-mat`` takes the next word as FILE; argparse then misses ``out`` (A's review)."""
+    args = convert_args(synthetic.folder, tmp_path / "b")
+    with pytest.raises(SystemExit):
+        main([args[0], "--groups-mat", *args[1:]])
     assert (
-        "group names must be non-empty and different: ['early', 'early']" in capsys.readouterr().out
+        "put --groups-mat after the folders, or write --groups-mat=FILE" in capsys.readouterr().err
     )
 
 
@@ -201,6 +253,18 @@ def test_stacks_without_shapes_are_a_warning(synthetic, tmp_path, capsys):
     assert "INFO group a: stacks 3,99 have no shapes in this folder" in text
     assert "WARNING group a: stacks 99 are above this folder's largest stack (46)" in text
     assert "WARNING group b: none of its stacks has shapes in this folder" in text
+
+
+def test_dropped_stacks_count_for_the_largest_stack(caplog):
+    """A stack whose entries were all dropped is still the folder's (Copilot's review of #71)."""
+    model = SimpleNamespace(
+        stack=np.array([1, 1, 2]), dropped=[SimpleNamespace(stack=88), SimpleNamespace(stack=None)]
+    )
+    with caplog.at_level(logging.INFO, logger="sse_convert"):
+        _warn_missing_stacks([Group("a", [1, 88]), Group("b", [2, 89])], model)
+    assert "group a: stacks 88 have no shapes in this folder" in caplog.text
+    assert "group a: stacks 88 are above" not in caplog.text
+    assert "group b: stacks 89 are above this folder's largest stack (88)" in caplog.text
 
 
 # The client's own file (2026-12-23, briefs/week-03/Q11-slicer-csv-check.md), not in git.

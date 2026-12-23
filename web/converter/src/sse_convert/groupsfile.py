@@ -17,7 +17,7 @@ What MATLAB writes (``3-ShapeFeatures/Run_GroupSetup.m``, ``UiComponents/GroupMa
 
 Groups keep the file's order, because MATLAB's group colours follow it. Within a group, stack
 numbers are sorted and repeats removed, as ``--group`` does. A group with no stacks, a stack
-number that is not a whole number of at least 1, a repeated name and two groups sharing a stack
+number that is not a whole number from 0 to 65,535, a repeated name and two groups sharing a stack
 are refused with :class:`GroupsFileError`, naming the file and the group. Stacks with no shapes
 in the folder are a warning from the writer, as for ``--group``.
 """
@@ -33,7 +33,7 @@ import numpy as np
 
 from .bundle import check_groups
 from .matfile import MatFormatError, open_mat
-from .model import Group
+from .model import STACK_MAX, Group
 
 log = logging.getLogger(__name__)
 
@@ -83,16 +83,34 @@ def read_groups_mat(path: str | os.PathLike) -> list[Group]:
         raise GroupsFileError(f"{path}: the 'groups' cell is empty")
     groups = [_group(path, i, item) for i, item in enumerate(items, start=1)]
 
+    # The multi-folder set-up (GroupMakingNEW.m) numbers every folder's stacks from 1, so its
+    # groups usually share stack numbers. Say so first, or the user sees only "stack 1 is in
+    # groups 'A' and 'B'" (A's review of #71).
+    folders = {p for item in items if (p := _text(item.get("path"))) is not None}
+    multi = (
+        f" It was made by MATLAB's multi-folder group set-up, whose groups come from "
+        f"{len(folders)} different analysis folders, each numbering its stacks from 1: "
+        "this converter reads one folder, so make a groups.mat for it with Run_GroupSetup"
+        if len(folders) > 1
+        else ""
+    )
+
     names = [g.name for g in groups]
     repeated = sorted({n for n in names if names.count(n) > 1})
     if repeated:
-        raise GroupsFileError(f"{path}: group names repeat: {', '.join(map(repr, repeated))}")
+        raise GroupsFileError(
+            f"{path}: group names repeat: {', '.join(map(repr, repeated))}.{multi}".rstrip(".")
+        )
     overlap = check_groups([{"name": g.name, "stacks": g.stacks} for g in groups])
     if overlap:
         more = f"; and {len(overlap) - 3} more" if len(overlap) > 3 else ""
-        raise GroupsFileError(f"{path}: groups overlap: " + "; ".join(overlap[:3]) + more)
+        raise GroupsFileError(
+            f"{path}: groups overlap: "
+            + "; ".join(overlap[:3])
+            + more
+            + (f".{multi}" if multi else "")
+        )
 
-    folders = {p for item in items if (p := _text(item.get("path"))) is not None}
     if folders:
         log.warning(
             "%s was made by the multi-folder group set-up (it names %d folder(s)); its stack "
@@ -132,10 +150,14 @@ def _group(path: Path, number: int, item: Any) -> Group:
     values = tracks.astype(float).ravel()
     if values.size == 0:
         raise GroupsFileError(f"{where} has no stacks")
-    bad = values[~np.isfinite(values) | (values != np.round(values)) | (values < 1)]
+    bad = values[
+        ~np.isfinite(values) | (values != np.round(values)) | (values < 0) | (values > STACK_MAX)
+    ]
     if bad.size:
         shown = ", ".join(f"{v:g}" for v in bad[:5])
-        raise GroupsFileError(f"{where}: stack numbers must be whole numbers from 1 ({shown})")
+        raise GroupsFileError(
+            f"{where}: stack numbers must be whole numbers from 0 to {STACK_MAX:,} ({shown})"
+        )
     return Group(name, sorted({int(v) for v in values}))
 
 
