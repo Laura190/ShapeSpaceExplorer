@@ -105,6 +105,23 @@ test('switching tabs keeps the selection, and the scatter is drawn again at full
   expect(before[0]).toBeGreaterThan(1);
 });
 
+// A's review of 67e5a74: with #tab=slicer the Explorer is created hidden, so its first size is the 1 × 1
+// fallback; only the ResizeObserver on the first show gives it a real one.
+test('a scatter created in a hidden tab is drawn at full size the first time it is shown', async ({ page }) => {
+  await openApp(page, '/#tab=slicer');
+  await openFixture(page);
+  await expect(tab(page, 'Space Slicer')).toHaveAttribute('aria-selected', 'true');
+  test.skip(!(await hasWebGL2(page)), 'no WebGL2 in this browser here');
+  await tab(page, 'Explorer').click();
+  const canvas = page.locator('.scatter canvas');
+  await expect(canvas).toBeVisible();
+  const box = (await canvas.boundingBox())!;
+  const ratio = await page.evaluate<number>('devicePixelRatio');
+  const size = () => canvas.evaluate((c) => [(c as unknown as { width: number }).width, (c as unknown as { height: number }).height]);
+  // regl-scatterplot sizes the drawing buffer to the box times the pixel ratio.
+  await expect.poll(size).toEqual([Math.floor(box.width) * ratio, Math.floor(box.height) * ratio]);
+});
+
 test('runs in a secure context, as the dataset key and recent folders need', async ({ page, browserName }) => {
   await openApp(page);
   const env = await page.evaluate<Record<string, boolean>>(
