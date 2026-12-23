@@ -22,3 +22,36 @@
   - only an unmasked, specific name means hardware.
 
   Six more unit tests; the WebKit e2e test passes.
+
+## 2026-12-23, E4: the TypeScript port
+
+Branch `e4-port`, from `master` after #67 merged (it was stacked on #67 until then, so this log has one history). Worktree `.claude/worktrees/a-week4-e4`.
+
+- **What:**
+  - `src/engine/fft.ts`: our own radix-2 complex FFT in Float64. Twiddles are computed directly and cached per size; `ifft` divides by N. No `fft.js` (plan §3 allowed either).
+  - `src/engine/bam.ts`: `bamFields`, `bam`, `applyAlignment`, `shapemean`, and `ShapeMeanAccumulator`. The accumulator keeps a running sum, takes interleaved chunk input (`addInterleaved`), and has `merge` and `state` for E5's workers.
+- **MATLAB semantics confirmed by test:** a shape that is the reference rotated by θ and shifted by k points gives `R = k − 1` and `phi = −θ`. So the aligned shape is the reference moved by one point. This comes from BAM correlating with `flipud(v)`. The golden averages include it, so the port keeps it; it only renumbers the average's points.
+- **Fixture** `web/fixtures/bam-exp1/` (2.8 MB; the largest file is 2.3 MB, under the 5 MB guard), written by `bam_reference.py --fixture`. Running it again gives identical files. The script also checks that the bundle's outlines are exactly the `.mat`'s rounded to Float32 (they are).
+- **Results:**
+  - Shifts equal the numpy reference's; angles and averages agree within 1e-12. Cases: `first_50`, `near_tie` and `empty`.
+  - Float32 averages against MATLAB, the same as numpy's to the printed digits:
+
+    | Set | Shapes | Error |
+    |---|---|---|
+    | first_50 | 50 | 9.60e-9 |
+    | stack_1 | 68 | 7.45e-9 |
+    | random_500_seed_42 | 500 | 3.23e-9 |
+    | siKif1C | 5,009 | 8.39e-10 |
+    | all | 7,845 | 1.32e-9 |
+
+    All are about 1,000× inside the 1e-5 gate. The first three run in CI; all five run locally (`SSE_EXAMPLE_DATA`, 0.8 s).
+  - Mutation checks: `>=` for the maximum (the tie rule), no 1/N in `ifft`, a cycle off by one, no flip, and the wrong rotation sign each fail between 1 and 10 tests.
+- **C's five suggestions (`C-review-49.md`):**
+  1. The Float32 margin is now printed per set. Smallest: `all` 646×, `siKif1C` 109×, `random_500` 6,797×.
+  2. A near-tie set was added.
+  3. The empty set gives `[]`, in the reference and the port.
+  4. Synthetic pytest tests: `tests/test_bam_reference.py`.
+  5. The nits: line references, the pairwise-sum note, `indent=1`, and "changed" only for Float32.
+- **Correction to C's finding 1:** the 646× margin belongs to shape **7099** (relative gap 4.0e-8). Shape 3500 has the narrowest gap (1.5e-9), but a margin of 1,451×, because Float32 moves its gap less. Both are in `near_tie`.
+- **Deviation from the brief:** the brief named `bam_reference.py --vectors`. It is now `--fixture DIR --bundle DIR`, which writes binary outlines plus `vectors.json` instead of one JSON file. That's smaller and also covers the Float32 gate in CI.
+- **Checks:** viewer typecheck and lint clean, 183 tests pass (2 skipped without data). Converter: ruff clean, 203 tests pass.
