@@ -68,3 +68,11 @@
 - **Guide outline:** `web/converter/docs/guide-outline.md`, headings and notes for P3, including the pipx and `--force` findings.
 - **Plan:** P1's row says what was done, that groups come from `--groups-mat` or `--group` (no `groups.yaml`), and the two open points.
 - Local run, Python 3.12, data present: **258 passed, 3 skipped** (Windows lock tests). ruff clean.
+
+### Group names checked as the viewer checks them (from A's review of #68, passed on by B; on `c6-groups-mat`)
+- B reported that `check_groups` (§11 check 9, also used by the writer) kept `owner` by name. Two groups with the same name passed, and a stack shared by two same-named groups was never reported. The viewer's `checkGroups` (U6, #68) refuses an empty or repeated name (spaces stripped) and tracks overlaps by group index.
+- Now the same in `check_groups`, and the writer's own name check strips spaces and refuses an empty name. `Group.parse` and the `groups.mat` reader already stripped names, so through the CLI only hand-built `Group`s or a hand-edited `groups.json` could reach this.
+- MATLAB's `GroupMaking.m` refuses an empty name but does **not** check for repeated names, so a user's `groups.mat` can hold two; the reader refuses it (already in #71). The client's file has two different names.
+- `BUNDLE_FORMAT.md` §9: one line, names non-empty and distinct; also the converter's options are `--groups-mat`/`--group`, not `--groups`.
+- Tests: `check_groups` cases (repeated with spaces, empty, same-named overlap, unsorted) and the writer refusing them. Whole suite, data present: 245 passed, 3 skipped.
+- Then `c6-groups-mat` was merged into `c7-pipx` (not rebased), so #72 needs no force-push.

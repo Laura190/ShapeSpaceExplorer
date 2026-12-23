@@ -188,9 +188,10 @@ class Options:
             )
         if not 1 <= self.chunk_size < U16_LIMIT:
             raise ConvertError(f"chunk size {self.chunk_size}: must be 1 to 65,535")
-        names = [g.name for g in self.groups]
-        if len(set(names)) != len(names):
-            raise ConvertError(f"group names repeat: {names}")
+        # Names are compared without surrounding spaces, as the viewer does (U6).
+        names = [g.name.strip() for g in self.groups]
+        if len(set(names)) != len(names) or not all(names):
+            raise ConvertError(f"group names must be non-empty and different: {names}")
         overlap = check_groups([{"name": g.name, "stacks": g.stacks} for g in self.groups])
         if overlap:
             raise ConvertError("groups overlap: " + "; ".join(overlap))

@@ -187,7 +187,9 @@ def test_cli_groups_mat_clash_with_group(synthetic, tmp_path, capsys):
     groups_file(synthetic.folder / GROUPS_FILE, [entry("early", [1, 2])])
     args = convert_args(synthetic.folder, tmp_path / "b", "--groups-mat", "--group", "early=46")
     assert main(args) == 1
-    assert "group names repeat: ['early', 'early']" in capsys.readouterr().out
+    assert (
+        "group names must be non-empty and different: ['early', 'early']" in capsys.readouterr().out
+    )
 
 
 def test_stacks_without_shapes_are_a_warning(synthetic, tmp_path, capsys):
