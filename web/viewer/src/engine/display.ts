@@ -32,6 +32,11 @@ import { conjugate, multiplyBy, scaleBy, type ComplexArray } from './complex';
  * Data with no preferred direction (`sxy = 0` and `sxx = syy`, a circle) gives `[1, 0]`; MATLAB's
  * choice there depends on its SVD and is not copied.
  *
+ * Near a 45° axis (`|c(1)| ≈ |c(2)|`) the sign rule can go the other way from MATLAB's, because the two
+ * magnitudes differ by rounding. θ then differs by π, and so do `afterRotation` and `signTerm`; the sign
+ * step cancels it, so `afterSign` and later stages still agree. Compare intermediate stages up to this
+ * flip (E7); only the final stages strictly. (A's review of #44.)
+ *
  * @param x - First column.
  * @param y - Second column; same length.
  * @returns `[c(1), c(2)]`, a unit vector.
@@ -104,6 +109,8 @@ export function normaliseForDisplay(shape: ComplexArray, step?: number): Display
     if (v > hi) hi = v;
   }
   const total = hi + lo;
+  // A shape whose real parts are all NaN gives lo = Infinity, hi = −Infinity, a NaN total and signTerm
+  // 0 (collapsed), where MATLAB's max/min would give NaN and a NaN shape. Either way nothing is drawn.
   const signTerm = total > 0 ? 1 : total < 0 ? -1 : 0;
   // -avshape*sign(...): negate, then multiply.
   const afterSign = scaleBy(scaleBy(afterRotation, -1), signTerm);

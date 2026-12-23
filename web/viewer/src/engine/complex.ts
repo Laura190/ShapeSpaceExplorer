@@ -3,11 +3,14 @@
  * (ticket E6).
  *
  * @remarks
- * Each operation is written as MATLAB evaluates it, operand for operand, so results match MATLAB's to
- * the last bit where MATLAB's own arithmetic is plain IEEE double (multiplication, addition).
+ * Each operation is written as MATLAB evaluates it, operand for operand, in IEEE double. Results agree
+ * with MATLAB's to rounding: on the golden file the display stages are within about 2e-15, and 4 of 10
+ * strip `display` arrays are bit-identical. MATLAB's complex multiply and `exp` need not round the same
+ * way, so bit-for-bit agreement is not promised.
  *
  * @packageDocumentation
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-22 (ticket E6).
+ * Updated by Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-23, after A's review of #44: wording.
  */
 
 /** A complex vector: `re[k] + i·im[k]`. Both arrays have the same length. */

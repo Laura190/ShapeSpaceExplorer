@@ -163,6 +163,22 @@ Unit tests on synthetic data run everywhere: 20 (ties, empty and single sets, Na
 
 Two runs each. Progress is reported about every 4 million distances, and cancelling terminates the worker (E3). For Q12, an exact medoid of all of Experiment 3 takes about 3 s in the background. A sampled "approximate" medoid may not be needed; the client decides at X0.
 
+### After A's review of #44 (2026-12-23, branch `e6-review-fixes`)
+
+#44 merged into `e3-followup` with A's `e6-golden-ci` (#57), so the golden checks now run in CI from `web/fixtures/golden-exp1/` (A's finding 1, fixed by A). The rest, in `briefs/week-03/A-reviews.md` order:
+
+2. **Tie-breaking and summation order** are tested only against `matlabLoop`, a JavaScript copy of MATLAB's loop; the golden file can't tell them apart. Said in `medoid.test.ts`'s header. A golden case with exact ties needs F5 re-run.
+3. **MATLAB's explorer keeps the last of duplicate (x, y) matches.** New inventory row S19a, and the deliberate-differences table. `golden.test.ts` now asserts `explorer_lookup_matches` for every index set.
+4. **All-NaN distances:** `referenceByAxisDistance` returns the first member, as MATLAB's `min` returns index 1. Was −1. Test updated.
+5. **Sign flip near 45°:** documented in `pcaFirstAxis`. E7 (A) should compare intermediate stages up to that flip, and only the final stages strictly.
+- Nits:
+  - `complex.ts` no longer claims bit-for-bit agreement.
+  - `runMedoid` copies `y` when it shares `x`'s buffer. New unit test; it fails without the fix.
+  - `display.ts` documents that an all-NaN shape gives `signTerm` 0 where MATLAB gives NaN.
+  - New e2e test: a medoid on 37,818 points, cancelled after its first progress report, rejects with `AbortError` within 100 ms. Passed 30 of 30 runs.
+
+Checks: typecheck and lint clean; 107 unit tests pass and 1 is skipped (the golden fixture against the full example data, which isn't here); e2e under `CI=1`: 36 passed, 6 skipped.
+
 ## Other tasks (state on 2026-12-23)
 
 - **2. Chunk read times for X0: not started, blocked.** C's C4 variant bundles (chunk sizes 512, 1,024, 2,048) and their chunk lists are not in `sse_example_data/bundles/` yet; only `exp1` and `exp3` are there. Once they are, run `readRange` through `check-folder.html` in the three engines, then delete the variants.

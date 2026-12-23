@@ -41,6 +41,8 @@ export function runMedoid(pool: WorkerPool, x: Float64Array, y: Float64Array, op
   // Whole buffers are moved: copy views that are only part of their buffer, so nothing else is lost.
   const own = (a: Float64Array): ArrayBuffer =>
     a.byteOffset === 0 && a.byteLength === a.buffer.byteLength && a.buffer instanceof ArrayBuffer ? a.buffer : a.slice().buffer;
-  const payload: MedoidPayload = { x: own(x), y: own(y) };
+  // Two views of one buffer cannot both move it (DataCloneError): copy y then (A's review of #44).
+  const xBuffer = own(x);
+  const payload: MedoidPayload = { x: xBuffer, y: y.buffer === x.buffer ? y.slice().buffer : own(y) };
   return pool.run<MedoidResult>({ task: 'medoid', payload, transfer: [payload.x, payload.y] }, options);
 }

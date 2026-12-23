@@ -74,7 +74,16 @@ interface GoldenCell {
 interface Golden {
   meta: { index_base: number };
   index_sets: {
-    sets: { name: string; n: number; indices: number[]; reference_index: number; medoid_distance_sum: number; medoid_runner_up_gap: number }[];
+    sets: {
+      name: string;
+      n: number;
+      indices: number[];
+      reference_index: number;
+      medoid_distance_sum: number;
+      medoid_runner_up_gap: number;
+      /** The Interactive Shape Slicer's own lookup (`findSelectedIdx`) found the same reference. */
+      explorer_lookup_matches: boolean;
+    }[];
   };
   slicer: { x_slices: number; y_slices: number; x: GoldenAxis; y: GoldenAxis; squares: { counts: number[][]; cells: GoldenCell[] } };
   groups: { groups: { name: string; stacks: number[]; n: number; reference_index: number }[] };
@@ -169,6 +178,9 @@ describe('E6 against the golden file (Experiment 1)', () => {
       const { x, y } = gatherXY(score, dims, set.indices.map((i) => i - base));
       const result = medoid(x, y);
       expect(set.indices[result.position], set.name).toBe(set.reference_index);
+      // Our index-based selection equals MATLAB's SCORE-matching lookup only without duplicate (x, y)
+      // pairs (matlab-behaviour.md S19a): this records that Experiment 1 has none in these sets.
+      expect(set.explorer_lookup_matches, set.name).toBe(true);
       expect(Math.abs(result.distanceSum - set.medoid_distance_sum) / set.medoid_distance_sum).toBeLessThan(1e-12);
       expect(Math.abs(result.runnerUpGap - set.medoid_runner_up_gap) / set.medoid_distance_sum).toBeLessThan(1e-12);
     }
