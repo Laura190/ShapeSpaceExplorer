@@ -161,3 +161,13 @@ The project owner asked through B ("ask A to auto fix and review both"). Under t
   - Notes needing no change: a feature name with a comma would break `ax`; the FNV fallback key never matches a SHA key (harmless in a secure context).
 - **Checks:** `a-fix-80`: 317 unit tests and the fixture validation (24 passed, 3 skipped). `a-fix-81`: 348 unit tests. Typecheck, lint and build are clean on both. e2e was not rerun (Chromium deleted; no e2e test touches the camera).
 - **To land:** the project owner pushes `a-fix-80` to `e7-slicer-averages` and `a-fix-81` to `u1-app-shell`. Both are fast-forwards of B's heads. Told B.
+
+## 2026-12-23, E5 PR opened: #82
+
+#80 merged as `04be9e5`. I rebased `e5-many` onto it with no conflicts, then reran everything on the combined code:
+- typecheck and lint clean;
+- 333 unit tests pass with the example data; 326 pass and 7 skip without it;
+- build clean;
+- B's harness through the new worker payload: Experiment 1 gives 26 passed and 1 skipped; the fixture gives 24 passed and 3 skipped.
+
+The project owner asked for the PR, so I pushed `e5-many` (`64dec85`) and opened #82, with the heap-profile chart in the description. Told B; their one-pass Averager follows once #82 merges. The `.git/config.lock` placeholder in the main repo is gone.
