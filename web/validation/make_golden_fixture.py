@@ -6,10 +6,10 @@ Writes ``web/fixtures/golden-exp1/`` from the example data on the development ma
   float64, row by row (the two columns every slicer and medoid rule uses);
 - ``stack.u16``: Experiment 1's ``points/stack.u16``, unchanged (the group rule needs each shape's
   stack);
-- ``golden_exp1.subset.json.gz``: the ``slicer``, ``index_sets`` and ``groups`` sections of
+- ``golden_exp1.subset.json.gz``: the ``slicer``, ``index_sets``, ``groups`` and ``fft`` sections of
   ``golden_exp1.json`` (ticket F5), with ``format``, ``format_version`` and part of ``meta``. The
-  ``fft`` and ``tracks`` sections are left out (E4 and E7 use them, not E6). Every number is
-  written back with Python's shortest round-trip form, so each double is unchanged;
+  ``tracks`` section is left out (U4 uses it). Every number is written back with Python's shortest
+  round-trip form, so each double is unchanged;
 - ``4_Table_Group_Histograms.csv``: the client's MATLAB Space Slicer table of group counts per grid
   square (Experiment 1, 5 x 5, siKif1C and siControl; Q11), copied unchanged from
   ``golden/slicer_exp1_5x5_received_2026-12-23/``. U6 and E7 compare the viewer's counts with it;
@@ -29,6 +29,8 @@ Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-23 (E6 golden 
 Updated by Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-23: copies the client's group
 histogram table (ticket U6); and (ticket E7, week 5) the outlines of the small slicer strips and
 squares.
+Updated by Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-23 (ticket E7, week 5): keeps the
+``fft`` section too, so CI checks the FFT fields.
 """
 
 from __future__ import annotations
@@ -40,7 +42,7 @@ from pathlib import Path
 
 import numpy as np
 
-SECTIONS = ("format", "format_version", "slicer", "index_sets", "groups")
+SECTIONS = ("format", "format_version", "slicer", "index_sets", "groups", "fft")
 META_KEYS = ("script", "script_version", "created", "analysis_folder", "index_base", "notes")
 ENV_KEYS = ("matlab_version", "matlab_release", "input_files")
 #: The client's Space Slicer run that Q11 checked, and the table U6 compares with.
@@ -102,7 +104,7 @@ def bundle_outlines(bundle: Path, manifest: dict, shapes: list[int]) -> bytes:
 
 
 def golden_subset(golden: dict) -> dict:
-    """Keep the parts of the golden file that E6's checks read.
+    """Keep the parts of the golden file that E6's and E7's checks read.
 
     :param golden: The parsed ``golden_exp1.json``.
     :returns: A smaller dictionary with the same values.
@@ -110,7 +112,7 @@ def golden_subset(golden: dict) -> dict:
     subset = {key: golden[key] for key in SECTIONS}
     meta = {key: golden["meta"][key] for key in META_KEYS}
     meta["environment"] = {key: golden["meta"]["environment"][key] for key in ENV_KEYS}
-    meta["subset_of"] = "golden_exp1.json: slicer, index_sets and groups only (fixture for CI)"
+    meta["subset_of"] = "golden_exp1.json: slicer, index_sets, groups and fft only (fixture for CI)"
     subset["meta"] = meta
     return subset
 
