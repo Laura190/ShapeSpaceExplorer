@@ -10,9 +10,12 @@
  *
  * - **Many sets in one pass** (`streamShapeMeans`): each result bit-identical to its set alone; each
  *   chunk read once; slot reads in runs and capped.
+ * - **Sampled mode:** Mulberry32 against the reference algorithm; samples fixed by the seed, in
+ *   selection order, and averaged with the same bits as the sample streamed exactly.
  *
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-23 (ticket E5).
- * Updated by Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-23 (ticket E5, week 5): many sets.
+ * Updated by Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-23 (ticket E5, week 5): many sets;
+ * the sampled mode.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -28,9 +31,13 @@ import { OUTLINE_POINTS, ShapeMeanAccumulator } from './bam';
 import type { ComplexArray } from './complex';
 import { ENGINE_TASKS } from './engine-tasks';
 import {
+  DEFAULT_SAMPLE_SEED,
+  mulberry32,
   planChunks,
   planSetChunks,
   readOutline,
+  SAMPLE_GENERATOR,
+  sampleIndices,
   shapeMeanChunk,
   slotRuns,
   SLOT_READS,
@@ -540,6 +547,95 @@ describe('streamShapeMeans: many sets in one pass', () => {
   });
 });
 
+describe('the sampled mode', () => {
+  it('mulberry32 gives the reference algorithm\'s numbers', () => {
+    // Seed 1, from the reference C algorithm re-written with explicit 32-bit arithmetic (week-5 log).
+    const random = mulberry32(1);
+    expect([random(), random(), random()]).toEqual([0.6270739405881613, 0.002735721180215478, 0.5274470399599522]);
+    const again = mulberry32(2 ** 32 + 1); // the seed is taken modulo 2^32
+    expect(again()).toBe(0.6270739405881613);
+  });
+
+  it('sampleIndices draws a fixed sample of positions, kept in selection order', () => {
+    const selection = Array.from({ length: 1000 }, (_, k) => (k * 7919) % 1000);
+    const a = sampleIndices(selection, 100, 5);
+    expect(a).toHaveLength(100);
+    expect(Array.from(sampleIndices(selection, 100, 5))).toEqual(Array.from(a));
+    expect(Array.from(sampleIndices(selection, 100, 6))).not.toEqual(Array.from(a));
+    // In selection order: each drawn shape's position is after the previous one's.
+    const positionOf = new Map(selection.map((shape, k) => [shape, k]));
+    const positions = Array.from(a, (shape) => positionOf.get(shape)!);
+    expect([...positions].sort((x, y) => x - y)).toEqual(positions);
+    expect(new Set(positions).size).toBe(100);
+    // Small enough: the whole selection, unchanged. The default seed is DEFAULT_SAMPLE_SEED.
+    expect(Array.from(sampleIndices([4, 2, 2], 3))).toEqual([4, 2, 2]);
+    expect(Array.from(sampleIndices(selection, 10))).toEqual(Array.from(sampleIndices(selection, 10, DEFAULT_SAMPLE_SEED)));
+    for (const bad of [0, -1, 1.5, NaN]) expect(() => sampleIndices(selection, bad)).toThrow(RangeError);
+    expect(() => sampleIndices(selection, 10, 0.5)).toThrow(RangeError);
+  });
+
+  it('sampleIndices draws positions, so a repeated shape can come up twice, and every position about equally often', () => {
+    const counts = new Array<number>(20).fill(0);
+    let repeats = 0;
+    for (let seed = 0; seed < 2000; seed++) {
+      const drawn = sampleIndices([...Array.from({ length: 19 }, (_, k) => k), 0], 5, seed); // shape 0 at positions 0 and 19
+      if (drawn.filter((shape) => shape === 0).length === 2) repeats++;
+      for (const shape of drawn) counts[shape]++;
+    }
+    expect(repeats).toBeGreaterThan(0);
+    // Each position is drawn with probability 5/20: 500 of 2,000 times, so about 1,000 for shape 0.
+    for (let shape = 1; shape < 19; shape++) expect(Math.abs(counts[shape] - 500), `shape ${shape}`).toBeLessThan(100);
+    expect(Math.abs(counts[0] - 1000)).toBeLessThan(150);
+  });
+
+  const n = 64;
+  const outlines = randomOutlines(300, n, 23);
+  const order = [...outlines.keys()].sort((a, b) => ((a * 37) % 300) - ((b * 37) % 300));
+  const reference = outlines.get(9)!;
+  const big = Array.from({ length: 250 }, (_, k) => (k * 11) % 300);
+  const small = [3, 1, 4, 1, 5];
+
+  it('averages a large set over its sample, with the same bits as that sample streamed exactly, and says so', async () => {
+    const { source, layout } = layOut(outlines, 300, order, 32);
+    const [sampled, exact] = await streamShapeMeans(
+      makePool(3),
+      source,
+      layout,
+      [
+        { reference, indices: big },
+        { reference, indices: small },
+      ],
+      { sample: { max: 40, seed: 7 } },
+    );
+    expect(sampled.count).toBe(40);
+    expect(sampled.sampled).toEqual({ of: 250, generator: SAMPLE_GENERATOR, seed: 7 });
+    expect(SAMPLE_GENERATOR).toBe('mulberry32');
+    const again = layOut(outlines, 300, order, 32);
+    const direct = await streamShapeMean(makePool(1), again.source, again.layout, reference, sampleIndices(big, 40, 7));
+    expect(Array.from(sampled.mean.re)).toEqual(Array.from(direct.mean.re));
+    expect(Array.from(sampled.mean.im)).toEqual(Array.from(direct.mean.im));
+    expect(exact.sampled).toBeUndefined();
+    expect(exact.count).toBe(5);
+  });
+
+  it('gives the same sample whatever the pool, records the default seed, and refuses a bad max or seed', async () => {
+    const means = [];
+    for (const size of [1, 4]) {
+      const { source, layout } = layOut(outlines, 300, order, 32);
+      const [result] = await streamShapeMeans(makePool(size), source, layout, [{ reference, indices: big }], { sample: { max: 60 } });
+      expect(result.sampled).toEqual({ of: 250, generator: 'mulberry32', seed: DEFAULT_SAMPLE_SEED });
+      means.push(Array.from(result.mean.re));
+    }
+    expect(means[1]).toEqual(means[0]);
+    const { source, layout } = layOut(outlines, 300, order, 32);
+    const pool = makePool(1);
+    for (const sample of [{ max: 0 }, { max: 2.5 }, { max: 10, seed: 1.5 }]) {
+      await expect(streamShapeMeans(pool, source, layout, [{ reference, indices: big }], { sample })).rejects.toThrow(RangeError);
+    }
+    expect(source.reads).toEqual([]);
+  });
+});
+
 describe('streamShapeMean: golden sets from the committed fixture (CI)', () => {
   const n = OUTLINE_POINTS;
   const dir = join(FIXTURES, 'bam-exp1');
@@ -604,6 +700,25 @@ describe.skipIf(!haveData)('streamShapeMean on the Experiment 1 bundle: all five
       expect(result.count, set.name).toBe(set.indices.length);
       expect(error, set.name).toBeLessThan(GATE);
       expect(error, set.name).toBeLessThan(1e-7);
+    }
+    pool.terminate();
+  });
+
+  it('samples 2,000 of all 7,845 shapes within 2e-2 of the exact average (the sample is labelled approximate)', async () => {
+    const source = await openFsBundle(BUNDLE);
+    const manifest = JSON.parse(new TextDecoder().decode(await source.readFile('manifest.json'))) as OutlineManifest;
+    const layout = await readOutlineLayout(source, manifest);
+    const golden = JSON.parse(readFileSync(GOLDEN, 'utf8')) as { index_sets: { sets: GoldenSet[] } };
+    const all = golden.index_sets.sets.find((set) => set.name === 'all')!;
+    const set = { reference: await readOutline(source, layout, all.reference_index - 1), indices: all.indices.map((i) => i - 1) };
+    const pool = makePool(4);
+    const [exact] = await streamShapeMeans(pool, source, layout, [set]);
+    for (const seed of [1, 2, 3]) {
+      const [sampled] = await streamShapeMeans(pool, source, layout, [set], { sample: { max: 2000, seed } });
+      expect(sampled.sampled).toEqual({ of: 7845, generator: 'mulberry32', seed });
+      // Measured 5e-3 to 9e-3 on seeds 1-5 (week-5 log); far outside the 1e-5 gate, hence the label.
+      expect(relativeError(sampled.mean, exact.mean)).toBeLessThan(2e-2);
+      expect(relativeError(sampled.mean, exact.mean)).toBeGreaterThan(GATE);
     }
     pool.terminate();
   });

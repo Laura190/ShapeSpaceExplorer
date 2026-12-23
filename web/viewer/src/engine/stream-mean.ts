@@ -26,12 +26,15 @@
  * - **Many sets in one pass** ({@link streamShapeMeans}): each chunk is read once and summed once per
  *   set with shapes in it, each set against its own reference. Merged per set in chunk order, so each
  *   result is bit-identical to that set averaged alone.
- * - The fixed-seed sampled mode follows (week 5).
+ * - **Sampled mode** (`options.sample`): a set larger than `max` is averaged over a fixed-seed sample
+ *   of `max` of its shapes ({@link sampleIndices}: Mulberry32, partial Fisher–Yates over the set's
+ *   positions, then back in selection order). The generator and seed are in the result, so a run can
+ *   be repeated, and the UI labels it "approximate (N of M)" (R1).
  *
  * @packageDocumentation
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-23 (ticket E5).
  * Updated by Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-23 (ticket E5, week 5): many sets
- * in one pass; slot reads in runs, capped per chunk.
+ * in one pass; slot reads in runs, capped per chunk; the fixed-seed sampled mode.
  */
 import type { DataSource } from '../data/source';
 import type { OutlineLayout } from '../data/outline-cache';
@@ -205,6 +208,64 @@ export interface StreamOptions extends RunOptions {
    * slots are read as one range, which counts as one read.
    */
   slotReads?: number;
+  /**
+   * The sampled mode: each set with more than `max` shapes is averaged over a fixed-seed sample of `max`
+   * of them ({@link sampleIndices}); smaller sets stay exact. Omitted: every set is exact.
+   */
+  sample?: { max: number; seed?: number };
+}
+
+/** The sampled mode's generator, recorded in each sampled result. */
+export const SAMPLE_GENERATOR = 'mulberry32';
+
+/** The sampled mode's seed when none is given. */
+export const DEFAULT_SAMPLE_SEED = 1;
+
+/**
+ * Mulberry32 (Tommy Ettinger, public domain): a 32-bit generator, plenty for drawing at most tens of
+ * thousands of shapes.
+ *
+ * @param seed - Any integer; taken modulo 2^32.
+ * @returns A function giving the next number in [0, 1).
+ */
+export function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * A fixed-seed sample of a selection: `size` of its positions, drawn without replacement by a partial
+ * Fisher–Yates shuffle driven by {@link mulberry32}, then put back in selection order. Positions are
+ * drawn, not shapes, so a shape selected twice can be drawn twice, as repeats count in `shapemean`.
+ *
+ * @param indices - The selection, in order.
+ * @param size - How many to draw; the whole selection (unchanged) when it has no more than this.
+ * @param seed - The generator's seed.
+ * @returns The sampled shapes, in selection order.
+ * @throws `RangeError` if `size` is not a positive integer or the seed is not an integer.
+ */
+export function sampleIndices(indices: ArrayLike<number>, size: number, seed: number = DEFAULT_SAMPLE_SEED): Uint32Array {
+  if (!Number.isInteger(size) || size < 1) throw new RangeError(`A sample size must be a positive integer, not ${size}`);
+  if (!Number.isInteger(seed)) throw new RangeError(`A seed must be an integer, not ${seed}`);
+  const m = indices.length;
+  if (m <= size) return Uint32Array.from(indices);
+  const random = mulberry32(seed);
+  const positions = new Uint32Array(m);
+  for (let k = 0; k < m; k++) positions[k] = k;
+  for (let k = 0; k < size; k++) {
+    const pick = k + Math.floor(random() * (m - k));
+    const kept = positions[k];
+    positions[k] = positions[pick];
+    positions[pick] = kept;
+  }
+  const chosen = positions.subarray(0, size).sort();
+  return Uint32Array.from(chosen, (position) => indices[position]);
 }
 
 /** Default cap on one chunk's slot reads in flight. See the week-5 log for the measurement. */
@@ -223,6 +284,11 @@ export interface StreamResult {
    * every set of one {@link streamShapeMeans} call.
    */
   bytesRead: number;
+  /**
+   * Present only when the set was sampled: `count` of `of` shapes, drawn by `generator` from `seed`.
+   * Label it "approximate (count of of)".
+   */
+  sampled?: { of: number; generator: typeof SAMPLE_GENERATOR; seed: number };
 }
 
 /** One selection for {@link streamShapeMeans}. */
@@ -259,11 +325,12 @@ async function limited<T, R>(items: readonly T[], limit: number, work: (item: T)
  * @param source - The bundle.
  * @param layout - Its outline layout (`readOutlineLayout`).
  * @param sets - The selections, each with its reference.
- * @param options - Progress (a fraction of all sets' shapes summed, 0 to 1), cancellation, the window
- * and the read rules.
- * @returns One result per set, in the sets' order.
+ * @param options - Progress (a fraction of all sets' shapes summed, 0 to 1), cancellation, the window,
+ * the read rules and the sampled mode.
+ * @returns One result per set, in the sets' order; a sampled set's result says so in `sampled`.
  * @throws `RangeError` if an index is not a shape of the bundle, a reference has the wrong length, the
- * window or `slotReads` is below 1, or `wholeChunkPer1024` is negative.
+ * window or `slotReads` is below 1, `wholeChunkPer1024` is negative, or `sample` has a bad `max` or
+ * `seed`.
  * @throws The signal's reason if cancelled, or what a read or a job throws.
  */
 export async function streamShapeMeans(
@@ -281,6 +348,14 @@ export async function streamShapeMeans(
   const slotReads = options.slotReads ?? SLOT_READS;
   if (!Number.isInteger(slotReads) || slotReads < 1) throw new RangeError(`slotReads must be at least 1, not ${slotReads}`);
   const n = layout.pointsPerOutline;
+  const sample = options.sample;
+  if (sample !== undefined) {
+    if (!Number.isInteger(sample.max) || sample.max < 1) throw new RangeError(`sample.max must be a positive integer, not ${sample.max}`);
+    if (sample.seed !== undefined && !Number.isInteger(sample.seed)) throw new RangeError(`sample.seed must be an integer, not ${sample.seed}`);
+  }
+  const seed = sample?.seed ?? DEFAULT_SAMPLE_SEED;
+  // Sampling happens before planning, so the sample cannot depend on the pool or the reads.
+  const chosen = sets.map(({ indices }) => (sample !== undefined && indices.length > sample.max ? sampleIndices(indices, sample.max, seed) : indices));
 
   // Each distinct reference object is converted to Float64 once; sets that share it share the copy.
   const referenceIds = new Map<ComplexArray, number>();
@@ -297,10 +372,7 @@ export async function streamShapeMeans(
     }
     return id;
   });
-  const plans = planSetChunks(
-    layout,
-    sets.map((set) => set.indices),
-  );
+  const plans = planSetChunks(layout, chosen);
   signal?.throwIfAborted();
 
   const slotValues = 2 * n;
@@ -309,7 +381,7 @@ export async function streamShapeMeans(
   let next = 0;
   let summed = 0;
   let bytesRead = 0;
-  const total = sets.reduce((sum, set) => sum + set.indices.length, 0);
+  const total = chosen.reduce((sum, indices) => sum + indices.length, 0);
 
   const runOne = async (k: number): Promise<void> => {
     const plan = plans[k];
@@ -380,12 +452,16 @@ export async function streamShapeMeans(
     });
   });
   const empty = (): ComplexArray => ({ re: new Float64Array(0), im: new Float64Array(0) });
-  return accs.map((acc, set) => ({
-    mean: acc.count === 0 ? empty() : acc.mean(),
-    count: acc.count,
-    chunks: chunks[set],
-    bytesRead: acc.count === 0 ? 0 : bytesRead,
-  }));
+  return accs.map((acc, set) => {
+    const result: StreamResult = {
+      mean: acc.count === 0 ? empty() : acc.mean(),
+      count: acc.count,
+      chunks: chunks[set],
+      bytesRead: acc.count === 0 ? 0 : bytesRead,
+    };
+    if (chosen[set] !== sets[set].indices) result.sampled = { of: sets[set].indices.length, generator: SAMPLE_GENERATOR, seed };
+    return result;
+  });
 }
 
 /**
