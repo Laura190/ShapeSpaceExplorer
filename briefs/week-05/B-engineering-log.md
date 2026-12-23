@@ -42,4 +42,6 @@
   - 315 tests pass with the example data. Typecheck and lint clean; `ruff check` clean on the script.
 - **CI:** the existing `validate --fixture` step now runs the averages too; only its comment changed. Required check names unchanged.
 - **Plan:** E7 row updated (§6).
+- **One fixture layout for both outline files (A's request):** `fixtureOutlines` in `cli.node.ts` (exported; the tests use it too) roots one `FsSource` at `web/fixtures` with two chunks: `golden-exp1/slicer_outlines.f32` and, if present, `bam-exp1/outlines.f32` (565 shapes). A shape in both is read from the first. A's index-set runner goes beside `averageCases()` and needs nothing else. Fixture results unchanged (24 passed, 3 skipped).
+- **Waiting on `e5-many` (A):** once it is on `master`, `cli.node.ts` uses `inProcessPool(ENGINE_TASKS)`, and a second `Averager` over `streamShapeMeans` gets a test of identical bits against `perSetAverager`. A asked not to stack E7 on it.
 - **Week 4 housekeeping:** added to `briefs/week-04/B-engineering-log.md` in this commit, as the project owner asked: the #68 and #73 merges, and A's notes on `readOutlineLayout` and on `RestartCoalescer` for U3.
