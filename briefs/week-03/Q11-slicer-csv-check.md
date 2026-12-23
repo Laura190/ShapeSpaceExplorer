@@ -32,8 +32,21 @@ The `compSliceGrouping` in this repository gives the right counts as it stands. 
 That copy ran in the client's own MATLAB R2024a for the golden file and counted all 7,845 shapes. So the fault was in the copy of the code that produced the first run, not in the code in this repository.
 
 **Asked of the client:**
-1. **The change:** a diff, or the file before and after the fix, and where that copy came from.
-2. **`groups.mat`**, still not sent.
+1. **The change:** a diff, or the file before and after the fix, and where that copy came from. *Still open.*
+2. ~~**`groups.mat`**~~ **Received 2026-12-23** (see below).
+
+### `groups.mat` (received 2026-12-23)
+
+- **Stored** with the re-run, `slicer_exp1_5x5_received_2026-12-23/groups.mat`, sha256 `a0e0f034…cbdd`, added to `SHA256SUMS`.
+- **Contents:** a MATLAB v7.3 (HDF5) file, written on PCWIN64 on 2026-12-22 at 21:50. One variable, `groups`: a 2 × 1 cell of structs with the fields `name` (a cell holding a char array) and `tracks` (a 1 × n double of stack numbers). This is what `SpaceSlicer.m` reads as `items{i}.name` and `item.tracks`.
+
+| # | `name` | `tracks` |
+|---|---|---|
+| 1 | siKif1C | 1-45, all 45, contiguous |
+| 2 | siControl | 46-88, all 43, contiguous |
+
+- **This matches** the converter's `--experiment1-groups`, the golden file's groups and the groups behind the Python check. So the group CSV's reference is confirmed.
+- **For U6 and P1:** a user's own `groups.mat` is v7.3 and needs h5py, not `scipy.io`. Its group order sets MATLAB's colour order (`jet`, flipped). If the converter ever reads `groups.mat` directly, this file is a test case.
 
 If the change shows a real fault that the repository's code also has, it is recorded here and in `web/viewer/docs/matlab-behaviour.md`, and upstream is told. Until then, **nothing in the MATLAB code is changed.**
 

@@ -22,10 +22,10 @@ We sent these last week. Please come with an answer, or questions:
 1. **How close is close enough?** The web average shape counts as matching MATLAB's when no point differs by more than 0.001% of the shape's size.
 2. **Very large selections.** Beyond about 20,000 selected shapes, the reference shape for an average would be chosen from a random sample, and the result labelled "approximate".
 
-### 4. The MATLAB Space Slicer tables: two small things left (5 minutes)
-*Updated 2026-12-23.* Thank you for finding the problem and re-running: the new tables match our reference in every square and group. They are now the reference for our Space Slicer. Two things are left:
+### 4. The MATLAB Space Slicer tables: one small thing left (5 minutes)
+*Updated 2026-12-23.* Thank you for finding the problem and re-running: the new tables match our reference in every square and group. They are now the reference for our Space Slicer. One thing is left (*`groups.mat` received 2026-12-23, thank you; it matches*):
 1. **What you changed in `compSliceGrouping`:** a diff, or the file before and after, and where that copy came from. The copy in the project repository already gives the right counts, so we'd like to know where the faulty copy came from.
-2. **The `groups.mat` you used.**
+2. ~~The `groups.mat` you used.~~ Received.
 
 *Earlier request, 2026-12-22, now answered:* Thank you for the two tables. They count only **928 of Experiment 1's 7,845 shapes**: the bottom two rows are all zeros, and the middle row is low. The 928 are exactly the shapes in the lower half of the y range. MATLAB's own reference run last week counted all 7,845, so something differed in this run. Could you:
 1. send the figure `4_ShapeSlicer_combined` (`.fig` or `.eps`) from the same folder, and say whether it shows points above the middle horizontal line;
