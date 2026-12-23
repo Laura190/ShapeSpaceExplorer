@@ -30,7 +30,7 @@ Disk is 3.5 GB free. Delete last week's scratch Playwright browsers and npm cach
 - **Done when (E2):** eviction order, budget and cancellation are tested, plus your slot-or-chunk switch at 32 outlines per chunk. A reviews.
 
 ### 2. X0 (done 2026-12-23, partly)
-The client agreed decisions 1 and 3-6, including your 40,000-shape limit (decision 6). The go for the engine waits for an explainer. Your E6 results are part of its evidence (`S-averaging-engine.md` §3). Your E7 scaffold goes ahead: it runs E6 and U6 cases, not averages.
+The client agreed decisions 1 and 3-6, including your 40,000-shape limit (decision 6). After reading the engine explainer (`S-averaging-engine.md`, where your E6 results are part of the evidence in §3), the client gave the **go** for the engine on 2026-12-23. Your E7 scaffold runs E6 and U6 cases. A adds the averages in week 5.
 
 ### 3. U6 data layer, without the UI (1.5 days)
 In `src/state/groups.ts` (or next to `state.ts`; agree with A):

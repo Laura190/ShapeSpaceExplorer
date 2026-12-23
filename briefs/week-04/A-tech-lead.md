@@ -35,10 +35,10 @@ Disk: 3.5 GB free. Delete scratch browsers and bundles at the end of each day.
    - a *Results to copy* box, as `check-folder.html` has. It gives the median and slowest-5% frame rates, the time to draw, the WebGL renderer (unmasked where the browser allows), whether it's hardware-accelerated or software (SwiftShader, llvmpipe), the browser and its version, `devicePixelRatio`, and the canvas and screen sizes. A "could not start WebGL" result also goes in the box.
 
    **Ask the project owner** to send the client the sheet, the live URL and the Experiment 3 bundle (`bundles/exp3/`, zipped, about 215 MB; CC BY 4.0, so it can be shared by any file-transfer service). This settles X0 decision 2 without the deleted bake-off pages. If the results arrive after X0, record decision 2 as provisional.
-2. **X0 (partly held, 2026-12-23):** the client agreed decisions 1 and 3-6. Decision 2 waits for their laptop check, and decision 7 (go) for the engine explainer (`S-averaging-engine.md`). The outcome is in `X0-decisions.md`, the plan's X0 row and Q12. **Still to do:**
-   - post the outcome table on #16, leave it open, and close it once decisions 2 and 7 are settled;
-   - offer the client the side-by-side Python-against-MATLAB averages the explainer mentions (a scratch plot from `bam_reference.py` is enough);
-   - **until the go, do E4 but not E5.** E4's layer-2 result is evidence the client asked for. If the go comes this week, start E5 on day 5 as below.
+2. **X0 (partly held, 2026-12-23):** the client agreed decisions 1 and 3-6. Decision 2 waits for their laptop check. **Decision 7: go** (2026-12-23, after the engine explainer `S-averaging-engine.md`). The outcome is in `X0-decisions.md`, the plan's X0 row and Q12. **Still to do:**
+   - post the outcome table on #16, leave it open, and close it once decision 2 is settled;
+   - **agree the M2 sign-off date in week 5** with the client;
+   - the engine is a go: E4, then E5 as below.
 
    *Original plan for X0, kept for reference:* follow the paper. Show Experiment 3 from the live site, B's check page and C's numbers. Then record:
    - each decision, agreed or changed, as a comment on #16, which you then close;
@@ -68,7 +68,7 @@ Disk: 3.5 GB free. Delete scratch browsers and bundles at the end of each day.
   5. the nits.
 - **Done when:** both tolerances are met in CI (with the fixture) and on the full data locally. `Closes` nothing (E4 has no issue): name the ticket in the PR title.
 
-## Day 5: E5 started (only after the client's go)
+## Day 5: E5 started
 - The streaming reducer on E2's cache (B), E3's pool and E4. Given a reference and an index set, it streams the needed chunks through workers into one or many accumulators, and drops each chunk after use. The pool rule applies: cancels at least 100 ms apart, and restarts coalesced.
 - This week: the single-accumulator exact path on Experiment 1. The heap profile on Experiment 3 and the sampled mode follow in week 5.
 
@@ -80,7 +80,7 @@ Disk: 3.5 GB free. Delete scratch browsers and bundles at the end of each day.
 
 ## End of week 4, you should have
 - [ ] `check-scatter.html` live; integrated-GPU numbers in X0, or the client running it
-- [ ] X0: decisions 2 (laptop check) and 7 (go, after the explainer) settled; #16 closed; M2 date in the diary
+- [ ] X0: decision 2 settled by the client's laptop check; #16 closed; M2 date in the diary (decision 7, go: done 2026-12-23)
 - [ ] E4 merged at 1e-12 and the §7.2 gate
 - [ ] E5 started: exact single-accumulator path on Experiment 1
 - [ ] Your log written, with any deviation written back into the plan

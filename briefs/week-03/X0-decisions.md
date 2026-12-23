@@ -35,6 +35,6 @@ Decisions go in issue #16 and in the implementation plan (§3 defaults, §6 X0 r
 | 4 | Outline precision | **Agreed:** Float32 |
 | 5 | How close is close enough | **Agreed:** for every test average, no point differs from MATLAB's by more than 1e-5 of the shape's size (0.001%), and the reference shapes and bins are identical (plan §7.2) |
 | 6 | Very large selections | **Agreed:** exact medoid up to about 40,000 shapes; above that a fixed-seed sample, labelled "approximate (N of M)" |
-| 7 | Go / no-go for the engine | **Deferred.** The client wants more information about the averaging engine first. Sent: `briefs/week-04/S-averaging-engine.md` |
+| 7 | Go / no-go for the engine | **Go** (2026-12-23). The client first asked for more information about the averaging engine, and decided after reading `briefs/week-04/S-averaging-engine.md` |
 
-**M1 stays open** until decisions 2 and 7 are settled. #16 stays open, and the outcome above is posted on it. **Until the go:** E4 (the TypeScript port) continues, because its layer-2 result is part of the evidence the client asked for. E5 and E7's averaging cases wait. The M2 date is agreed with the go.
+**M1 stays open only for decision 2,** the client's laptop check. Decision 2 can change only how the scatter is drawn, not the engine. #16 stays open with the outcome posted on it, and closes when decision 2 is settled. **The engine goes ahead:** E4, then E5 and E7's averaging cases. **The M2 sign-off date in week 5 is still to agree** with the client.

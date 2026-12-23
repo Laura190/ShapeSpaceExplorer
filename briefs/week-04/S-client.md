@@ -8,8 +8,8 @@ The viewer is now online at **https://laura190.github.io/ShapeSpaceExplorer/view
 
 ## Your tasks
 
-### 1. The go decision for the averaging engine (about 15 minutes' reading)
-*Updated 2026-12-23.* Thank you for agreeing decisions 1 and 3-6. You asked for more about the averaging engine before deciding on decision 7. It's in **The averaging engine: what it is, how we check it, and what "go" commits to** (`briefs/week-04/S-averaging-engine.md`): what the engine does, how we check it against your MATLAB results, speed and memory, and what go and no-go would each mean. If you'd like, A can also show you the averages beside MATLAB's this week. Then please tell us **go or no-go**, and a date in **week 5** for the engine sign-off.
+### 1. The go decision for the averaging engine (done) and the sign-off date
+*Updated 2026-12-23.* Thank you for agreeing decisions 1 and 3-6. You asked for more about the averaging engine before deciding on decision 7. It's in **The averaging engine: what it is, how we check it, and what "go" commits to** (`briefs/week-04/S-averaging-engine.md`): what the engine does, how we check it against your MATLAB results, speed and memory, and what go and no-go would each mean. If you'd like, A can also show you the averages beside MATLAB's this week. *Answered 2026-12-23: **go**, thank you.* Still needed: a date in **week 5** for the engine sign-off (half an hour).
 
 Decision 2 (laptops with built-in graphics) is settled by your laptop check (task 2).
 

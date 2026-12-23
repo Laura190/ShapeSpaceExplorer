@@ -7,7 +7,7 @@
 
 Every engineering task in the week-3 briefs is merged, and A's E1 and E4 start were done too. **X0 is not done.** The decision paper is ready, but nothing records that the review was held: #16 is open with no comments, and the plan's X0 row and §3 defaults are unchanged. M1 is therefore not closed. X0 moves to the start of week 4.
 
-*Update 2026-12-23:* the client has since agreed decisions 1 and 3-6. Decision 2 waits for their laptop check, and decision 7 (go) for the engine explainer `S-averaging-engine.md`. See the outcome in `briefs/week-03/X0-decisions.md`.
+*Update 2026-12-23:* the client has since agreed decisions 1 and 3-6. Decision 2 waits for their laptop check. Decision 7 is **go**, given after the engine explainer `S-averaging-engine.md`. See the outcome in `briefs/week-03/X0-decisions.md`.
 
 | Brief item | Owner | State | Where |
 |---|---|---|---|
