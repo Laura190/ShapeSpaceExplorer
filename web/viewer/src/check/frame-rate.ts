@@ -12,7 +12,9 @@
  *
  * @packageDocumentation
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-23 (week 4, X0 decision 2).
+ * Updated the same day, after the client's laptop check: drawing variants and the comparison table.
  */
+import { VIEWER_DRAWING, type DrawingSettings } from '../components/drawing';
 
 /** Frame statistics for one run. */
 export interface FrameSummary {
@@ -184,6 +186,54 @@ export async function measureFrames(ms: number, step: (t: number) => void): Prom
   return summariseFrames(intervals);
 }
 
+/** A drawing setting the page can try (X0 decision 2), by name for `?drawing=`. */
+export interface DrawingVariant {
+  name: string;
+  /** Short, for the comparison table. */
+  label: string;
+  settings: DrawingSettings;
+}
+
+/**
+ * The settings *Compare drawing settings* tries, cheapest last; the viewer's first.
+ * Added after the client's laptop check (2026-12-23): Chrome on Intel HD Graphics 520 held 30 fps,
+ * half the screen's 60, so each frame took just over 16.7 ms.
+ */
+export const DRAWING_VARIANTS: readonly DrawingVariant[] = [
+  { name: 'viewer', label: "viewer's: 3 px round, blended", settings: VIEWER_DRAWING },
+  { name: 'small', label: '2 px round, blended', settings: { ...VIEWER_DRAWING, pointSize: 2 } },
+  { name: 'squares', label: '3 px square, blended', settings: { ...VIEWER_DRAWING, renderPointsAsSquares: true } },
+  { name: 'opaque', label: '3 px round, no blending', settings: { ...VIEWER_DRAWING, disableAlphaBlending: true } },
+  {
+    name: 'squares-opaque',
+    label: '3 px square, no blending',
+    settings: { ...VIEWER_DRAWING, renderPointsAsSquares: true, disableAlphaBlending: true },
+  },
+  {
+    name: 'squares-opaque-small',
+    label: '2 px square, no blending',
+    settings: { pointSize: 2, renderPointsAsSquares: true, disableAlphaBlending: true },
+  },
+];
+
+/**
+ * The variant `?drawing=` names, or the viewer's.
+ *
+ * @param search - `location.search`.
+ * @returns The variant.
+ */
+export function drawingFromSearch(search: string): DrawingVariant {
+  const name = new URLSearchParams(search).get('drawing');
+  return DRAWING_VARIANTS.find((v) => v.name === name) ?? DRAWING_VARIANTS[0];
+}
+
+/** One row of a comparison: a variant's pan run and its time to draw. */
+export interface ComparisonRow {
+  variant: DrawingVariant;
+  pan: FrameSummary & { seconds: number };
+  drawMs: number | null;
+}
+
 /** Everything the page reports, for the *Results to copy* box. */
 export interface CheckScatterReport {
   /** Name of the folder opened, and its shapes. */
@@ -194,6 +244,10 @@ export interface CheckScatterReport {
   drawMs: number | null;
   /** The 10-second run, or null if not run. */
   pan: (FrameSummary & { seconds: number }) | null;
+  /** The drawing settings of `pan` and `drawMs` (the viewer's unless `?drawing=` says otherwise). */
+  drawing?: DrawingVariant;
+  /** *Compare drawing settings*: one row per variant, in place of `pan`. */
+  comparison?: readonly ComparisonRow[];
   /** WebGL, or why drawing failed. */
   webgl: WebGLInfo;
   drawError: string | null;
@@ -230,19 +284,35 @@ export function formatReport(r: CheckScatterReport): string {
   const size = (s: [number, number] | null) => (s === null ? 'n/a' : `${s[0]} x ${s[1]}`);
   const ms = (v: number | null) => (v === null ? 'n/a' : `${Math.round(v)} ms`);
   const lines = [
-    'ShapeSpaceExplorer drawing check',
+    r.comparison ? 'ShapeSpaceExplorer drawing check: drawing settings compared' : 'ShapeSpaceExplorer drawing check',
     `Data: ${r.dataset ?? 'none opened'}${r.shapes === null ? '' : ` (${r.shapes} shapes)`}`,
-    `Median frame rate: ${r.pan ? `${r.pan.medianFps} fps` : 'not run'}`,
-    `Slowest 5% of frames: ${r.pan ? `${r.pan.slowest5PctFps} fps` : 'not run'}`,
-    `Longest frame: ${r.pan ? `${r.pan.worstFrameMs} ms` : 'not run'}`,
-    `Frames: ${r.pan ? `${r.pan.frames} in ${r.pan.seconds} s` : 'not run'}`,
+  ];
+  if (r.comparison) {
+    const pad = Math.max(...r.comparison.map((row) => row.variant.label.length), 'Drawing'.length);
+    lines.push(`${'Drawing'.padEnd(pad)} | Median fps | Slowest 5% | Frames      | Time to draw`);
+    for (const { variant, pan, drawMs } of r.comparison) {
+      lines.push(
+        `${variant.label.padEnd(pad)} | ${String(pan.medianFps).padStart(10)} | ${String(pan.slowest5PctFps).padStart(10)} | ` +
+          `${`${pan.frames} in ${pan.seconds} s`.padEnd(11)} | ${ms(drawMs)}`,
+      );
+    }
+  } else {
+    lines.push(
+      `Drawing: ${(r.drawing ?? DRAWING_VARIANTS[0]).label}`,
+      `Median frame rate: ${r.pan ? `${r.pan.medianFps} fps` : 'not run'}`,
+      `Slowest 5% of frames: ${r.pan ? `${r.pan.slowest5PctFps} fps` : 'not run'}`,
+      `Longest frame: ${r.pan ? `${r.pan.worstFrameMs} ms` : 'not run'}`,
+      `Frames: ${r.pan ? `${r.pan.frames} in ${r.pan.seconds} s` : 'not run'}`,
+    );
+  }
+  lines.push(
     `Time to read: ${ms(r.readMs)}`,
-    `Time to draw: ${ms(r.drawMs)}`,
+    ...(r.comparison ? [] : [`Time to draw: ${ms(r.drawMs)}`]),
     `WebGL: ${r.webgl.version === 0 ? 'could not start WebGL' : `WebGL ${r.webgl.version}`}`,
     `Graphics: ${r.webgl.renderer}${r.webgl.unmasked ? '' : ' (masked by the browser)'}`,
     `Graphics vendor: ${r.webgl.vendor}`,
     `Acceleration: ${acceleration(r.webgl)}`,
-  ];
+  );
   if (r.drawError !== null) lines.push(`Drawing error: ${r.drawError}`);
   lines.push(
     `Browser: ${r.browser}`,

@@ -94,3 +94,31 @@ Branch `e5-reducer`, from `e4-port` (#74), which it needs for `bam.ts`. Worktree
   The test source now logs a read before checking its signal, so a read tried after a cancel would show.
 - **Checks:** typecheck and lint clean; 301 tests pass with the example data; the build bundles the task into `engine.worker`.
 - **Left for week 5 (plan E5):** many accumulators in one pass (all slices); the fixed-seed sampled mode; the Experiment 3 heap profile with real workers (E5's "done when"); and slot reads, which are not capped per chunk yet (at most 31 at once with 1,024-slot chunks).
+
+## 2026-12-23, X0 decision 2: the client's laptop check, and drawing settings compared
+
+Branch `a-w4-check-options`, from `master` after #74 and #75 merged. Worktree `.claude/worktrees/a-week4-check`.
+
+- **The client's results** (via the project owner). Lenovo ThinkPad, machine type 20JX: i7 6th generation, **Intel HD Graphics 520**, 16 GB, Ubuntu, the laptop's own 1920 × 1080 screen at scale 1, canvas 1862 × 896.
+  - Chrome 157, plugged in: median **29.9 fps**, slowest 5% 20 fps, 261 frames in 10 s, drawn in 270 ms.
+  - Chrome 157, on battery: median **30.0 fps**, slowest 5% 20 fps, 267 frames, drawn in 495 ms.
+  - Firefox 152, plugged in: median **60.8 fps**, slowest 5% 57.9 fps, 599 frames, drawn in 191 ms.
+  - Every run had hardware acceleration ("ANGLE (Intel, Mesa Intel(R) HD Graphics 520 (SKL GT2), OpenGL 4.6)" in Chrome; Firefox's coarsened "Intel(R) HD Graphics 400, or similar").
+  - By hand: smooth in both browsers. The laptop's own screen was used.
+- **Reading:** the chip copes (Firefox at the screen's 60). Chrome's median of exactly 30 means each frame takes just over 16.7 ms, so it presents every other refresh; its slowest frames take three refreshes (20 fps). That is on decision 2's 30 fps line, not clearly above it. Battery changed only the first draw. Chrome on Linux goes through ANGLE over OpenGL (Mesa), probably its worst route.
+- **What decision 2 says to do:** look at drawing settings, not the library. So the check page now has **Compare drawing settings**, which redraws the plot with six settings in turn and pans each for the usual time.
+  - The six: the viewer's (3 px round, blended); 2 px round; 3 px square; 3 px round without blending; 3 px square without blending; 2 px square without blending. regl-scatterplot's `performanceMode` is the same as square without blending.
+  - The box gets one table. `?drawing=NAME` draws with one setting for the single test.
+  - `Scatter` takes a `drawing` prop (`src/components/drawing.ts`); the viewer's defaults are unchanged.
+- **Here, in WebKit with software drawing** (Experiment 3, the client's canvas size, 5 s each): all six settings gave 5.6-5.7 fps. So in software the cost isn't the points' style. The canvas size mattered more: 17.9 fps at Playwright's default 1280 × 720 against 5.6 at 1862 × 896. The follow-up sheet (`S-drawing-settings-check.md`) therefore also asks for one run in a half-size window. On the client's chip the answer may differ, since Firefox reaches 60 at the full size.
+- **Tests:** 4 new unit tests (31 in `src/check`); 2 new end-to-end tests: the comparison redraws and pans all six and gives the table, and `?drawing=` is named in the box. All 4 of the page's end-to-end tests pass in WebKit. Typecheck and lint clean.
+- **Records:** the #16 comment is drafted (`A-X0-16-comment-draft.md`) for the project owner's approval; #16 stays open until the Chrome follow-up is back. `X0-decisions.md`'s outcome section is still only on `week-04-briefs`, so it isn't edited here.
+- **New idea (project owner, 2026-12-23):** zoomed in far enough, show each shape's outline in place of its point, but only if it stays smooth. Written into plan §10.3 with notes: E2's cache, U2's 1,000-outline cap, points first and outlines faded in, and the same frame-rate check as the gate.
+- **The client's follow-up, the same day** (Compare drawing settings; median fps, slowest 5% in brackets):
+  - Chrome, full size (1862 × 896): the viewer's 30 (29.9); 2 px round 30 (29.9); 3 px square **20** (20); 3 px round without blending 30 (29.9); 3 px square without blending 29.9 (20); 2 px square without blending **20** (20).
+  - Chrome, half-size window (930 × 617): all six 30 (one with a slowest 5% of 20).
+  - Firefox, full size: 58.7-61.1 for all six.
+  - The client: 2 px is probably a bit small.
+- **Reading:** nothing lifts Chrome above 30, not smaller or opaque points, nor a third of the pixels. So the 30 is Chrome's on this laptop, not our drawing's cost. Possible causes are frame pacing with this Mesa driver, or a power setting such as Energy Saver; not looked into, since it changes nothing we build. Square points cost more on Chrome's ANGLE route (20 fps), unlike in software here. The viewer's settings give a steady 30 in Chrome (301 frames in 10 s) and 61 in Firefox.
+- **Decision 2: settled with no change** (my recommendation; the #16 draft says so and awaits the project owner). The viewer keeps 3 px round, blended points. With it, X0 is done and M1 can close. The *Compare drawing settings* button stays as a diagnostic for other laptops.
+- **Closed (project owner, 2026-12-23):** decision 2 settled with no change. The comment is posted on #16 and #16 is closed, so X0 is done and M1 is closed. The client has agreed to meet for the M2 sign-off in week 5; the date is still to set.
