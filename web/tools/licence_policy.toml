@@ -108,3 +108,21 @@ licences = ["GPL-2.0-or-later"]
 reason = "The repository's own licence. Its GPL hooks run at build time only; see pyinstaller."
 decided_by = "Proposed by C (Claude) in the P1 executables PR; for A and the project owner to accept"
 date = "2026-12-23"
+
+# Found by the executables workflow's first Windows run (#84, 2026-12-23; C): two packages present
+# only on Windows. Neither is imported by the converter, so neither goes into the executable.
+[[correction]]
+ecosystem = "python"
+package = "colorama"
+when_declared = "BSD License (classifier)"
+licence = "BSD-3-Clause"
+reason = """LICENSE.txt in the 0.4.6 wheel is the three-clause BSD licence. pytest needs it on \
+Windows; not in the executable."""
+
+[[correction]]
+ecosystem = "python"
+package = "argcomplete"
+when_declared = "Apache Software License (classifier)"
+licence = "Apache-2.0"
+reason = """LICENSE.rst in the 3.9.1 wheel is the Apache License 2.0. Present in the Windows \
+runner's Python, which the licence report reads; not imported by the converter."""

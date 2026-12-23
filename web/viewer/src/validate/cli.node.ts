@@ -24,6 +24,12 @@
  * averaged. With `--fixture`, the fixture's `slicer_outlines.f32` holds the small strips and squares
  * (64 shapes or fewer); the rest are skipped, by name. A fixture without that file skips them all.
  *
+ * *Added 2026-12-23 by Claude (Opus 5.5, `claude-opus-5-5`) as A (E7, week 5):* the index-set and
+ * group means and the FFT fields (`golden-averages.ts`) run after the slicer's, on the same pool and
+ * outlines. In fixture mode, E4's `bam-exp1/outlines.f32` holds the three small index sets and the FFT
+ * shapes; the two large sets and both groups are skipped, by name. `fft.from_coords` and
+ * `fft.matlab_stored` need no outlines, so they run even without them.
+ *
  * *Updated 2026-12-23 by Claude (Opus 5.5, `claude-opus-5-5`) as B, A's review of #73:* exit codes
  * 2 and 3 kept apart from 1.
  *
@@ -36,10 +42,11 @@ import { parseArgs } from 'node:util';
 import { readPoints } from '../data/bundle';
 import { FsSource, openFsBundle } from '../data/fs-source.node';
 import { readOutlineLayout, type OutlineLayout } from '../data/outline-cache';
-import { SHAPEMEAN_CHUNK_TASK, shapeMeanChunk } from '../engine/stream-mean';
+import { readOutline, SHAPEMEAN_CHUNK_TASK, shapeMeanChunk } from '../engine/stream-mean';
 import { inProcessPool } from '../workers/in-process-worker';
 import type { WorkerPool } from '../workers/pool';
 import { AVERAGE_TOLERANCE, perSetAverager, runSlicerAverageCases, type Averager, type SlicerAverageOptions } from './averages';
+import { runGoldenAverageCases } from './golden-averages';
 import { allPassed, DatasetMismatchError, formatReport, runGoldenCases, type CaseResult, type GoldenFile, type ValidationInput } from './cases';
 
 const USAGE = `Usage:
@@ -182,19 +189,24 @@ const AVERAGE_TASKS = { [SHAPEMEAN_CHUNK_TASK]: shapeMeanChunk };
  */
 async function averageCases(read: Inputs, makeAverager: AveragerFactory): Promise<CaseResult[]> {
   if (read.outlines === undefined) {
-    return ['x', 'x.display', 'y', 'y.display', 'squares', 'squares.display'].map((name) => ({
+    const noOutlines = `no outlines (${FIXTURE_FILES.outlines} is missing)`;
+    const slicer: CaseResult[] = ['x', 'x.display', 'y', 'y.display', 'squares', 'squares.display'].map((name) => ({
       kind: 'averages',
       name: `averages.slicer.${name}`,
       status: 'skip',
       maxError: null,
       tolerance: AVERAGE_TOLERANCE,
-      detail: `no outlines (${FIXTURE_FILES.outlines} is missing)`,
+      detail: noOutlines,
     }));
+    return [...slicer, ...(await runGoldenAverageCases(read.input, { missingReason: noOutlines }))];
   }
   const { source, layout, available, missingReason } = read.outlines;
   const pool = inProcessPool(AVERAGE_TASKS);
   try {
-    return await runSlicerAverageCases(read.input, makeAverager(pool, source, layout), { available, missingReason });
+    const average = makeAverager(pool, source, layout);
+    const slicer = await runSlicerAverageCases(read.input, average, { available, missingReason });
+    const outline = (shape: number, signal?: AbortSignal) => readOutline(source, layout, shape, signal);
+    return [...slicer, ...(await runGoldenAverageCases(read.input, { average, outline, available, missingReason }))];
   } finally {
     pool.terminate();
   }
