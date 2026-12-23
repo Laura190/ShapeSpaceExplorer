@@ -8,7 +8,7 @@
 
 ## Update 2026-12-23: the re-run matches; this is U3's reference
 
-The client reported **a bug in `compSliceGrouping`**, fixed it in their local copy, and re-ran the Slicer. Their zip `Slicer_5x_5y.zip` holds the two CSVs and 21 figure files (`.fig` and `.eps`). It has no code and no `groups.mat`.
+The client's local copy was wrong; updating it fixed the issue, and they re-ran the Slicer. Their zip `Slicer_5x_5y.zip` holds the two CSVs and 21 figure files (`.fig` and `.eps`). It has no code and no `groups.mat`.
 
 - **Stored** (outside git) in `/home/camdu/Documents/sse_example_data/golden/slicer_exp1_5x5_received_2026-12-23/`, with `SHA256SUMS`. The zip as received is next to it.
   - `4_Table_Square_Histograms.csv`: sha256 `22c8847e…95a7`.
@@ -22,7 +22,7 @@ The client reported **a bug in `compSliceGrouping`**, fixed it in their local co
 
 **These two CSVs are U3's reference** for "both CSVs diff clean against MATLAB output".
 
-### The client's fix: we need to see it
+### The client's fix: the exact difference remains unverified
 
 The `compSliceGrouping` in this repository gives the right counts as it stands. Its body is the same in:
 - every version of `SpaceSlicer.m` in the fork's history;
@@ -32,12 +32,12 @@ The `compSliceGrouping` in this repository gives the right counts as it stands. 
 That copy ran in the client's own MATLAB R2024a for the golden file and counted all 7,845 shapes. So the fault was in the copy of the code that produced the first run, not in the code in this repository.
 
 **Asked of the client:**
-1. **The change:** a diff, or the file before and after the fix, and where that copy came from. *Answered 2026-12-23* (below).
+1. **The change:** a diff, or the file before and after the fix, and where that copy came from. *Partly answered 2026-12-23* (below).
 2. ~~**`groups.mat`**~~ **Received 2026-12-23** (see below).
 
-### The client's answer (2026-12-23): lines 514-527 commented out
+### The client's answer (2026-12-23): reported lines 514-527
 
-The client's copy **came from pulling the repository**. The fix was to **comment out lines 514-527 of `SpaceSlicer.m`**.
+The client reported that their copy **came from pulling the repository** and that they commented out lines 514-527 of `SpaceSlicer.m`. The reported line range has not been verified against their copy.
 
 In every published copy, those lines are not extra code:
 
@@ -47,11 +47,11 @@ In every published copy, those lines are not extra code:
 | Fork `python-port`, `shape_set` | `23d41c0`, `146b16e` | the same |
 | Canonical `cmcb-warwick` `master`, `pr-7` | `5a01eef`, `04d6eed` | the same |
 
-Commenting out those lines in a published copy would remove the end of `compSliceGrouping` and the header of `plotFigureGrid`. MATLAB would then refuse the file, or fail on undefined `x_slices`. It would not change the counts. So **the client's copy had about 14 lines inside `compSliceGrouping` that no published version has**, most likely an uncommitted local edit in their clone. They would sit between `idx(proj>bounds(i))=i; end` and the function's `end`, where they could reset `idx` for every shape above the midpoint of the projection.
+Commenting out those lines in a published copy would remove the end of `compSliceGrouping` and the header of `plotFigureGrid`. MATLAB would then refuse the file, or fail on undefined `x_slices`. It would not change the counts. Without the client's actual diff, the reported line range and the precise difference in their copy remain unverified.
 
 **Conclusion:**
 - **The repository's code is correct.** No upstream report is needed and no MATLAB code changes.
-- **The first run's 928 came from a local modification.** The re-run, with those lines commented out, is the right reference. That is also the evidence: its counts equal the golden file's, which ran the published function.
+- **Updating the client's incorrect local copy fixed the issue.** The re-run is the right reference: its counts equal the golden file's, which ran the published function. The exact difference responsible for the first run's 928 remains unverified.
 - **Optional, to close the record:** the commented-out lines themselves (a copy of lines 510-530 of their file), or `git status` and `git diff 4-Shape_Averaging/SpaceSlicer.m` in their clone. Not needed for U3.
 
 ### `groups.mat` (received 2026-12-23)

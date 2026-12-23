@@ -23,7 +23,7 @@ We sent these last week. Please come with an answer, or questions:
 2. **Very large selections.** Beyond about 20,000 selected shapes, the reference shape for an average would be chosen from a random sample, and the result labelled "approximate".
 
 ### 4. The MATLAB Space Slicer tables: done
-*Updated 2026-12-23.* Thank you for finding the problem and re-running: the new tables match our reference in every square and group. They are now the reference for our Space Slicer. *Both answered 2026-12-23, thank you.* `groups.mat` matches. In every published copy, lines 514-527 are the end of `compSliceGrouping` and the start of the next function, so your clone must have had a local edit there. The published code gives the right counts. Optional: if you can send the lines you commented out, or the output of `git diff 4-Shape_Averaging/SpaceSlicer.m` in your clone, it closes the record.
+*Updated 2026-12-23.* Thank you for updating your local copy and re-running: the new tables match our reference in every square and group. They are now the reference for our Space Slicer. `groups.mat` matches. The reported lines 514-527 are unverified: in every published copy, they are the end of `compSliceGrouping` and the start of the next function. The published code gives the right counts. Optional: if you can send the lines you commented out, or the output of `git diff 4-Shape_Averaging/SpaceSlicer.m` in your clone, it closes the record.
 
 *Asked earlier:*
 1. **What you changed in `compSliceGrouping`:** a diff, or the file before and after, and where that copy came from. The copy in the project repository already gives the right counts, so we'd like to know where the faulty copy came from.
