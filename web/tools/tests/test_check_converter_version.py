@@ -98,6 +98,16 @@ def test_an_installed_change_must_raise_the_version(repo, capsys, path, text, re
     assert reason in out
 
 
+def test_it_works_from_a_subfolder(repo, capsys, monkeypatch):
+    """CI runs it from web/converter; #83's first run passed a change from there."""
+    write(repo, f"{ccv.CONVERTER}/src/sse_convert/cli.py", "two\n")
+    commit(repo, "change")
+    monkeypatch.chdir(repo / ccv.CONVERTER)
+    code, out = run(capsys)
+    assert code == 1
+    assert "src/sse_convert/cli.py changed" in out
+
+
 def test_a_raised_version_passes(repo, capsys):
     write(repo, f"{ccv.CONVERTER}/src/sse_convert/cli.py", "two\n")
     write(repo, ccv.INIT, '"""Doc."""\n\n__version__ = "0.2.1"\n')
