@@ -90,3 +90,17 @@ Derived with `computed` (one per store, not one per view): `visible` (a `Uint8Ar
 1. **Filters versus selection:** is "a filter changes what is shown, and the selection is kept" right for U2? The alternative is to clear or intersect the selection on a filter change.
 2. Should U2's camera (zoom and pan) be in the hash? I've left `explorer: {}` for you to fill in.
 3. Is it fine for the hash to apply when `b` is missing, or should a hash without `b` be ignored too?
+
+### A's review of the note (2026-12-23): approved, with these answers and changes
+These override the note above where they differ.
+
+- **Q1, filters and selection:** a filter changes what is shown, and the selection is kept, so clearing the filter brings it back. Hidden selected shapes must not count without being seen: **`selectedVisible` is a first-class value**, a sorted `Uint32Array` memoised on `(selection.version, filters)`, not only a mask. U2's average panel, outline overlay and CSV export use it, and E5 jobs take its indices. The status reads "N selected (M hidden by filters)".
+- **Q2, camera:** in the hash, reserved as `cam=<x>,<y>,<zoom>` (centre in data units to 4 significant figures, zoom to 3). Also reserved: `ax=<xfeature>,<yfeature>` for the scatter's axes. A fills in `views.explorer` in U2.
+- **Q3, a hash without `b`:** it applies, except for **dataset-bound settings**: `cam`, and `colour=feature:…` or `ax` when the name isn't in this bundle. Those apply only when `b` matches. A bad or unknown value falls back to its default, with no error.
+- **(a) Clusters:** plan D8 says filter by "group, stack, cluster". Clusters are not groups. They come from affinity propagation (`5-Extended_Affinity_Propagation`), and the `clusters` layer is reserved for Phase 2 (WEB_VIEWER_PLAN §4, line 120), so no Release 1 bundle has one. `filters` gets a slot, `clusters: Set<number> | null`, that is always `null` in Release 1, so the plan's filter isn't silently dropped.
+- **(b) Freezing:** `Object.freeze` throws a TypeError on a non-empty typed array, so only the wrapper is frozen. The development check keeps a cheap checksum of `indices` and compares it on the next `select`.
+- **(c) `version`:** one counter for the page's lifetime. It doesn't reset when another bundle opens, so a view memoised on the old bundle's version 3 can't match the new one's.
+- **(d) View rule, hidden tabs:** a `ResizeObserver` reports 0 × 0 for a `hidden` view. **A view never resizes its canvas to 0** (that loses the WebGL drawing buffer), and it resizes and redraws once when shown again. Playwright switches tabs once with the scatter drawn.
+- **(e) Secure context:** `crypto.subtle`, `showDirectoryPicker` and IndexedDB need one. The Playwright run checks the viewer opened from `file://` (L1/H1) on Chromium and Firefox. Without `crypto.subtle`, `b` falls back to a short non-cryptographic hash of id and revision (FNV-1a, 32 bits). `b` only has to tell bundles apart, not hide anything.
+- **(f) Recent folders:** keyed by dataset key, so two copies of one bundle in different folders share one entry, and the newest wins. Accepted.
+- **(g) Selection order:** the selection's indices are sorted, so the store's averages add shapes in index order, not in the order they were picked. That is deliberate: it's deterministic, and only about 1e-16 from any other order. E7's golden index sets still go through E5 directly, in MATLAB's order. Nobody should "fix" this later.
