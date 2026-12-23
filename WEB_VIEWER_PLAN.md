@@ -87,6 +87,8 @@ Checked on Experiment 3 (and consistent with Experiment 1).
 
 Shape and track counts are measured; byte sizes are computed from them and to be confirmed by the converter's report.
 
+*Measured 2026-12-22 by Claude (Opus 5.5, `claude-opus-5-5`) as C (ticket C4, `web/converter/docs/size-report.md`):* the Experiment 3 bundle is **215.6 MB**: outlines 154.9 MB (plus 0.3 MB of chunk indexes and `chunk`/`slot` columns), raw track contours 55.8 MB, features 2.9 MB, and the point table **1.7 MB** (46 B per shape for `score`, `stack` and `piece`; 58 B with `track`, `frame`, `chunk` and `slot`). Experiment 1 is 54.3 MB. Int16 outlines would bring Experiment 3 to 138.2 MB, but every shape's rounding error would exceed the §7.2 gate (1.5e-5 at best, per-shape box), so the report recommends Float32 for Release 1. It converts in under 4 minutes with a peak memory of 561 MB.
+
 | Item | Per shape | At 37,818 shapes |
 |---|---|---|
 | Point record (x, y, stack, track, frame and a few columns) | about 40-80 B | **about 1.5-3 MB** (always loaded whole, R1) |

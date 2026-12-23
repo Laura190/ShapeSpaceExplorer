@@ -327,3 +327,82 @@ Finding 2 sets the merge order with #48.
   user sees why the run paused (about 3 s in all).
 - `writer.py:440`: `(out / MARKER).unlink()` is unguarded. If it fails, the new bundle keeps a
   file the manifest doesn't list, which the viewer's file-list check reports.
+
+## Second round, 2026-12-23
+
+### C4 and F6 (PR #52, `c4-size-report` at `c31a5a9`, including #53's merge `45a230e`)
+
+**Verdict: approve the final commit.** Every finding from the first round is addressed.
+
+- **#53 finding 1, the contract test.** *Verified by running:* the converter's contract bundles,
+  then the first round's mutation on `all-v5` (score transposed, frame reversed, sha256s
+  updated). `contract.test.ts` now fails at "score row 0"; unmutated, all 20 pass. The
+  expected values come from the source `.mat` files (`tests/expected_values.py`), not from the
+  converter's own output.
+- **#53 finding 2, the conflict with #48.** Agreed: if #52 merges first, A switches
+  `contract.test.ts` to `openLocalBundle` in #48.
+- **#53 finding 3, line endings.** `web/fixtures/.gitattributes` (`* -text`) is in, and
+  `git check-attr` shows `text: unset` on `Dist_ratio.f32`.
+- **#53 finding 4, attribution.** The creators are named in `web/fixtures/README.md`.
+- **#53 finding 5, Playwright.** Now a follow-up in the plan.
+- **#52 nits:**
+  - the fast-path test counts `_convert` calls and has a NaN element;
+  - the chunk list JSON is indented and holds bundle names only;
+  - the summary says 3 min 51 s, matching the table.
+- **CI on #52:** all 9 checks green, the contract check included.
+
+### CI gap 1 (PR #54, `ci-gap1-os-matrix` at `290bef8`, now based on `c4-size-report`)
+
+**Verdict: approve the final commit.**
+
+- **Finding 1, the only copy deleted.** *Read:* `_prepare_tmp` now renames a `.old` with no
+  `<out>` back to `<out>` before anything else, and only discards `.old` when a newer `<out>`
+  exists. The first round's reproduction is now a unit test.
+- **Finding 2, interrupted deletes.** Every delete goes through a rename to
+  `<out>.trash-<pid>-<n>`, and the next run clears those. A half-deleted folder can only ever be
+  trash.
+- **Finding 3, the rollback.** It is retried, and if it still fails, the `ConvertError` says
+  where the old bundle is.
+- **Finding 4, a real Windows lock.** There are now three Windows-only tests; they are skipped
+  here and run on the Windows job.
+- **Nits:** `_retry` is typed and logs at WARNING; the marker is removed only once the new
+  bundle is in place, with a warning if that fails.
+- *Ran:* converter suite at `290bef8`: 197 passed, 3 skipped (Windows only); ruff clean.
+- **CI on #54:** all 11 checks green, including Windows and **macOS**.
+
+**Merge order:**
+1. Merge #54 into `c4-size-report`.
+2. Merge #52 into `master`, **and swap the required checks at that point**: remove
+   `Converter and tools (Python)`; add the three per-OS checks and
+   `Converter output read by the viewer (contract)`.
+3. Every other open PR then needs **Update branch**.
+
+### E3 follow-up (PR #43, `e3-followup`, B's `1b3f65c`; not pushed when this was written)
+
+B reports that every finding is addressed:
+- the second-cancel test waits 100 ms;
+- timing tests have no retries, and Playwright uses 1 worker in CI;
+- `drop()` refills spares;
+- the log is reworded.
+
+A agrees with the 1-worker change in `playwright.config.ts`, which costs about 11 s of the
+e2e step. The project owner's new rule, cancels on one pool at least 100 ms apart, is now in
+the plan's E5 and U3 rows. A reviews the final commit once it is pushed.
+
+### E6 review fixes (branch `e6-review-fixes` at `92c6f9f`, B; a PR stacked on #43; reviewed before it was pushed)
+
+**Verdict: approve.**
+
+- **Finding 1 (CI):** done by #57.
+- **Findings 2 and 5:** documented, in the `medoid.test.ts` header and `pcaFirstAxis`. E7's
+  comparison rule is now in the plan's E7 row.
+- **Finding 3:** a new inventory row, S19a. `golden.test.ts` asserts `explorer_lookup_matches`
+  inside the medoid test, leaving the fixture header alone.
+- **Finding 4:** `referenceByAxisDistance` returns `members[0]` when every distance is NaN, as
+  MATLAB's `min` does. The test covers `[3, 0]`, which gives 3.
+- **Nits:**
+  - `runMedoid` copies `y` when it shares `x`'s buffer, with a test that fails without the fix;
+  - a new e2e test cancels a medoid mid-loop (B: 30 of 30 within 100 ms);
+  - the `complex.ts` wording is softened.
+- *Ran:* vitest at `92c6f9f`: 107 passed, 1 skipped. Typecheck and lint clean.
+- *Not run here:* the e2e tests (B reports 33 passed and 6 skipped under `CI=1`).

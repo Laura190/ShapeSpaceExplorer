@@ -132,6 +132,43 @@ class Model:
     def group_counts(self, groups: list[Group] | tuple[Group, ...]) -> dict[str, int]:
         return {g.name: int(self.group_mask(g).sum()) for g in groups}
 
+    def subset(self, track_ids: list[int]) -> tuple[Model, np.ndarray]:
+        """The model restricted to whole tracks, for a small bundle such as F6's fixture.
+
+        Added 2026-12-22 by Claude (Opus 5.5, ``claude-opus-5-5``) as C (ticket F6). Shapes keep
+        their order; each kept track's ``first_shape`` is renumbered within the subset. Track
+        ids, stacks, cells, pieces and the dropped entries stay as they are in the files.
+
+        :param track_ids: ids of the tracks to keep (``BigCellDataStruct`` entries, 0-based, as
+            in ``tracks/index.json``), in any order.
+        :returns: the subset model, and a boolean mask over this model's shapes saying which are
+            kept (to cut the other per-shape tables the same way).
+        :raises ModelError: if an id is not a track of this model, or no id is given.
+        """
+        wanted = set(track_ids)
+        _require(bool(wanted), "the subset names no tracks")
+        unknown = wanted - {t.id for t in self.tracks}
+        _require(not unknown, f"the subset names tracks that do not exist: {sorted(unknown)}")
+        keep = np.isin(self.track, sorted(wanted))
+        tracks, start = [], 0
+        for t in self.tracks:
+            if t.id in wanted:
+                tracks.append(Track(t.id, t.stack, t.cells, start, t.n_frames, t.pieces))
+                start += t.n_frames
+        sub = Model(
+            int(keep.sum()),
+            self.stack[keep],
+            self.track[keep],
+            self.frame[keep],
+            self.piece[keep],
+            tracks,
+            self.dropped,
+            self.n_entries,
+            dict(self.checks),
+            dict(self.notes),
+        )
+        return sub, keep
+
 
 def _require(ok: bool, message: str) -> None:
     if not ok:
