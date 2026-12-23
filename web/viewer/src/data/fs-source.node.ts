@@ -33,8 +33,9 @@ export class FsSource implements DataSource {
     try {
       const s = await stat(full);
       if (!s.isFile()) throw new FileNotFoundError(path);
-      this.sizes.set(path, s.size);
-      return s.size;
+      const measured = this.sizes.get(path) ?? s.size;
+      this.sizes.set(path, measured);
+      return measured;
     } catch (error) {
       throw mapError(error, path);
     } finally {
