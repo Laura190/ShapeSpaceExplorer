@@ -85,8 +85,10 @@ jobs:
         if: matrix.python == ''
         run: |
           pipx --version
-          pipx install --python "$(python -c 'import sys; print(sys.executable)')" .
-          bin=$(pipx environment --value PIPX_BIN_DIR)
+          # tr -d '\r': Windows programs may end lines with CR LF, and bash keeps the CR.
+          # (The Windows log showed none here, but nothing promises that; Copilot's review of #72.)
+          pipx install --python "$(python -c 'import sys; print(sys.executable)' | tr -d '\r')" .
+          bin=$(pipx environment --value PIPX_BIN_DIR | tr -d '\r')
           if command -v cygpath > /dev/null; then bin=$(cygpath -u "$bin"); fi
           echo "SSE_CONVERT=$bin/sse-convert" >> "$GITHUB_ENV"
       - name: Run the installed sse-convert
