@@ -14,6 +14,8 @@ import { FileNotFoundError, FolderReadError, type DataSource } from './source';
 export class FsSource implements DataSource {
   readonly kind = 'fs';
   readonly name: string;
+  /** Each file's size when it was first measured; see {@link DataSource} on files that change. */
+  private readonly sizes = new Map<string, number>();
 
   /** @param root - Absolute path of the bundle folder. */
   constructor(private readonly root: string) {
@@ -23,10 +25,19 @@ export class FsSource implements DataSource {
   async size(path: string, signal?: AbortSignal): Promise<number> {
     signal?.throwIfAborted();
     const full = this.resolve(path);
+    // Updated 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5) as B: the first size is kept, as
+    // LocalDirSource keeps its listing's, so a file that got shorter gives FolderReadError when
+    // read rather than RangeError (finding 1 of the E1 review).
+    const known = this.sizes.get(path);
+    if (known !== undefined) return known;
     try {
       const s = await stat(full);
       if (!s.isFile()) throw new FileNotFoundError(path);
-      return s.size;
+      // Two calls can stat the same file at once; the first to finish sets the size, and the other
+      // returns it too, so every caller sees one size per path (A's review of #66).
+      const measured = this.sizes.get(path) ?? s.size;
+      this.sizes.set(path, measured);
+      return measured;
     } catch (error) {
       throw mapError(error, path);
     } finally {

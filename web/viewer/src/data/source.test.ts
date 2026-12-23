@@ -7,7 +7,8 @@
  *
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-23 (ticket E1).
  */
-import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { readFileSync, statSync } from 'node:fs';
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, truncate, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join, relative } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -15,31 +16,58 @@ import { makeTestBundle } from '../../scripts/make-test-bundle.mjs';
 import { BundleError, readPoints } from './bundle';
 import { openFsBundle } from './fs-source.node';
 import { folderFromEntry, folderFromFileList, folderFromHandle, type LocalFolder } from './local-folder';
-import { FileNotFoundError, openLocalBundle, type DataSource } from './source';
+import { FileNotFoundError, FolderReadError, openLocalBundle, type DataSource } from './source';
 
 let tmp: string;
+/** Bundles the shorter-file test changes; apart from `tmp`, whose bundles openLocalBundle counts. */
+let shrinkTmp: string;
 /** The bundle every source reads: 300 shapes with outline chunks of 128 (each chunk 512 KiB). */
 let bundleDir: string;
 
 beforeAll(async () => {
   tmp = await mkdtemp(join(tmpdir(), 'sse-e1-'));
+  shrinkTmp = await mkdtemp(join(tmpdir(), 'sse-e1-shrink-'));
   bundleDir = join(tmp, 'exp-test');
   await makeTestBundle(bundleDir, { points: 300, stacks: 6, shapes: true, chunkSize: 128 });
 });
 afterAll(async () => {
   await rm(tmp, { recursive: true, force: true });
+  await rm(shrinkTmp, { recursive: true, force: true });
 });
 
 // ---------------------------------------------------------------------------------------------
 // The browser's three ways in, faked from a folder on disk.
 
-/** Every file below `dir`: its path relative to `dir`, and its contents as a File. */
+/**
+ * A File that reads the disk each time it is asked, as a directory handle's `getFile()` gives the
+ * file as it is now; so a test can change a file after the folder was opened. *Added 2026-12-23 by
+ * Claude (Opus 5.5, `claude-opus-5-5`) as B, for the shorter-file test.*
+ */
+class DiskFile extends File {
+  constructor(
+    private readonly full: string,
+    name: string,
+  ) {
+    super([], name);
+  }
+  override get size(): number {
+    return statSync(this.full).size;
+  }
+  override slice(start?: number, end?: number, type?: string): Blob {
+    return new Blob([readFileSync(this.full)]).slice(start, end, type);
+  }
+  override arrayBuffer(): Promise<ArrayBuffer> {
+    return new Blob([readFileSync(this.full)]).arrayBuffer();
+  }
+}
+
+/** Every file below `dir`: its path relative to `dir`, and the file as a {@link DiskFile}. */
 async function filesBelow(dir: string): Promise<Map<string, File>> {
   const out = new Map<string, File>();
   for (const entry of await readdir(dir, { recursive: true, withFileTypes: true })) {
     if (!entry.isFile()) continue;
     const full = join(entry.parentPath, entry.name);
-    out.set(relative(dir, full).split('\\').join('/'), new File([await readFile(full)], entry.name));
+    out.set(relative(dir, full).split('\\').join('/'), new DiskFile(full, entry.name));
   }
   return out;
 }
@@ -175,6 +203,27 @@ describe.each(SOURCES)('%s', (_label, open) => {
     await expect(source.readRange(SCORE, 10, 5)).rejects.toBeInstanceOf(RangeError);
     await expect(source.readRange(SCORE, -1, 5)).rejects.toBeInstanceOf(RangeError);
     await expect(source.readRange(SCORE, 0.5, 5)).rejects.toBeInstanceOf(RangeError);
+  });
+
+  // Added 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5) as B: finding 1 of the E1 review.
+  it('says FolderReadError for a file that got shorter after it was measured', async () => {
+    const dir = await mkdtemp(join(shrinkTmp, 'shrink-'));
+    await makeTestBundle(dir, { points: 20, stacks: 2 });
+    const changing = await open(dir);
+    const size = await changing.size(SCORE);
+    await truncate(join(dir, SCORE), size - 8);
+    for (const call of [
+      () => changing.readFile(SCORE),
+      () => changing.readRange(SCORE, 0, size),
+      () => changing.readRange(SCORE, size - 8, size),
+    ]) {
+      await expect(call()).rejects.toBeInstanceOf(FolderReadError);
+    }
+    // Still the caller's mistake: a range outside the size the source gave.
+    await expect(changing.readRange(SCORE, 0, size + 1)).rejects.toBeInstanceOf(RangeError);
+    // What the shorter file still holds reads as before.
+    const now = new Uint8Array(await readFile(join(dir, SCORE)));
+    expect(new Uint8Array(await changing.readRange(SCORE, 0, size - 8))).toEqual(now);
   });
 
   it('says NotFoundError for a missing file, from every method', async () => {
