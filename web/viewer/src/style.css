@@ -9,3 +9,20 @@ header p { margin: 0; }
 /* The scatter fills the rest of the window; regl-scatterplot gets its size from this box. */
 .scatter { position: relative; flex: 1; min-height: 0; }
 .scatter canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* U1 app shell: tabs and panels. Added 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5), working as B. */
+.muted { color: #666; }
+.note { margin: 0; color: #7a4b00; }
+.recent ul { margin: 0.25rem 0 0; padding-left: 1.2rem; }
+button.link { background: none; border: none; padding: 0; color: #0b57d0; text-decoration: underline; cursor: pointer; font: inherit; }
+.tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; padding: 0 1rem; border-bottom: 1px solid #ddd; }
+.tabs [role='tablist'] { display: flex; gap: 0.25rem; }
+.tabs [role='tab'] { font: inherit; padding: 0.4rem 0.9rem; border: 1px solid transparent; border-bottom: none; background: none; cursor: pointer; }
+.tabs [role='tab'][aria-selected='true'] { border-color: #ddd; background: #fff; margin-bottom: -1px; font-weight: 600; }
+.tabs [role='tab']:disabled { color: #999; cursor: not-allowed; }
+.tab-reason { font-size: 0.9em; }
+.selection { margin-left: auto; }
+/* A panel fills the rest of the window; a hidden one takes no space (its view keeps its state). */
+.panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.panel[hidden] { display: none; }
+.placeholder { padding: 1rem; }

@@ -1,0 +1,338 @@
+/**
+ * The viewer's shared store (ticket U1; the store design note and A's review in
+ * `briefs/week-05/B-engineering-log.md`). Plain modules of Preact signals, no Context.
+ *
+ * **Rules for views (U2-U6):**
+ * - Read the signals; change them only through this module's functions, never by assigning to a
+ *   signal. The rules ("a new bundle clears the selection", the hash) then live here, once.
+ * - The selection is shared by every tab. Use {@link selectedVisible} for anything computed from it
+ *   (averages, overlays, exports): selected shapes hidden by a filter don't count. Show
+ *   "N selected (M hidden by filters)" where it matters.
+ * - Never write to a selection's `indices` (see `selection.ts`).
+ * - Every tab's view stays mounted while its bundle is open, hidden with `hidden`. A hidden view's
+ *   `ResizeObserver` reports 0 × 0: **never resize a canvas to 0** (it loses the WebGL drawing buffer);
+ *   resize and redraw once when shown again. Run heavy work only when your tab is the active one.
+ *
+ * @packageDocumentation
+ * Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-23 (ticket U1). Grew out of A's
+ * `state.ts` (V1, E1), which re-exports the bundle loading from here for the check pages.
+ */
+import { batch, computed, effect, signal } from '@preact/signals';
+import { BundleError, readPoints, type Points } from '../data/bundle';
+import { groupMembership, initialGroups, readBundleGroups, savedGroupsOrNull, type Group, type GroupsOrigin } from '../data/groups';
+import type { LocalFolder } from '../data/local-folder';
+import { openLocalBundle, type DataSource } from '../data/source';
+import { datasetKey } from './dataset-key';
+import { defaultSettings, readHash, TABS, writeHash, type TabId, type ViewSettings } from './hash';
+import { checksum, emptySelection, makeSelection, selectionMask, visibleIndices, type Selection, type SelectionOrigin } from './selection';
+
+// ---------------------------------------------------------------------------------------------
+// The bundle
+
+export type LoadState =
+  | { kind: 'empty' }
+  | { kind: 'loading'; folder: string }
+  | {
+      kind: 'ready';
+      folder: string;
+      source: DataSource;
+      points: Points;
+      readMs: number;
+      /** The dataset key (`dataset-key.ts`): the hash's `b`, the recent list's key. */
+      key: string;
+      /** The bundle's feature column names. */
+      features: string[];
+    }
+  | { kind: 'error'; folder: string; message: string };
+
+/** The open bundle. */
+export const bundle = signal<LoadState>({ kind: 'empty' });
+
+/** The ready bundle, or `null`. */
+export const ready = computed(() => (bundle.value.kind === 'ready' ? bundle.value : null));
+
+// ---------------------------------------------------------------------------------------------
+// Shared state
+
+/** What is shown: `null` means no filter on that field. */
+export interface Filters {
+  stacks: ReadonlySet<number> | null;
+  /** Group positions in {@link groups}. */
+  groups: ReadonlySet<number> | null;
+  /**
+   * Plan D8's cluster filter. Clusters come from affinity propagation (Phase 2); no Release 1 bundle
+   * has them, so this is always `null` for now (A's review, point a).
+   */
+  clusters: null;
+}
+
+const NO_FILTERS: Filters = Object.freeze({ stacks: null, groups: null, clusters: null });
+
+/** The shared selection. */
+export const selection = signal<Selection>(emptySelection());
+/** What is shown. */
+export const filters = signal<Filters>(NO_FILTERS);
+/** The groups, and where they came from (U6). */
+export const groups = signal<{ groups: Group[]; origin: GroupsOrigin; problem: string | null }>({ groups: [], origin: 'none', problem: null });
+/** The view settings, which the URL hash carries. */
+export const settings = signal<ViewSettings>(defaultSettings(false));
+/** The bundle's defaults, which the hash leaves out. */
+const defaults = signal<ViewSettings>(defaultSettings(false));
+/** A message about the view (for example a link for another dataset), or `null`. */
+export const viewNote = signal<string | null>(null);
+
+/** 1 for each shown shape, or `null` when nothing is filtered. */
+export const visible = computed<Uint8Array | null>(() => {
+  const b = ready.value;
+  const f = filters.value;
+  if (b === null || (f.stacks === null && f.groups === null)) return null;
+  const { stack, n } = b.points;
+  const mask = new Uint8Array(n).fill(1);
+  if (f.stacks !== null) for (let i = 0; i < n; i++) if (!f.stacks.has(stack[i])) mask[i] = 0;
+  if (f.groups !== null) {
+    const inGroup = new Uint8Array(n);
+    const members = groupMembership(stack, groups.value.groups).members;
+    for (const g of f.groups) for (const i of members[g] ?? []) inGroup[i] = 1;
+    for (let i = 0; i < n; i++) mask[i] &= inGroup[i];
+  }
+  return mask;
+});
+
+/** The selected shapes that are shown: sorted, the selection's own array when nothing is hidden. */
+export const selectedVisible = computed<Uint32Array>(() => visibleIndices(selection.value, visible.value));
+
+/** Selected shapes hidden by the filters. */
+export const hiddenSelected = computed(() => selection.value.indices.length - selectedVisible.value.length);
+
+/** 1 for each selected shape; built once per selection, only when a view asks. */
+export const selectedMask = computed<Uint8Array>(() => selectionMask(selection.value, ready.value?.points.n ?? 0));
+
+/** Why each tab is disabled, or `null` when it can be used. */
+export const tabProblems = computed<Record<TabId, string | null>>(() => {
+  const b = ready.value;
+  if (b === null) return { explorer: 'Open a bundle first', slicer: 'Open a bundle first', tracks: 'Open a bundle first' };
+  const layers = b.points.manifest.layers;
+  const shapes = layers.shapes === undefined ? 'This bundle has no outlines (shapes layer)' : null;
+  return { explorer: shapes, slicer: shapes, tracks: layers.tracks === undefined ? 'This bundle has no tracks layer' : null };
+});
+
+/** The tab shown: the chosen one, or the first that can be used. */
+export const activeTab = computed<TabId>(() => {
+  const problems = tabProblems.value;
+  const chosen = settings.value.tab;
+  if (problems[chosen] === null) return chosen;
+  return TABS.find((t) => problems[t] === null) ?? chosen;
+});
+
+// ---------------------------------------------------------------------------------------------
+// Changing the state
+
+let selectionSum: number | null = null;
+
+/**
+ * Selects shapes, replacing the selection.
+ *
+ * @param indices - 0-based; a sorted, unique `Uint32Array` is taken over without a copy. Don't write
+ * to it afterwards.
+ * @param origin - Where the selection came from.
+ * @throws `RangeError` if no bundle is open or an index is not one of its shapes.
+ */
+export function select(indices: ArrayLike<number>, origin: SelectionOrigin): void {
+  const b = ready.value;
+  if (b === null) throw new RangeError('No bundle is open');
+  checkUntouched();
+  const next = makeSelection(indices, origin, b.points.n);
+  if (import.meta.env.DEV) selectionSum = checksum(next.indices);
+  selection.value = next;
+}
+
+/** Clears the selection. */
+export function clearSelection(): void {
+  checkUntouched();
+  selectionSum = null;
+  selection.value = emptySelection();
+}
+
+/** In development: fails loudly if a view wrote to the current selection's indices. */
+function checkUntouched(): void {
+  if (import.meta.env.DEV && selectionSum !== null && checksum(selection.value.indices) !== selectionSum) {
+    console.error('A view wrote to the shared selection; selections must not be changed (store.ts).');
+  }
+}
+
+/**
+ * Changes the filters. The selection is kept.
+ *
+ * @param change - The fields to change.
+ */
+export function setFilters(change: Partial<Omit<Filters, 'clusters'>>): void {
+  filters.value = Object.freeze({ ...filters.value, ...change });
+}
+
+/**
+ * Shows a tab.
+ *
+ * @param tab - The tab. A disabled one is remembered but not shown.
+ */
+export function setTab(tab: TabId): void {
+  settings.value = { ...settings.value, tab };
+}
+
+/**
+ * Changes view settings (U2-U5 call this for their part).
+ *
+ * @param change - A function from the current settings to the new ones; return a new object.
+ */
+export function updateSettings(change: (current: ViewSettings) => ViewSettings): void {
+  settings.value = change(settings.value);
+}
+
+/**
+ * Replaces the groups (the U6 editor).
+ *
+ * @param next - The groups.
+ * @param origin - Where they came from.
+ */
+export function setGroups(next: Group[], origin: GroupsOrigin): void {
+  batch(() => {
+    groups.value = { groups: next, origin, problem: null };
+    // Group positions change meaning with new groups: drop a group filter.
+    if (filters.value.groups !== null) setFilters({ groups: null });
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Opening a bundle
+
+let current: AbortController | null = null;
+
+/** Where the store reads the hash and saved groups; tests replace it. */
+export interface StoreEnvironment {
+  location: Pick<Location, 'hash'>;
+  history: Pick<History, 'replaceState'>;
+  storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null;
+}
+
+const browserEnvironment = (): StoreEnvironment => ({
+  location: window.location,
+  history: window.history,
+  storage: safeLocalStorage(),
+});
+
+/**
+ * Opens the bundle in a folder the user chose, reads its points and groups, and applies the URL hash.
+ * A read still running for a folder opened earlier is cancelled. The selection and filters are cleared.
+ *
+ * @param folder - The opened folder.
+ * @param env - Where the hash and saved groups are (the browser's by default).
+ * @returns The opened bundle, or `null` if it failed or was replaced by a later call.
+ */
+export async function openFolder(folder: LocalFolder, env: StoreEnvironment = browserEnvironment()): Promise<Extract<LoadState, { kind: 'ready' }> | null> {
+  current?.abort();
+  const controller = new AbortController();
+  current = controller;
+  const { signal } = controller;
+  bundle.value = { kind: 'loading', folder: folder.name };
+  const started = performance.now();
+  try {
+    const source = await openLocalBundle(folder, signal);
+    const points = await readPoints(source, signal);
+    const { manifest } = points;
+    const [key, bundleGroups] = await Promise.all([
+      datasetKey(manifest.dataset.id, manifest.dataset.revision),
+      readBundleGroups(source, manifest, signal),
+    ]);
+    if (signal.aborted) return null;
+    const saved = env.storage === null ? { groups: null, problem: null } : savedGroupsOrNull(env.storage, manifest.dataset.id);
+    const start = initialGroups(manifest, bundleGroups, saved.groups);
+    const features = featureNames(manifest.layers.features);
+    const openDefaults = defaultSettings(start.groups.length > 0);
+    const fromHash = readHash(env.location.hash, { key, features, defaults: openDefaults });
+    const state = { kind: 'ready' as const, folder: folder.name, source, points, readMs: performance.now() - started, key, features };
+    batch(() => {
+      clearSelection();
+      filters.value = NO_FILTERS;
+      groups.value = { ...start, problem: saved.problem };
+      defaults.value = openDefaults;
+      settings.value = fromHash.settings;
+      viewNote.value = fromHash.note;
+      bundle.value = state;
+    });
+    env.history.replaceState(null, '', writeHash(settings.value, key, defaults.value));
+    return state;
+  } catch (error) {
+    if (signal.aborted) return null;
+    bundle.value = { kind: 'error', folder: folder.name, message: describeError(error) };
+    return null;
+  }
+}
+
+/**
+ * Keeps the URL hash in step with the view settings: at most one write per animation frame, with
+ * `replaceState`, so dragging a slider adds no history entries. A hash the user edits is applied.
+ *
+ * @param win - The window.
+ * @returns A function that stops it.
+ */
+export function syncHash(win: Window = window): () => void {
+  let frame: number | null = null;
+  let last = '';
+  const stopEffect = effect(() => {
+    const b = ready.value;
+    const s = settings.value;
+    const d = defaults.value;
+    if (b === null) return;
+    const hash = writeHash(s, b.key, d);
+    if (hash === last) return;
+    last = hash;
+    if (frame !== null) return;
+    frame = win.requestAnimationFrame(() => {
+      frame = null;
+      if (win.location.hash !== last) win.history.replaceState(null, '', last);
+    });
+  });
+  const onHashChange = (): void => {
+    const b = ready.value;
+    if (b === null || win.location.hash === last) return;
+    const read = readHash(win.location.hash, { key: b.key, features: b.features, defaults: defaults.value });
+    batch(() => {
+      settings.value = read.settings;
+      viewNote.value = read.note;
+    });
+  };
+  win.addEventListener('hashchange', onHashChange);
+  return () => {
+    stopEffect();
+    win.removeEventListener('hashchange', onHashChange);
+    if (frame !== null) win.cancelAnimationFrame(frame);
+  };
+}
+
+/** Shows a problem to the person who opened the folder: bundle problems as worded, others with their cause. */
+export function describeError(error: unknown): string {
+  if (error instanceof BundleError) return error.message;
+  if (error instanceof Error) {
+    if (error.name === 'NotFoundError') return `The bundle is missing a file: ${error.message}.`;
+    if (error.name === 'FolderReadError') return `${error.message}. If the folder was moved or changed, open it again.`;
+    if (error.name === 'GroupError') return error.message;
+    return `Could not read the bundle: ${error.message}`;
+  }
+  return `Could not read the bundle: ${String(error)}`;
+}
+
+/** The feature column names in a manifest's features layer (`items[].name`). */
+function featureNames(layer: unknown): string[] {
+  if (typeof layer !== 'object' || layer === null || !Array.isArray((layer as { items?: unknown }).items)) return [];
+  return (layer as { items: unknown[] }).items.flatMap((item) =>
+    typeof item === 'object' && item !== null && typeof (item as { name?: unknown }).name === 'string' ? [(item as { name: string }).name] : [],
+  );
+}
+
+/** `localStorage`, or `null` where reading it throws (blocked storage). */
+function safeLocalStorage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
