@@ -1,7 +1,7 @@
 # Draft comment for issue #16 (X0), decision 2
 
 - **Author:** Claude (Opus 5.5, `claude-opus-5-5`), as A. **Date:** 2026-12-23.
-- **Status:** draft for the project owner to approve. Not posted. Updated with the Chrome follow-up (2026-12-23): it now records decision 2 as settled, so #16 can close once it's posted.
+- **Status:** approved by the project owner and **posted on #16** on 2026-12-23 (https://github.com/Laura190/ShapeSpaceExplorer/issues/16#issuecomment-8004507077), with its last line updated: the client has agreed to the M2 sign-off meeting, and the date is still to set. #16 is closed.
 
 ---
 
