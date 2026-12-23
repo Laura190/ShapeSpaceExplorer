@@ -127,3 +127,15 @@ Built to the note and A's review above.
   - `app-shell.spec.ts`: **6 passed**. That includes A's extra case: opened with `#tab=slicer`, so the Explorer's scatter is created hidden and is drawn at full size on its first show.
   - The whole Chromium suite: 24 passed; 5 skipped, the ones that need real data on disk.
   - **A mutation test found the resize tests too weak.** With the 0 × 0 guard removed from `Scatter`, both still passed: regl-scatterplot redraws whenever its size is set, so a 1 × 1 resize while hidden is undone on show. The guard stays, as the defensive rule A asked for, but the tests now also compare pictures. The canvas after a tab round trip must be pixel-identical to the canvas before it, and the first picture of a hidden-created scatter must be identical to the one after a further round trip, and not blank.
+
+## 2026-12-23: pushed; PRs #80 (E7) and #81 (U1); A's review of both
+
+- **Pushed** at the project owner's request: `e7-slicer-averages` and `u1-app-shell`. PRs [#80](https://github.com/Laura190/ShapeSpaceExplorer/pull/80) (E7, base `master`) and [#81](https://github.com/Laura190/ShapeSpaceExplorer/pull/81) (U1, stacked on #80; closes #65 once it reaches `master`).
+- **CI on the first push:** 11 of 12 checks pass on both, including Firefox and WebKit, the first run of `app-shell.spec.ts` in those two. The picture checks hold there. macOS (not required) was still queued.
+- **A's review, at the owner's request ("ask A to auto fix and review both"):** no CI failures to fix. A committed four fixes on `a-fix-80` and `a-fix-81`. I read the diffs, fast-forwarded my branches to them (no rewrite), and reran the checks.
+  1. **Bug (mine):** `worst()` in `averages.ts` dropped a NaN error, because `>` is false for NaN, so a mean holding a NaN passed. A NaN now counts as Infinity, with a test that fails without the fix.
+  2. **Gap (mine):** with `SSE_EXAMPLE_DATA`, `slicer_outlines.f32` is now compared with the bundle's outlines byte for byte, so a stale fixture fails.
+  3. **Nit:** the no-outlines skips report `AVERAGE_TOLERANCE`, not 0.
+  4. **Design (A's own rule in the store-note review):** a camera centre at 4 significant figures in data units drifts by much of the view when zoomed in. `Camera` is now in the scatter's normalised [-1, 1] coordinates, written to 3 + ⌈log10 zoom⌉ decimals. The view is 2/zoom wide, so that is within about 1/4,000 of it at any zoom. Nothing uses the camera yet (U2 will).
+- After the fixes: 348 tests pass with the example data; typecheck and lint are clean; `validate --fixture` gives 24 passed and 3 skipped.
+- **A's notes, no change made:** a feature name containing a comma would break `ax` (none of the Morphframe names has one; U2 can escape it if it offers axis choice). An FNV fallback key never matches a SHA key, which is harmless where the app always runs in a secure context.
