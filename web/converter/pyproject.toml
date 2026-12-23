@@ -13,7 +13,11 @@ name = "sse-convert"
 version = "0.1.0"
 description = "Convert ShapeSpaceExplorer MATLAB results into web viewer bundles"
 license = "GPL-2.0-or-later"
-requires-python = ">=3.12"
+# Tested on 3.12 (all three systems) and 3.14 (Linux) in CI. Capped below 3.15 because h5py has no
+# 3.15 wheels yet (checked 2026-12-23, h5py 3.16.0): without the cap, pip on 3.15 would try to
+# build h5py from source and fail with a long compiler error, instead of saying which Python is
+# needed. Lift the cap, and add 3.15 to CI, once h5py ships wheels for it (CI gap 5, plan §7.3).
+requires-python = ">=3.12,<3.15"
 # Minimums are the versions tested in F1. Exact versions are pinned in requirements-dev.txt.
 dependencies = [
     "h5py>=3.16",
