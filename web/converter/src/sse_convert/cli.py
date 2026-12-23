@@ -11,6 +11,7 @@ cross-file checks (C3, updated 2026-12-22).
 from __future__ import annotations
 
 import argparse
+import errno
 import json
 import logging
 import sys
@@ -18,8 +19,16 @@ from collections.abc import Callable
 from pathlib import Path
 
 from . import __version__
-from .bundle import BundleError, check_bundle
-from .inspection import inspect_folder, peak_rss_mb, print_report, write_json
+from .bundle import BundleError, check_bundle, check_groups
+from .groupsfile import GROUPS_FILE, read_groups_mat
+from .inspection import (
+    FolderError,
+    check_analysis_folder,
+    inspect_folder,
+    peak_rss_mb,
+    print_report,
+    write_json,
+)
 from .model import EXPERIMENT1_GROUPS, Group, ModelError, build_model
 from .writer import LAYERS, ConvertError, Options, convert
 
@@ -46,14 +55,27 @@ def _logged(run: Callable[[argparse.Namespace], int], args: argparse.Namespace) 
 
 
 def _groups(args: argparse.Namespace) -> list[Group]:
-    """The groups from ``--group`` and ``--experiment1-groups``.
+    """The groups from ``--groups-mat``, ``--group`` and ``--experiment1-groups``, in that order.
+
+    Updated 2026-12-23 by Claude (Opus 5.5, ``claude-opus-5-5``) as C (week 4): ``--groups-mat``.
 
     :param args: parsed arguments.
     :returns: the groups, in the order given.
+    :raises sse_convert.groupsfile.GroupsFileError: if the ``groups.mat`` cannot be used.
+    :raises ValueError: if the groups together repeat a name or share a stack.
     """
-    groups = [Group.parse(spec) for spec in args.group]
+    groups = []
+    if args.groups_mat is not None:
+        groups += read_groups_mat(args.groups_mat or Path(args.folder) / GROUPS_FILE)
+    groups += [Group.parse(spec) for spec in args.group]
     if args.experiment1_groups:
         groups += list(EXPERIMENT1_GROUPS)
+    # The combined groups are checked here, for `model` as well as `convert` (Copilot's review
+    # of #71: `model` keyed its counts by name, so a repeated name silently replaced a count).
+    problems = check_groups([{"name": g.name, "stacks": g.stacks} for g in groups])
+    if problems:
+        more = f"; and {len(problems) - 3} more" if len(problems) > 3 else ""
+        raise ValueError("the groups conflict: " + "; ".join(problems[:3]) + more)
     return groups
 
 
@@ -86,10 +108,16 @@ def _run_convert(args: argparse.Namespace) -> int:
         if v is not None
     }
     try:
+        # The folder first: a wrong folder must not be reported as a missing groups.mat in it
+        # (A's review of #72).
+        check_analysis_folder(args.folder)
         options = Options(
             dataset=dataset,
             calibration=calibration,
             groups=_groups(args),
+            groups_mat=None
+            if args.groups_mat is None
+            else Path(args.groups_mat or GROUPS_FILE).name,
             layers=[s.strip() for s in args.layers.split(",") if s.strip()],
             chunk_size=args.chunk_size,
             check_contours=not args.skip_contours,
@@ -97,7 +125,7 @@ def _run_convert(args: argparse.Namespace) -> int:
             subset_tracks=None if args.subset_tracks is None else read_ids(args.subset_tracks),
         )
         convert(args.folder, args.out, options)
-    except (ConvertError, BundleError, ModelError, ValueError, OSError) as exc:
+    except (ConvertError, BundleError, ModelError, ValueError) as exc:
         print(f"ERROR {exc}")
         return 1
     return 0
@@ -146,12 +174,13 @@ def _run_model(args: argparse.Namespace) -> int:
     :param args: parsed arguments.
     :returns: 0 on success, 1 when the files do not fit together.
     """
-    groups = _groups(args)
     try:
+        check_analysis_folder(args.folder)
+        groups = _groups(args)
         model = build_model(
             args.folder, check_contours=not args.skip_contours, check_med=not args.skip_med
         )
-    except ModelError as exc:
+    except (ModelError, ValueError) as exc:
         print(f"ERROR {exc}")
         return 1
 
@@ -180,7 +209,82 @@ def _run_model(args: argparse.Namespace) -> int:
     return 0
 
 
+def _add_group_options(parser: argparse.ArgumentParser) -> None:
+    """``--groups-mat``, ``--group`` and ``--experiment1-groups``, shared by two commands.
+
+    :param parser: the ``model`` or ``convert`` parser.
+    """
+    parser.add_argument(
+        "--groups-mat",
+        nargs="?",
+        const="",
+        metavar="FILE",
+        help=f"read the groups from MATLAB's {GROUPS_FILE}; without FILE, the one in the "
+        "analysis folder. Put it after the folders, or write --groups-mat=FILE",
+    )
+    parser.add_argument(
+        "--group",
+        action="append",
+        default=[],
+        metavar="NAME=RANGES",
+        help="a group of stacks, for example siKif1C=1-45 (repeatable)",
+    )
+    parser.add_argument(
+        "--experiment1-groups",
+        action="store_true",
+        help="add Experiment 1's groups: siKif1C=1-45, siControl=46-88",
+    )
+
+
+def describe_os_error(exc: OSError) -> str:
+    """Say in plain words what a refused file operation means for the user.
+
+    Added 2026-12-23 by Claude (Opus 5.5, ``claude-opus-5-5``) as C (week 4, P1 groundwork).
+
+    :param exc: the error, as raised by the system (or by h5py, which keeps ``errno``).
+    :returns: one sentence, naming the file when the error does.
+    """
+    where = f" ({exc.filename})" if exc.filename else ""
+    if exc.errno in (errno.ENOSPC, getattr(errno, "EDQUOT", errno.ENOSPC)):
+        return f"the disk is full{where}. Free some space, or write to another disk, and run again"
+    if exc.errno in (errno.EACCES, errno.EPERM):
+        return (
+            f"permission denied{where}. Choose an output folder you can write to, and check "
+            "that you can read the analysis folder"
+        )
+    if exc.errno == errno.EROFS:
+        return f"the disk is read-only{where}. Choose an output folder on another disk"
+    if exc.errno == errno.ENOENT:
+        return f"no such file or folder{where}"
+    return str(exc)
+
+
 def main(argv: list[str] | None = None) -> int:
+    """Run ``sse-convert``.
+
+    Updated 2026-12-23 by Claude (Opus 5.5, ``claude-opus-5-5``) as C (week 4, P1 groundwork):
+    a refused file operation and Ctrl-C give one line, not a traceback. Other errors are bugs
+    and keep their traceback, so that they can be reported.
+
+    :param argv: the arguments, without the program name; ``sys.argv[1:]`` by default.
+    :returns: the exit code: 0 success, 1 refused or failed, 2 bad usage, 130 stopped.
+    """
+    # A Windows console's code page cannot show every character (a group name in another
+    # script, or an emoji): show a stand-in rather than fail (A's review of #72).
+    reconfigure = getattr(sys.stdout, "reconfigure", None)
+    if reconfigure is not None:
+        reconfigure(errors="backslashreplace")
+    try:
+        return _main(argv)
+    except KeyboardInterrupt:
+        print("Stopped.")
+        return 130
+    except OSError as exc:
+        print(f"ERROR {describe_os_error(exc)}")
+        return 1
+
+
+def _main(argv: list[str] | None) -> int:
     parser = argparse.ArgumentParser(prog="sse-convert", description=__doc__.splitlines()[0])
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -199,18 +303,7 @@ def main(argv: list[str] | None = None) -> int:
 
     m = sub.add_parser("model", help="map shapes to stacks, tracks and frames, and check the files")
     m.add_argument("folder", help="analysis folder with CellShapeData_slim.mat and friends")
-    m.add_argument(
-        "--group",
-        action="append",
-        default=[],
-        metavar="NAME=RANGES",
-        help="a group of stacks, for example siKif1C=1-45 (repeatable)",
-    )
-    m.add_argument(
-        "--experiment1-groups",
-        action="store_true",
-        help="add Experiment 1's groups: siKif1C=1-45, siControl=46-88",
-    )
+    _add_group_options(m)
     m.add_argument(
         "--skip-contours", action="store_true", help="do not check Contours against BigCellArray"
     )
@@ -235,18 +328,7 @@ def main(argv: list[str] | None = None) -> int:
     k.add_argument("--pixel-size-um", type=float, metavar="P")
     k.add_argument("--frame-interval-min", type=float, metavar="T")
     k.add_argument("--image-size-px", type=int, nargs=2, metavar=("W", "H"))
-    c.add_argument(
-        "--group",
-        action="append",
-        default=[],
-        metavar="NAME=RANGES",
-        help="a group of stacks, for example siKif1C=1-45 (repeatable)",
-    )
-    c.add_argument(
-        "--experiment1-groups",
-        action="store_true",
-        help="add Experiment 1's groups: siKif1C=1-45, siControl=46-88",
-    )
+    _add_group_options(c)
     c.add_argument(
         "--layers",
         default=",".join(LAYERS),
@@ -269,13 +351,29 @@ def main(argv: list[str] | None = None) -> int:
     k.add_argument("bundle", help="bundle folder (with manifest.json)")
     k.add_argument("--no-hashes", action="store_true", help="skip recomputing sha256")
 
-    args = parser.parse_args(argv)
+    try:
+        args = parser.parse_args(argv)
+    except SystemExit:
+        given = list(sys.argv[1:] if argv is None else argv)
+        # The note only when --groups-mat took a folder as its FILE (A's reviews of #71); when it
+        # is last, or took a file, the error is about something else.
+        at = given.index("--groups-mat") if "--groups-mat" in given else -1
+        if 0 <= at < len(given) - 1 and Path(given[at + 1]).is_dir():
+            print(
+                "note: put --groups-mat after the folders, or write --groups-mat=FILE",
+                file=sys.stderr,
+            )
+        raise
     if args.command == "check":
         return _run_check(args)
     if args.command == "inspect":
-        report = inspect_folder(
-            args.folder, compare_med=not args.skip_med, classify_morph=not args.skip_morph
-        )
+        try:
+            report = inspect_folder(
+                args.folder, compare_med=not args.skip_med, classify_morph=not args.skip_morph
+            )
+        except FolderError as exc:
+            print(f"ERROR {exc}")
+            return 1
         print_report(report)
         if args.json:
             write_json(report, args.json)

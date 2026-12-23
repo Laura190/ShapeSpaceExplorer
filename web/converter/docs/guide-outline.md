@@ -1,0 +1,62 @@
+# Converter guide: outline (first rough draft, for P3)
+
+- **Author:** Claude (Opus 5.5, `claude-opus-5-5`), working as C. **Date:** 2026-12-23 (week 4, P1 groundwork).
+- **Status:** headings and notes only. P3 writes the guide; P1's packaging may change the install steps.
+- **Reader:** a biologist who has run ShapeSpaceExplorer in MATLAB and wants to see their results in the web viewer. They may not use a terminal. Every step names the screen or command, and what they should see.
+
+## 1. What the converter does, in one paragraph
+- MATLAB results folder in, viewer bundle folder out. Nothing is uploaded: the viewer opens the bundle from the user's own disk.
+- The `.mat` files are not changed. Converting again replaces the bundle safely: the old one stays until the new one is complete.
+
+## 2. Before you start
+- **Python 3.12, 3.13 or 3.14.** Not 3.15 yet: h5py has no 3.15 wheels, and pip will say "requires a different Python" (CI gap 5). The guide says how to check the version, and how to get 3.12 with uv (`web/README.md` step 3) without touching the system Python.
+- **pipx.** How to get it on Windows (`py -m pip install --user pipx`, then `pipx ensurepath`), macOS (`brew install pipx`) and Linux (the package manager).
+- **Disk space.** About the size of the bundle, and twice that while a bundle is being replaced. P1 adds figures from C4's size report: Experiment 1 and Experiment 3.
+- **The analysis folder.** The one where MATLAB saved `CellShapeData_slim.mat`, `BigCellDataStruct.mat`, `Bigcellarrayandindex.mat` and `Morphframe.mat`. `CellShapeData_med.mat` and `groups.mat` are optional.
+
+## 3. Install
+- One command: `pipx install "git+https://github.com/Laura190/ShapeSpaceExplorer#subdirectory=web/converter"` (about 15 s on the development machine; P1 may change this to a release). Then `sse-convert --version`.
+- **Update:** `pipx upgrade sse-convert`. Note: while the version number stays the same, `pipx install --force` does **not** reinstall (pip sees the same version). Use `pipx reinstall sse-convert`, or uninstall and install. P1 should raise the version with every release so that upgrades work.
+- **Uninstall:** `pipx uninstall sse-convert`.
+- Screenshot or text of a good install on each system (P1: Windows first, since P1's "done when" is a non-developer on Windows).
+
+## 4. Convert your results
+- The command, built up one option at a time:
+  - the folders (input, then output);
+  - the dataset's id, revision, title and licence (what each is for, with Experiment 1 as the example);
+  - calibration, never guessed: pixel size, frame interval, image size;
+  - groups (next section).
+- What the output looks like while it runs (INFO lines, timings), and how long it takes. Experiment 3 took 3 min 51 s in C4; give a range for a laptop.
+- `sse-convert check BUNDLE` afterwards: what "passes every check" means.
+- Opening the bundle in the viewer: link to the viewer guide.
+
+## 5. Groups
+- **From MATLAB:** `--groups-mat` reads `groups.mat` from the analysis folder, as MATLAB's group set-up (`Run_GroupSetup`) saved it. Or give `--groups-mat=FILE` for another file. Put it after the two folders, or use the `=` form.
+- Group order and colours follow the file, as in MATLAB.
+- **By hand:** `--group NAME=RANGES`, repeatable, for example `--group siKif1C=1-45 --group siControl=46-88`.
+- Messages explained:
+  - an empty group, a repeated name and overlapping groups stop the conversion;
+  - "stacks … have no shapes in this folder" is normal (Experiment 1 has 10 such stack numbers);
+  - "above this folder's largest stack" is likely a typo, or a `groups.mat` from another folder;
+  - the multi-folder set-up warning.
+
+## 6. When something goes wrong
+One line per message, what it means, what to do. Each message is a single line, with no traceback:
+- "no such folder", "is a file, not an analysis folder", "is missing Morphframe.mat", "is not a ShapeSpaceExplorer analysis folder": the wrong folder was given. Show how to copy a folder's path on each system (Explorer's address bar, Finder's Option-Command-C).
+- "permission denied (…out.tmp)": choose an output folder you can write to (not `Program Files`, not a read-only share).
+- "the disk is full": the unfinished bundle was removed; free space or write elsewhere.
+- "close any program using it" (Windows): a file of the old bundle is open, for example in the viewer or Explorer's preview. Close it and run again; the old bundle is kept.
+- Ctrl-C prints "Stopped." and removes the unfinished bundle.
+- **pipx refuses to install ("Cannot save pipx metadata … another account can change …").** pipx 1.22 refuses a folder that other accounts could write to. On Linux with a `umask` of 002, `~/.local` is group-writable. pipx then refuses when it cannot prove the group is yours alone, as on machines that get their accounts from a university directory (`sss` in `/etc/nsswitch.conf`; seen on the development machine, 2026-12-23). Fix: `chmod g-w ~/.local ~/.local/bin`, then install again.
+- Anything else, especially a traceback, is a bug. How to report it: the command, the full output, and `sse-convert --version`.
+
+## 7. Reference
+- Every option of `convert`, `check`, `inspect` and `model`, from `--help` (generate it, so that it cannot drift).
+- What goes into the bundle and what is left out (`skipped_fields`), with a link to `web/schema/BUNDLE_FORMAT.md`.
+- Privacy: the bundle holds the dataset's own data and the options given. Only the file name of `groups.mat` is recorded, not its path.
+
+## Open points for P1 and P3
+- Release or git install? Versioning (see the `--force` note in section 3).
+- Windows `py` launcher versus `python`, and the PATH after `pipx ensurepath` (a new terminal is needed).
+- Whether a simple launcher (a double-click script) is worth it for users who never open a terminal.
+- Screenshots: from a real Windows run (P1's "done when"), not from CI.

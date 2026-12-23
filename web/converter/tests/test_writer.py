@@ -23,6 +23,7 @@ from sse_convert.bundle import (
     BundleError,
     cast,
     check_bundle,
+    check_groups,
     read_array,
     read_json,
     read_manifest,
@@ -60,7 +61,7 @@ def bundle(synthetic: Synthetic, tmp_path: Path) -> tuple[Synthetic, Path, dict]
 
 
 def schema(name: str) -> dict:
-    return json.loads((SCHEMA_DIR / name).read_text())
+    return json.loads((SCHEMA_DIR / name).read_text(encoding="utf-8"))
 
 
 def test_round_trip(bundle):
@@ -255,6 +256,34 @@ def test_refuses_overlapping_groups(synthetic, tmp_path):
         convert(synthetic.folder, tmp_path / "b", options(groups=groups))
 
 
+# Group names, as the viewer's checkGroups (U6, #68) checks them. Added 2026-12-23 by Claude
+# (Opus 5.5, ``claude-opus-5-5``) as C, from A's review of #68 (passed on by B).
+
+
+@pytest.mark.parametrize(
+    ("groups", "problem"),
+    [
+        ([("a", [1]), (" a ", [2])], "group name 'a' is used twice (groups 1 and 2)"),
+        ([("a", [1]), ("  ", [2])], "group 2 has an empty name"),
+        ([("a", [1, 2]), ("a", [2, 3])], "stack 2 is in groups 'a' and 'a' (groups 1 and 2)"),
+        ([("a", [2, 1])], "group 'a': stacks are not increasing without repeats"),
+    ],
+)
+def test_check_groups(groups, problem):
+    assert problem in check_groups([{"name": n, "stacks": s} for n, s in groups])
+
+
+def test_check_groups_accepts_distinct_names_and_one_owner_per_stack():
+    assert check_groups([{"name": "a", "stacks": [1, 2]}, {"name": "b", "stacks": [3]}]) == []
+
+
+@pytest.mark.parametrize("names", [("a", " a"), ("a", "")])
+def test_refuses_repeated_or_empty_group_names(synthetic, tmp_path, names):
+    groups = [Group(names[0], [1]), Group(names[1], [2])]
+    with pytest.raises(ConvertError, match=r"group names repeat: 'a'|a group has an empty name"):
+        convert(synthetic.folder, tmp_path / "b", options(groups=groups))
+
+
 @pytest.mark.parametrize(
     ("change", "message"),
     [
@@ -415,7 +444,7 @@ def test_cli_convert_reports_refusals(synthetic, tmp_path, capsys):
         ]
     )
     assert code == 1
-    assert "ERROR groups overlap: stack 2" in capsys.readouterr().out
+    assert "ERROR the groups conflict: stack 2 is in groups" in capsys.readouterr().out
 
 
 # Subsets (ticket F6). Added 2026-12-22 by Claude (Opus 5.5, ``claude-opus-5-5``) as C.

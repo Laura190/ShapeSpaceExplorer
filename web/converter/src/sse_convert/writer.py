@@ -52,7 +52,7 @@ from .bundle import (
     write_manifest,
 )
 from .hilbert import hilbert_order
-from .inspection import peak_rss_mb
+from .inspection import check_analysis_folder, peak_rss_mb
 from .model import Group, Model, build_model
 from .poly2mask import track_centres
 from .readers import (
@@ -155,6 +155,9 @@ class Options:
         ids of ``tracks/index.json``) and their shapes, for a small bundle such as F6's
         fixture; ``None`` writes everything. Recorded in ``converter.options``. Added
         2026-12-22 by Claude (Opus 5.5, ``claude-opus-5-5``) as C (ticket F6).
+    :param groups_mat: the name of the MATLAB ``groups.mat`` the groups were read from, if any;
+        recorded in ``converter.options`` (the name only, not the path). Added 2026-12-23 by
+        Claude (Opus 5.5, ``claude-opus-5-5``) as C (week 4, ``--groups-mat``).
     """
 
     dataset: dict[str, Any]
@@ -166,6 +169,7 @@ class Options:
     check_med: bool = True
     created: str | None = None
     subset_tracks: list[int] | None = None
+    groups_mat: str | None = None
 
     def validate(self) -> None:
         """Check the options before any work starts.
@@ -184,9 +188,13 @@ class Options:
             )
         if not 1 <= self.chunk_size < U16_LIMIT:
             raise ConvertError(f"chunk size {self.chunk_size}: must be 1 to 65,535")
-        names = [g.name for g in self.groups]
-        if len(set(names)) != len(names):
-            raise ConvertError(f"group names repeat: {names}")
+        # Names are compared without surrounding spaces, as the viewer does (U6).
+        names = [g.name.strip() for g in self.groups]
+        if not all(names):
+            raise ConvertError("a group has an empty name")
+        repeated = sorted({n for n in names if names.count(n) > 1})
+        if repeated:
+            raise ConvertError(f"group names repeat: {', '.join(map(repr, repeated))}")
         overlap = check_groups([{"name": g.name, "stacks": g.stacks} for g in self.groups])
         if overlap:
             raise ConvertError("groups overlap: " + "; ".join(overlap))
@@ -230,86 +238,101 @@ def convert(folder: str | Path, out: str | Path, options: Options) -> dict[str, 
     """
     options.validate()
     folder, out = Path(folder), Path(out)
+    check_analysis_folder(folder)
     layers = {"points", *options.layers}
     tmp = _prepare_tmp(out)
 
-    t0 = time.perf_counter()
-    with _Stage("model"):
-        full = build_model(
-            folder, check_contours=options.check_contours, check_med=options.check_med
-        )
-        if options.subset_tracks is None:
-            model, keep = full, None
-        else:
-            model, keep = full.subset(options.subset_tracks)
-            log.info(
-                "subset: %d of %d tracks, %d of %d shapes",
-                len(model.tracks),
-                len(full.tracks),
-                model.n_shapes,
-                full.n_shapes,
+    # A run that stops before the swap removes its own <out>.tmp (also on Ctrl-C, and when
+    # the disk is full, which frees the space again). Added 2026-12-23 by Claude (Opus 5.5,
+    # ``claude-opus-5-5``) as C (week 4, P1 groundwork); it used to stay until the next run.
+    try:
+        t0 = time.perf_counter()
+        with _Stage("model"):
+            full = build_model(
+                folder, check_contours=options.check_contours, check_med=options.check_med
             )
-    files = FileWriter(tmp)
-    manifest_layers: dict[str, Any] = {}
-    counts: dict[str, int] = {"shapes": model.n_shapes}
+            if options.subset_tracks is None:
+                model, keep = full, None
+            else:
+                model, keep = full.subset(options.subset_tracks)
+                log.info(
+                    "subset: %d of %d tracks, %d of %d shapes",
+                    len(model.tracks),
+                    len(full.tracks),
+                    model.n_shapes,
+                    full.n_shapes,
+                )
+        files = FileWriter(tmp)
+        manifest_layers: dict[str, Any] = {}
+        counts: dict[str, int] = {"shapes": model.n_shapes}
 
-    with _Stage("points"):
-        score, points = _write_points(folder, model, files, keep)
-        counts["stacks"] = int(np.unique(model.stack).size)
-        manifest_layers["points"] = {"score_dims": int(score.shape[1]), "files": points}
+        with _Stage("points"):
+            score, points = _write_points(folder, model, files, keep)
+            counts["stacks"] = int(np.unique(model.stack).size)
+            manifest_layers["points"] = {"score_dims": int(score.shape[1]), "files": points}
 
-    skipped_fields: list[str] = []
-    if "features" in layers:
-        with _Stage("features"):
-            items, skipped_fields = _write_features(folder, files, keep)
-            manifest_layers["features"] = {"items": items}
+        skipped_fields: list[str] = []
+        if "features" in layers:
+            with _Stage("features"):
+                items, skipped_fields = _write_features(folder, files, keep)
+                manifest_layers["features"] = {"items": items}
 
-    if "groups" in layers and options.groups:
-        with _Stage("groups"):
-            groups = [{"name": g.name, "stacks": g.stacks} for g in options.groups]
-            manifest_layers["groups"] = {"file": files.json("groups.json", {"groups": groups})}
-            for g, n in model.group_counts(options.groups).items():
-                log.info("group %s: %d shapes", g, n)
+        if "groups" in layers and options.groups:
+            with _Stage("groups"):
+                groups = [{"name": g.name, "stacks": g.stacks} for g in options.groups]
+                manifest_layers["groups"] = {"file": files.json("groups.json", {"groups": groups})}
+                for g, n in model.group_counts(options.groups).items():
+                    log.info("group %s: %d shapes", g, n)
+                _warn_missing_stacks(options.groups, full)
 
-    if "shapes" in layers:
-        with _Stage("shapes"):
-            manifest_layers["shapes"] = _write_shapes(
-                folder, score, options.chunk_size, files, keep=keep
-            )
-            points["chunk"], points["slot"] = manifest_layers["shapes"].pop("_columns")
-            counts["chunks"] = len(manifest_layers["shapes"]["chunks"])
+        if "shapes" in layers:
+            with _Stage("shapes"):
+                manifest_layers["shapes"] = _write_shapes(
+                    folder, score, options.chunk_size, files, keep=keep
+                )
+                points["chunk"], points["slot"] = manifest_layers["shapes"].pop("_columns")
+                counts["chunks"] = len(manifest_layers["shapes"]["chunks"])
 
-    if "tracks" in layers:
-        with _Stage("tracks"):
-            manifest_layers["tracks"] = _write_tracks(folder, full, model, files)
-            points["track"] = files.array("points/track.u32", model.track, "u32", "track id")
-            points["frame"] = files.array("points/frame.u16", model.frame, "u16", "frame")
-            counts["tracks"] = len(model.tracks)
+        if "tracks" in layers:
+            with _Stage("tracks"):
+                manifest_layers["tracks"] = _write_tracks(folder, full, model, files)
+                points["track"] = files.array("points/track.u32", model.track, "u32", "track id")
+                points["frame"] = files.array("points/frame.u16", model.frame, "u16", "frame")
+                counts["tracks"] = len(model.tracks)
 
-    manifest = {
-        "format": FORMAT,
-        "format_version": FORMAT_VERSION,
-        "dataset": options.dataset,
-        "created": options.created
-        or datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
-        "converter": {
-            "name": "sse-convert",
-            "version": __version__,
-            "options": _recorded_options(options, layers),
-            "source_files": _source_files(folder, options),
-            "dropped_entries": [{"entry": e.index, "stack": e.stack} for e in model.dropped],
-            **({"skipped_fields": skipped_fields} if skipped_fields else {}),
-        },
-        "counts": counts,
-        **({"calibration": options.calibration} if options.calibration else {}),
-        "layers": manifest_layers,
-    }
+        manifest = {
+            "format": FORMAT,
+            "format_version": FORMAT_VERSION,
+            "dataset": options.dataset,
+            "created": options.created
+            or datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
+            "converter": {
+                "name": "sse-convert",
+                "version": __version__,
+                "options": _recorded_options(options, layers),
+                "source_files": _source_files(folder, options),
+                "dropped_entries": [{"entry": e.index, "stack": e.stack} for e in model.dropped],
+                **({"skipped_fields": skipped_fields} if skipped_fields else {}),
+            },
+            "counts": counts,
+            **({"calibration": options.calibration} if options.calibration else {}),
+            "layers": manifest_layers,
+        }
 
-    with _Stage("checks (BUNDLE_FORMAT §11)"):
-        problems = check_bundle(tmp, manifest, verify_hashes=False)
-    if problems:
-        raise BundleError("the bundle fails its checks:\n  " + "\n  ".join(problems))
-    write_manifest(tmp, manifest)
+        with _Stage("checks (BUNDLE_FORMAT section 11)"):
+            problems = check_bundle(tmp, manifest, verify_hashes=False)
+        if problems:
+            raise BundleError("the bundle fails its checks:\n  " + "\n  ".join(problems))
+        write_manifest(tmp, manifest)
+    except BaseException:
+        # The cleanup only logs: its own failure must not replace the error that stopped the
+        # run (Ctrl-C's exit 130, or a bug's traceback; A's review of #72).
+        log.info("removing %s: the conversion did not finish", tmp.name)
+        try:
+            _discard(tmp, out)
+        except Exception as exc:
+            log.warning("could not remove %s (%s); the next run clears it", tmp.name, exc)
+        raise
     _swap_in(tmp, out)
     log.info(
         "wrote %s: %s layers, %.1f MB, in %.0f s",
@@ -377,7 +400,13 @@ def _prepare_tmp(out: Path) -> Path:
         if tmp.exists():
             raise ConvertError(f"cannot clear {tmp}; close any program using it and try again")
     tmp.mkdir(parents=True)
-    (tmp / MARKER).write_text("sse-convert is writing this folder\n")
+    try:
+        (tmp / MARKER).write_text("sse-convert is writing this folder\n")
+    except BaseException:
+        # Without its marker, the next run would refuse this folder as not ours (A's review
+        # of #72: a full disk here). It is empty apart from a partial marker, so remove it.
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise
     return tmp
 
 
@@ -536,9 +565,45 @@ def _recorded_options(options: Options, layers: set[str]) -> dict[str, Any]:
     }
     if options.groups:
         recorded["groups"] = {g.name: _ranges(g.stacks) for g in options.groups}
+    if options.groups_mat is not None:
+        recorded["groups_mat"] = options.groups_mat
     if options.subset_tracks is not None:
         recorded["subset_tracks"] = sorted(set(options.subset_tracks))
     return recorded
+
+
+def _warn_missing_stacks(groups: list[Group], model: Model) -> None:
+    """Report group stacks that own no shapes in the folder.
+
+    Added 2026-12-23 by Claude (Opus 5.5, ``claude-opus-5-5``) as C (week 4); it applies to
+    ``--group`` and ``--groups-mat`` alike. A gap inside the folder's range of stacks is normal
+    (Experiment 1 has no shapes in 10 of stacks 1-88: an empty stack, or one whose entries were
+    all dropped), so it is only logged. A stack above the folder's largest one is likely a typo or
+    another folder's numbering, and a group with no shapes at all is surely a mistake: both are
+    warnings. Neither stops the conversion.
+
+    :param groups: the groups being written.
+    :param model: the whole folder's model (not a subset), so a subset does not warn.
+    """
+    present = set(np.unique(model.stack).tolist())
+    # The largest stack the folder knows, including entries dropped because they have no frames
+    # (Copilot's review of #71): a group listing such a stack gets INFO, not a false warning.
+    known = present | {e.stack for e in model.dropped if e.stack is not None}
+    top = max(known, default=0)
+    for g in groups:
+        missing = [s for s in g.stacks if s not in present]
+        beyond = [s for s in missing if s > top]
+        if len(missing) == len(g.stacks):
+            log.warning("group %s: none of its stacks has shapes in this folder", g.name)
+        elif beyond:
+            log.warning(
+                "group %s: stacks %s are above this folder's largest stack (%d)",
+                g.name,
+                _ranges(beyond),
+                top,
+            )
+        if missing and len(missing) < len(g.stacks):
+            log.info("group %s: stacks %s have no shapes in this folder", g.name, _ranges(missing))
 
 
 def _ranges(stacks: list[int]) -> str:
