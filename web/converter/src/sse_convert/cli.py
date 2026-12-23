@@ -94,12 +94,32 @@ def _run_convert(args: argparse.Namespace) -> int:
             chunk_size=args.chunk_size,
             check_contours=not args.skip_contours,
             check_med=not args.skip_med,
+            subset_tracks=None if args.subset_tracks is None else read_ids(args.subset_tracks),
         )
         convert(args.folder, args.out, options)
-    except (ConvertError, BundleError, ModelError, ValueError) as exc:
+    except (ConvertError, BundleError, ModelError, ValueError, OSError) as exc:
         print(f"ERROR {exc}")
         return 1
     return 0
+
+
+def read_ids(path: str) -> list[int]:
+    """Read track ids from a text file: integers separated by spaces, commas or new lines.
+
+    Added 2026-12-22 by Claude (Opus 5.5, ``claude-opus-5-5``) as C (ticket F6), for
+    ``convert --subset-tracks``. Text after ``#`` on a line is a comment.
+
+    :param path: the file.
+    :returns: the ids, in file order.
+    :raises ValueError: if a word is not a non-negative integer.
+    """
+    ids = []
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        for word in line.split("#", 1)[0].replace(",", " ").split():
+            if not word.isdigit():
+                raise ValueError(f"{path}: {word!r} is not a track id")
+            ids.append(int(word))
+    return ids
 
 
 def _run_check(args: argparse.Namespace) -> int:
@@ -238,6 +258,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     c.add_argument(
         "--skip-med", action="store_true", help="do not compare CellShapeData_med.mat with _slim"
+    )
+    c.add_argument(
+        "--subset-tracks",
+        metavar="FILE",
+        help="write only the tracks listed in FILE (0-based track ids) and their shapes",
     )
 
     k = sub.add_parser("check", help="run BUNDLE_FORMAT's section 11 checks on a bundle")
