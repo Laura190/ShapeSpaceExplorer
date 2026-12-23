@@ -13,6 +13,11 @@
  * `parseManifest` and the JSON schemas, every file's size and sha256 against the manifest, and reads the
  * points with V1's `readPoints`. So a format change on either side fails CI.
  *
+ * Values and layout, too (added 2026-12-23 after A's review): beside each bundle `<dir>` is
+ * `<dir>.expected.json`, with a few values the converter's test code read from the source `.mat` files, not
+ * from the bundle (`web/converter/tests/expected_values.py`). The test finds each one in the bundle. So a
+ * transposed score table, a reversed column or a changed contour layout fails, though sizes and hashes agree.
+ *
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as C, 2026-12-22 (ticket F6).
  */
 import { openAsBlob } from 'node:fs';
@@ -96,6 +101,18 @@ async function bundles(): Promise<[string, string][]> {
   return found;
 }
 
+/** What `<dir>.expected.json` holds (`expected_values.py`); NaN is `null`. */
+interface Expected {
+  shapes: number;
+  score: Record<string, number[]>;
+  stack: Record<string, number>;
+  track: Record<string, number>;
+  frame: Record<string, number>;
+  feature: { name: string; shape: number; value: number | null }[];
+  outline0: [number, number];
+  first_track: { id: number; n_frames: number; first_contour_points: number };
+}
+
 describe.each(await bundles())('converter output read by the viewer: %s', (_label, dir) => {
   it('opens as a bundle, and its manifest passes parseManifest and the schema', async () => {
     const { folder } = await openFolder(dir);
@@ -147,6 +164,53 @@ describe.each(await bundles())('converter output read by the viewer: %s', (_labe
     const xy = new Float32Array(await folder.readRange(chunk.outlines.path, slotOf[last] * outline, (slotOf[last] + 1) * outline));
     expect(xy.length).toBe(shapes.points_per_outline * 2);
     expect(xy.every(Number.isFinite)).toBe(true);
+  });
+
+  it('holds the values read from the source files, in the right places', async () => {
+    const expected = JSON.parse(await readFile(`${dir}.expected.json`, 'utf8')) as Expected;
+    const { folder, files } = await openFolder(dir);
+    const pts = await readPoints(files);
+    expect(pts.n).toBe(expected.shapes);
+    for (const [row, values] of Object.entries(expected.score)) {
+      expect(Array.from(pts.score.subarray(Number(row) * pts.dims, (Number(row) + 1) * pts.dims)), `score row ${row}`).toEqual(values);
+    }
+    for (const [shape, value] of Object.entries(expected.stack)) expect(pts.stack[Number(shape)], `stack ${shape}`).toBe(value);
+
+    const layers = pts.manifest.layers as unknown as {
+      points: { files: Record<string, ArrayFile> };
+      features: { items: { name: string; file: ArrayFile }[] };
+      shapes: { points_per_outline: number; chunks: { outlines: ArrayFile }[] };
+      tracks: { index: { path: string }; blocks: { path: string }[] };
+    };
+    const column = async <T>(name: string, Ctor: new (b: ArrayBuffer) => T) =>
+      new Ctor(await folder.readFile(layers.points.files[name].path));
+    const track = await column('track', Uint32Array);
+    const frame = await column('frame', Uint16Array);
+    for (const [shape, value] of Object.entries(expected.track)) expect(track[Number(shape)], `track ${shape}`).toBe(value);
+    for (const [shape, value] of Object.entries(expected.frame)) expect(frame[Number(shape)], `frame ${shape}`).toBe(value);
+
+    for (const f of expected.feature) {
+      const item = layers.features.items.find((i) => i.name === f.name);
+      expect(item, f.name).toBeDefined();
+      const values = new Float32Array(await folder.readFile(item!.file.path));
+      if (f.value === null) expect(values[f.shape], `${f.name} ${f.shape}`).toBeNaN();
+      else expect(values[f.shape], `${f.name} ${f.shape}`).toBe(f.value);
+    }
+
+    const chunk = (await column('chunk', Uint16Array))[0];
+    const slot = (await column('slot', Uint16Array))[0];
+    const outline = layers.shapes.points_per_outline * 2 * 4;
+    const xy = new Float32Array(await folder.readRange(layers.shapes.chunks[chunk].outlines.path, slot * outline, slot * outline + 8));
+    expect(Array.from(xy), 'outline point 0 of shape 0').toEqual(expected.outline0);
+
+    const records = (JSON.parse(decoder.decode(await folder.readFile(layers.tracks.index.path))) as {
+      tracks: { id: number; n_frames: number; raw: { block: number; offset: number } }[];
+    }).tracks;
+    const first = records[0];
+    expect([first.id, first.n_frames]).toEqual([expected.first_track.id, expected.first_track.n_frames]);
+    const block = await folder.readFile(layers.tracks.blocks[first.raw.block].path);
+    const counts = new Uint16Array(block, first.raw.offset + 8 * first.n_frames, first.n_frames);
+    expect(counts[0], 'points in the first contour').toBe(expected.first_track.first_contour_points);
   });
 
   it('has track and group files that pass their schemas', async () => {

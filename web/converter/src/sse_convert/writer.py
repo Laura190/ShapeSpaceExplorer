@@ -272,7 +272,7 @@ def convert(folder: str | Path, out: str | Path, options: Options) -> dict[str, 
     if "shapes" in layers:
         with _Stage("shapes"):
             manifest_layers["shapes"] = _write_shapes(
-                folder, score, options.chunk_size, files, keep
+                folder, score, options.chunk_size, files, keep=keep
             )
             points["chunk"], points["slot"] = manifest_layers["shapes"].pop("_columns")
             counts["chunks"] = len(manifest_layers["shapes"]["chunks"])
@@ -530,6 +530,7 @@ def _write_shapes(
     score: np.ndarray,
     chunk_size: int,
     files: FileWriter,
+    *,
     keep: np.ndarray | None = None,
     bits: int = 16,
 ) -> dict[str, Any]:

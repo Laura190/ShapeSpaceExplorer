@@ -3,7 +3,9 @@
 Author: Claude (Opus 5.5, ``claude-opus-5-5``), working as developer C, 2026-12-22 (ticket F6).
 
 Builds ``conftest.py``'s synthetic analysis folder in each of its three format mixes, converts
-each with every layer, and leaves the bundles in ``OUT/<mix>/``. The viewer's
+each with every layer, and leaves the bundles in ``OUT/<mix>/``, each with
+``OUT/<mix>.expected.json``: values read from the source files (``expected_values.py``) that the
+viewer must find in the bundle (added 2026-12-23 after A's review). The viewer's
 ``src/data/contract.test.ts`` then opens each one with the viewer's own reader. So a change to
 the format on either side fails CI, not only the side that changed. Run from ``web/converter``::
 
@@ -20,6 +22,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # conftest, matwriter
 
 from conftest import build
+from expected_values import expected_values, write_expected
 
 from sse_convert.bundle import check_bundle
 from sse_convert.model import Group
@@ -54,6 +57,7 @@ def main(argv: list[str] | None = None) -> int:
                 chunk_size=4,
             )
             convert(folder, out / name, options)
+            write_expected(out / f"{name}.expected.json", expected_values(folder))
         problems = check_bundle(out / name, verify_hashes=True)
         print(f"{name}: {'ok' if not problems else problems}")
         if problems:

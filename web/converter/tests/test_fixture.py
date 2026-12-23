@@ -26,6 +26,7 @@ from sse_convert.writer import Options, convert
 WEB = Path(__file__).resolve().parents[2]
 FIXTURE = WEB / "fixtures" / "exp1-subset"
 TRACKS = WEB / "fixtures" / "exp1-subset.tracks.txt"
+EXPECTED = WEB / "fixtures" / "exp1-subset.expected.json"
 EXP1 = Path(
     os.environ.get(
         "SSE_EXPERIMENT1",
@@ -100,3 +101,18 @@ def test_fixture_is_what_the_converter_writes(tmp_path):
         if p.is_file():
             rel = p.relative_to(FIXTURE)
             assert (out / rel).read_bytes() == p.read_bytes(), f"{rel} differs"
+
+
+@pytest.mark.skipif(
+    not EXP1.is_dir(), reason=f"Experiment 1 is not at {EXP1} (set SSE_EXPERIMENT1)"
+)
+def test_fixture_expected_values_come_from_the_source_files():
+    """The values the contract test checks in the fixture, read again from Experiment 1.
+
+    Added 2026-12-23 after A's review. To rebuild the file after a deliberate change, run
+    ``write_expected(EXPECTED, expected_values(EXP1, read_ids(str(TRACKS))))``.
+    """
+    from expected_values import expected_values
+
+    got = expected_values(EXP1, read_ids(str(TRACKS)))
+    assert json.loads(EXPECTED.read_text(encoding="utf-8")) == json.loads(json.dumps(got))
