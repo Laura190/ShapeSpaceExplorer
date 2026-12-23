@@ -10,12 +10,16 @@
  *
  * @packageDocumentation
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-22 (ticket L1).
+ * Updated by Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-23 (week 3, X0): keeps the
+ * last bundle checked, and offers `window.chunkReads` to time chunk reads on it.
  */
+import { measureChunkReads, type ChunkReadPlan, type ChunkReadResult } from './chunk-reads';
 import { checkFolder, type FolderCheckResult } from '../data/folder-check';
 import {
   folderFromDrop,
   folderFromFileList,
   pickFolder,
+  subfolder,
   supportsDirectoryInput,
   supportsDirectoryPicker,
   type LocalFolder,
@@ -35,6 +39,23 @@ export interface PageReport extends FolderCheckResult {
 
 /** True while a check runs; a second one is refused until it ends. */
 let busy = false;
+
+/** The bundle found in the last folder checked, for {@link measureChunkReads}. */
+let lastBundle: LocalFolder | null = null;
+
+declare global {
+  interface Window {
+    /** Times chunk reads on the last bundle checked (X0; driven by `e2e/chunk-reads.spec.ts`). */
+    chunkReads?: { measure(plan: ChunkReadPlan): Promise<ChunkReadResult> };
+  }
+}
+
+window.chunkReads = {
+  measure(plan) {
+    if (lastBundle === null) return Promise.reject(new Error('Open a folder that holds a bundle first'));
+    return measureChunkReads(lastBundle, plan);
+  },
+};
 
 const root = document.querySelector<HTMLElement>('#check');
 if (root === null) throw new Error('check-folder.html has no #check element');
@@ -125,6 +146,7 @@ async function run(open: () => Promise<LocalFolder>): Promise<void> {
   try {
     const folder = await open();
     const result = await checkFolder(folder);
+    lastBundle = result.bundleRoot === null ? null : result.bundleRoot === '' ? folder : subfolder(folder, result.bundleRoot);
     const report: PageReport = {
       ...result,
       userAgent: navigator.userAgent,
