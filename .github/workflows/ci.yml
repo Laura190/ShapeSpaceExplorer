@@ -72,6 +72,41 @@ jobs:
       - name: Tools tests (large-file guard, licence report)
         if: runner.os == 'Linux'
         run: pytest ../tools
+      # P1 groundwork (week 4): install the converter as a user would, with pipx, into an
+      # environment of its own. pip resolves pyproject.toml's dependencies there to the newest
+      # releases that meet its minimums, not requirements-dev.txt's pins, as a user would get. So
+      # this step can go red when h5py, numpy, scipy or scikit-image makes a release, with no change
+      # on our side; that is intended (we hear about it before users do). Then run the installed
+      # command: --version, a conversion of the synthetic folder with its groups.mat, the bundle's
+      # own checks, and one user mistake, which must give a plain line, not a traceback. It is
+      # called by its full path, because the development environment above has an `sse-convert` on
+      # PATH too. Added by Claude (Opus 5.5, claude-opus-5-5), working as C, 2026-12-23.
+      - name: Install with pipx, as a user would
+        if: matrix.python == ''
+        run: |
+          pipx --version
+          # tr -d '\r': Windows programs may end lines with CR LF, and bash keeps the CR.
+          # (The Windows log showed none here, but nothing promises that; Copilot's review of #72.)
+          pipx install --python "$(python -c 'import sys; print(sys.executable)' | tr -d '\r')" .
+          bin=$(pipx environment --value PIPX_BIN_DIR | tr -d '\r')
+          if command -v cygpath > /dev/null; then bin=$(cygpath -u "$bin"); fi
+          echo "SSE_CONVERT=$bin/sse-convert" >> "$GITHUB_ENV"
+      - name: Run the installed sse-convert
+        if: matrix.python == ''
+        run: |
+          python tests/make_synthetic_folder.py "$RUNNER_TEMP/analysis"
+          "$SSE_CONVERT" --version
+          dataset=(--dataset-id ci-pipx --dataset-revision 1 --title "pipx check" --licence CC0-1.0)
+          "$SSE_CONVERT" convert "$RUNNER_TEMP/analysis" "$RUNNER_TEMP/bundle" "${dataset[@]}" --groups-mat
+          "$SSE_CONVERT" check "$RUNNER_TEMP/bundle"
+          set +e
+          "$SSE_CONVERT" convert "$RUNNER_TEMP/nowhere" "$RUNNER_TEMP/other" "${dataset[@]}" > "$RUNNER_TEMP/mistake.txt" 2>&1
+          code=$?
+          set -e
+          cat "$RUNNER_TEMP/mistake.txt"
+          test "$code" = 1
+          grep -q "no such folder" "$RUNNER_TEMP/mistake.txt"
+          ! grep -q Traceback "$RUNNER_TEMP/mistake.txt"
 
   viewer:
     name: Viewer (lint, types, unit tests, build)

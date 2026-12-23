@@ -9,6 +9,8 @@ web/viewer/dist/
 playwright-report/
 test-results/
 *.egg-info/
+# setuptools' build folder, left by `pipx install .` or `pip install .`
+web/converter/build/
 __pycache__/
 # Golden outputs from MATLAB live in the team data folder, not git (implementation plan F5)
 golden_*.json

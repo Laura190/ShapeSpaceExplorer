@@ -81,14 +81,43 @@ def _timed(report: Report, name: str, fn: Callable[[], Any]) -> Any:
     return result
 
 
+class FolderError(ValueError):
+    """The path given is not an analysis folder the converter can read."""
+
+
+def check_analysis_folder(folder: str | Path) -> None:
+    """Check that ``folder`` is a ShapeSpaceExplorer analysis folder, before any work starts.
+
+    Added 2026-12-23 by Claude (Opus 5.5, ``claude-opus-5-5``) as C (week 4, P1 groundwork):
+    the common mistakes (a wrong path, a file instead of its folder, the wrong folder of the
+    analysis) get one plain sentence instead of a traceback.
+
+    :param folder: the path given on the command line.
+    :raises FolderError: naming what is wrong, and the files that are needed.
+    """
+    folder = Path(folder)
+    needed = ", ".join(REQUIRED)
+    if not folder.exists():
+        raise FolderError(f"{folder}: no such folder")
+    if not folder.is_dir():
+        hint = " (give the folder that holds it)" if folder.suffix.lower() == ".mat" else ""
+        raise FolderError(f"{folder} is a file, not an analysis folder{hint}")
+    missing = [name for name in REQUIRED if not (folder / name).is_file()]
+    if len(missing) == len(REQUIRED):
+        raise FolderError(
+            f"{folder} is not a ShapeSpaceExplorer analysis folder: it has none of {needed}. "
+            "Give the folder where MATLAB saved its results"
+        )
+    if missing:
+        raise FolderError(f"{folder} is missing {', '.join(missing)} (needed: {needed})")
+
+
 def inspect_folder(
     folder: str | Path, *, compare_med: bool = True, classify_morph: bool = True
 ) -> Report:
     folder = Path(folder)
+    check_analysis_folder(folder)
     report = Report(str(folder))
-    missing = [name for name in REQUIRED if not (folder / name).is_file()]
-    if missing:
-        raise FileNotFoundError(f"{folder}: missing {', '.join(missing)}")
 
     # 1. File formats and layout (no data read).
     for name in REQUIRED + OPTIONAL:
