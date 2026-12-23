@@ -4,9 +4,21 @@
 - **For:** the project owner, who holds the admin rights on `Laura190/ShapeSpaceExplorer`. These are repository settings, so they can't be changed from a branch or a PR. Each takes a minute or two.
 - **Why:** H1 needs Pages to deploy from GitHub Actions (#14). The week-2 review found `master` broken by a PR merged with red CI (problem 1). CI gap 4 needs Dependabot (plan §7.3).
 
+## Status on 2026-12-23
+
+*Read from GitHub's API by A, 2026-12-23, after the project owner made the changes.*
+
+| Step | State | Still to do |
+|---|---|---|
+| 1. Pages from GitHub Actions | **Done.** Pages builds from the workflow; the first run on `master` (after #45 and #46 merged) succeeded; the live check passed (screenshot on #46) | Nothing |
+| 2. Protect `master` | **Done.** Classic rule on `master`: a PR is required (0 approvals); all 8 checks below are required, with branches up to date; **bypassing is not allowed** (admins included); no force pushes, no deletion | When C's F6 and CI gap 1 PRs merge: add the contract check and swap in the three renamed Python checks (step 2, item 4) |
+| 3. Dependabot | **Partly done.** Dependabot alerts and Dependabot security updates are on. Secret scanning and push protection are on too | Merge #47 (`dependabot.yml`), then turn on version updates for the fork (step 3, item 3). Check whether **Grouped security updates** is offered and on (the API doesn't show it). After the first Monday, check Dependabot's PRs (step 3, item 4) |
+
+The steps below are kept as written, so they can be repeated in the upstream repository at P6.
+
 GitHub renames its settings pages from time to time. If a name below doesn't match, the search box at the top of the settings page finds it.
 
-## 1. Pages: deploy from GitHub Actions (H1)
+## 1. Pages: deploy from GitHub Actions (H1): done 2026-12-23
 
 1. Open the repository on GitHub → **Settings** → **Pages** (left sidebar, under "Code and automation").
 2. Under **Build and deployment** → **Source**, choose **GitHub Actions**. There is nothing to save; it applies at once.
@@ -24,7 +36,7 @@ GitHub renames its settings pages from time to time. If a name below doesn't mat
 
 The upstream site at `cmcb-warwick.github.io` is not affected: it is a different repository.
 
-## 2. Protect `master` (review problem 1)
+## 2. Protect `master` (review problem 1): done 2026-12-23, except C's check names
 
 Do this **after** the CI and docs PRs have run once, so their checks appear in the list.
 
@@ -55,7 +67,7 @@ Do this **after** the CI and docs PRs have run once, so their checks appear in t
 
 **Resolving conflicts:** with this rule a PR with a conflict can't merge until it is updated. Resolve conflicts locally, where the tests run, not in GitHub's web editor (the week-2 breakage came from the web editor).
 
-## 3. Dependabot (CI gap 4)
+## 3. Dependabot (CI gap 4): alerts and security updates done 2026-12-23; version updates wait for #47
 
 The `ci-dependabot` PR adds `.github/dependabot.yml`, which asks for **version updates** (one grouped PR a week per ecosystem). **Security updates** and **alerts** are settings.
 
@@ -70,4 +82,6 @@ The `ci-dependabot` PR adds `.github/dependabot.yml`, which asks for **version u
 
 ## When done
 
-Tell A, or note it in `briefs/week-03/A-engineering-log.md`. After that, A takes the H1 Network screenshot and adds the docs check to the list in step 2 if it was missing.
+Tell A, or note it in `briefs/week-03/A-engineering-log.md`.
+
+*2026-12-23:* steps 1 and 2 are done, and so are the first two items of step 3. The H1 Network screenshot is on #46, and the docs check is in the rule. What is left is in the status table at the top.

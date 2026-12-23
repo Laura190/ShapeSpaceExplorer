@@ -50,6 +50,8 @@
 - **Live check (project owner, Chrome on the development machine):** `https://laura190.github.io/ShapeSpaceExplorer/viewer/` opened the Experiment 3 bundle from a local folder (159 files; 37,818 shapes in 112 stacks; read in 8 ms, drawn in 216 ms). DevTools' Network tab was recording, with "Keep log" on, and stayed empty: no request while the bundle was opened and read. Screenshot: [`A-h1-network-tab.webp`](A-h1-network-tab.webp), also linked from #46.
 - **CI on #45 and #46:** all checks green; the new docs job ran on Ruby 3.3 in 1 min 31 s.
 
+- **Repository settings (project owner, 2026-12-23), read back through the API:** Pages builds from the workflow. `master` is protected: a PR is required, all 8 CI checks are required with branches up to date, admins can't bypass, and force pushes and deletion are off. Dependabot alerts and security updates are on. Still to do: Dependabot version updates on the fork once #47 merges, and the check names when C's F6 and CI gap 1 merge. Status table in [`A-repository-settings.md`](A-repository-settings.md).
+
 ### Problems met
 
 - **I switched the shared main checkout's branch under another session.** C's session had switched it to `c4-size-report` a minute before; `git switch master` moved C's three uncommitted converter files onto my branch. Found when they showed in `git status`, and switched back with the files intact. From now on, A works in its own worktree (`.claude/worktrees/a-week3`).
@@ -58,6 +60,6 @@
 ## For the project owner
 
 1. ~~Push the branches and open PRs~~: done by A on 2026-12-23, at the project owner's request.
-2. **Repository settings** (Pages source, `master` protection, Dependabot): step by step in [`A-repository-settings.md`](A-repository-settings.md).
+2. **Repository settings:** Pages and `master` protection done, and Dependabot alerts and security updates. Still to do: version updates after #47, and C's check names. See the status table in [`A-repository-settings.md`](A-repository-settings.md).
 3. **Once H1 is live:** send the client the browser check sheet (`briefs/week-02/B-client-browser-check.md`) with `https://laura190.github.io/ShapeSpaceExplorer/viewer/check-folder.html`.
 4. **Integrated GPU:** does anyone on the team have a laptop with integrated graphics, for one bake-off run before X0 (decision 2 of the X0 paper)?
