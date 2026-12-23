@@ -12,7 +12,8 @@
  * - Unknown keys are ignored. A bad value falls back to that setting's default, and the others still
  *   apply.
  * - Settings equal to their default are left out, so the hash stays short.
- * - `cam` and `ax` are reserved for U2 (A): parsed and written here, used there.
+ * - `cam` and `ax` are reserved for U2 (A): parsed and written here, used there. `cam` is the centre in
+ *   the scatter's normalised coordinates, with decimals that grow with the zoom, and the zoom.
  *
  * @packageDocumentation
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-23 (ticket U1).
@@ -28,7 +29,12 @@ export type TabId = (typeof TABS)[number];
 /** What the points are coloured by. */
 export type ColourBy = { kind: 'stack' } | { kind: 'group' } | { kind: 'feature'; name: string };
 
-/** The scatter's camera: centre in data units, and zoom. */
+/**
+ * The scatter's camera: its centre in the scatter's normalised coordinates (the data's bounding box
+ * mapped to [-1, 1], as regl-scatterplot's camera uses them; `normalisePositions`), and its zoom.
+ * *Changed 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5) as A, review of #81:* not data units, so
+ * the centre's precision can follow the zoom ({@link writeHash}).
+ */
 export interface Camera {
   x: number;
   y: number;
@@ -150,7 +156,12 @@ export function writeHash(settings: ViewSettings, key: string, defaults: ViewSet
   if (settings.slicer.xSlices !== defaults.slicer.xSlices) params.set('xs', String(settings.slicer.xSlices));
   if (settings.slicer.ySlices !== defaults.slicer.ySlices) params.set('ys', String(settings.slicer.ySlices));
   const cam = settings.explorer.camera;
-  if (cam !== null) params.set('cam', [precise(cam.x, 4), precise(cam.y, 4), precise(cam.zoom, 3)].join(','));
+  if (cam !== null) {
+    // The view is 2 / zoom wide, so 3 + ⌈log10 zoom⌉ decimals put the centre within 1/2,000 of it at
+    // any zoom (A's review of #81: 4 significant figures drifted by much of the view when zoomed in).
+    const decimals = 3 + Math.max(0, Math.ceil(Math.log10(cam.zoom)));
+    params.set('cam', [fixed(cam.x, decimals), fixed(cam.y, decimals), precise(cam.zoom, 3)].join(','));
+  }
   if (settings.explorer.axes !== null) params.set('ax', settings.explorer.axes.join(','));
   const trk = settings.tracks;
   if (trk !== null) params.set('trk', `${trk.stack},${trk.cell},${trk.frame}`);
@@ -172,6 +183,11 @@ function numbers(text: string | null, count: number): number[] | null {
   if (parts.length !== count || parts.some((p) => p.trim() === '')) return null;
   const values = parts.map(Number);
   return values.every(Number.isFinite) ? values : null;
+}
+
+/** `x` to `decimals` places, as short text (no trailing zeros, no `-0`). */
+function fixed(x: number, decimals: number): string {
+  return String(Number(x.toFixed(Math.min(decimals, 100))) + 0);
 }
 
 /** `x` to `digits` significant figures, as short text. */

@@ -24,11 +24,30 @@ describe('writeHash and readHash', () => {
     expect(readHash('', context)).toEqual({ settings: defaults, note: null });
   });
 
-  it('round-trips every setting, the camera rounded to 4 and 3 significant figures', () => {
+  it('round-trips every setting, the camera centre to 3 + ⌈log10 zoom⌉ decimals and the zoom to 3 figures', () => {
     const hash = writeHash(changed(), 'ab12cd34', defaults);
-    expect(hash).toBe('#v=1&b=ab12cd34&tab=slicer&colour=feature:Solidity&xs=7&ys=3&cam=0.001235,-3.142,2.72&ax=Area,Dist_ratio&trk=12,4,31');
+    expect(hash).toBe('#v=1&b=ab12cd34&tab=slicer&colour=feature:Solidity&xs=7&ys=3&cam=0.0012,-3.1416,2.72&ax=Area,Dist_ratio&trk=12,4,31');
     const back = readHash(hash, context).settings;
-    expect(back).toEqual({ ...changed(), explorer: { camera: { x: 0.001235, y: -3.142, zoom: 2.72 }, axes: ['Area', 'Dist_ratio'] } });
+    expect(back).toEqual({ ...changed(), explorer: { camera: { x: 0.0012, y: -3.1416, zoom: 2.72 }, axes: ['Area', 'Dist_ratio'] } });
+  });
+
+  it('brings a camera centre back within 1/2,000 of the view, however far zoomed in (A\'s review of #81)', () => {
+    for (const zoom of [1, 2.5, 37, 1000, 123456]) {
+      for (const [x, y] of [
+        [0.123456789, -0.987654321],
+        [-0.00001234, 0.5],
+      ]) {
+        const camera = { x, y, zoom };
+        const hash = writeHash({ ...defaults, explorer: { camera, axes: null } }, 'ab12cd34', defaults);
+        const back = readHash(hash, context).settings.explorer.camera!;
+        const view = 2 / back.zoom; // the normalised box is 2 wide
+        expect(Math.abs(back.x - x), `${hash}`).toBeLessThanOrEqual(view / 2000);
+        expect(Math.abs(back.y - y), `${hash}`).toBeLessThanOrEqual(view / 2000);
+        expect(Math.abs(back.zoom - zoom) / zoom).toBeLessThan(5e-3);
+      }
+    }
+    // No "-0" in the hash.
+    expect(writeHash({ ...defaults, explorer: { camera: { x: -0.00001, y: 0, zoom: 1 }, axes: null } }, 'ab12cd34', defaults)).toContain('cam=0,0,1');
   });
 
   it('ignores a hash for another dataset, with a note', () => {
