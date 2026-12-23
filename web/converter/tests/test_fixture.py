@@ -42,7 +42,7 @@ def schema(name: str) -> dict:
     :param name: the file name.
     :returns: the schema.
     """
-    return json.loads((WEB / "schema" / name).read_text())
+    return json.loads((WEB / "schema" / name).read_text(encoding="utf-8"))
 
 
 def test_fixture_passes_every_check_with_hashes():
