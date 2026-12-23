@@ -48,3 +48,21 @@ Branch `e5-many` (`e12281b`), from `master` `ff1792d`. Worktree `.claude/worktre
 - **Checks:** typecheck and lint clean; 316 tests pass with the example data; the build bundles the task table into `engine.worker` (5.0 kB).
 - **Told B** (cross-session): the function and its result fields; `ENGINE_TASKS` for B's `inProcessPool`; and, for the fixture, one merged layout of B's slicer outlines plus bam-exp1's, so my runner only sits beside `averageCases()`.
 - **Still to do for E5:** the fixed-seed sampled mode; the Experiment 3 run in real Web Workers with the heap profile. Then the PR.
+
+## 2026-12-23, review: B's U1 store design note
+
+Read in full from `u1-app-shell` (`700fd0a`), `briefs/week-05/B-engineering-log.md`, section "U1 store design note". **Approved**, with answers and changes sent to B by message. B records them in their log.
+
+- **Decisions for U2 (mine):**
+  - A filter changes what is shown and keeps the selection. U2's average, overlay and CSV export use the selected shapes that are visible, and the status shows how many selected shapes are hidden by filters. `selectedVisible` becomes a sorted index array, memoised per selection version and filters.
+  - The camera is in the hash, as `cam=x,y,zoom`, with `ax=` reserved for the scatter's axes.
+  - A hash without `b` applies, except the settings tied to a dataset (`cam`, and feature names this bundle lacks).
+- **Changes asked of B:**
+  - say whether the plan's "cluster" filter is the same as groups;
+  - freeze only the selection's wrapper (freezing a non-empty typed array throws), and check by checksum in development;
+  - one `version` counter for the whole session, not reset per bundle;
+  - hidden views never resize their canvas to 0×0, and redraw when shown;
+  - check `crypto.subtle`, the directory picker and IndexedDB in file:// mode, with a non-cryptographic fallback for `b`;
+  - write down that recent folders are keyed by dataset;
+  - write down that store selections are summed in index order, while E7's golden sets keep MATLAB's order.
+- **Merge order with B:** E7 (`e7-slicer-averages`) merges first. `e5-many` follows, and B then adds `ENGINE_TASKS` and the `streamShapeMeans` averager. No stacking. B's fixture now has one layout for both outline files (`fixtureOutlines` in `cli.node.ts`, `b836ccd`), so my E7 runner sits beside `averageCases()`.
