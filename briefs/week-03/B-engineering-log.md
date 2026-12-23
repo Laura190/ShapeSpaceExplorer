@@ -8,7 +8,7 @@
 | Date | Change | Who decided | Where recorded |
 |---|---|---|---|
 | 2026-12-22 | **The pool keeps spares back until every slot's worker is ready, and uses a ready spare first.** Without this, a second cancel straight after the first had a median "freed" time of 89-125 ms in Chromium (2 of 3 runs over 100 ms): the replacement spares were still loading while 3 new spares started beside them. | B (the brief says "fix anything that misses the 100 ms median") | `src/workers/pool.ts`, plan E3 row |
-| 2026-12-22 | **The pool-of-8 target is checked only with 9 or more logical processors.** On this 4-core machine, Chromium's median was 85-130 ms in half the runs, with the old and the new pool alike. The cause is 16+ threads on 4 cores, not the pool. The app runs 8 workers only with 9+ processors (`defaultPoolSize`). The numbers are still measured, logged and attached on every machine. **Needs the project owner's agreement.** | B; open for the project owner | `e2e/check-workers.spec.ts`, plan E3 row |
+| 2026-12-22 | **The pool-of-8 target is checked only with 9 or more logical processors.** On this 4-core machine, Chromium's median was 85-130 ms in half the runs, with the old and the new pool alike. The cause is 16+ threads on 4 cores, not the pool. The app runs 8 workers only with 9+ processors (`defaultPoolSize`). The numbers are still measured, logged and attached on every machine. | B; **agreed by the project owner on 2026-12-23** | `e2e/check-workers.spec.ts`, plan E3 row |
 
 ## Set-up (2026-12-22)
 
