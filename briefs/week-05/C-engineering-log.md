@@ -170,3 +170,40 @@
     - The main licence job runs on Linux, which is why it never saw them.
   - **macos-latest:** still waiting for a runner when I looked.
 - **Still to come:** the Windows and macOS sizes and times, from the first run after this branch merges, or from a manual run of the workflow.
+
+### #89's CI: the first Windows executable
+- **The version check now works:** on #89 it prints "OK: nothing users install changed; the version is 0.2.0". That's correct, since #89 touches only `web/tools/` and this log.
+- **The licence report passes on Windows** (35 packages, 0 not allowed) and on Linux (26).
+- **Executables workflow, run `51441397112`, commit `4a93691`:** both systems passed every smoke check.
+
+  | | Windows runner | Linux runner |
+  |---|---|---|
+  | System | Windows Server 2025 (AMD64) | Linux 6.8 (x86_64), built on ubuntu-22.04 |
+  | Python in the build | 3.12.10 | 3.12.16 |
+  | File size | **65.4 MB** | 84.0 MB |
+  | `--version`, first run | 2.90 s | 1.62 s |
+  | `--version`, median of the next 3 | 2.70 s | 1.63 s |
+  | Convert the synthetic folder | 3.02 s | 1.78 s |
+
+  - On Windows, every start takes about 2.7 s, against about 1.6 s on Linux. A one-file executable unpacks itself on every start, and Windows Defender probably scans what it unpacks. The guide should tell the client a run takes a few seconds before anything shows.
+  - `setup-python` gives 3.12.10 on Windows and 3.12.16 on Linux: the runners' cached Pythons differ. That's harmless, but each executable names its own Python in `--version`.
+- **macOS:**
+  - The converter tests passed, including the pipx install and the installed command.
+  - The executable job was cancelled after 17 minutes without starting. GitHub's annotation says it "was not acquired by Runner of type hosted even after multiple attempts", citing capacity on macOS arm64 runners (week-4 review, problem 7).
+  - I re-ran just that job, and it passed every smoke check. The project owner merged #89 meanwhile.
+
+  | | macOS runner |
+  |---|---|
+  | System | Darwin 25.6.0 (arm64, Apple silicon) |
+  | Python in the build | 3.12.10 |
+  | File size | **39.6 MB** |
+  | `--version`, first run | 0.73 s |
+  | `--version`, median of the next 3 | 0.80 s |
+  | Convert the synthetic folder | 0.93 s |
+  | Licence report | 28 packages, 0 not allowed |
+
+- **All three systems now build, and pass the smoke test, in Actions** (brief task 2).
+  - Sizes: macOS 39.6 MB, Windows 65.4 MB, Linux 84.0 MB.
+  - Start-up: macOS 0.8 s, Linux 1.6 s, Windows 2.7 s.
+  - The guide outline (section 3b) now gives these figures, and warns that each command pauses before printing.
+  - Still to do for P1: confirm the SmartScreen and Gatekeeper steps on real machines. Windows is checked in the client's week-9 run.
