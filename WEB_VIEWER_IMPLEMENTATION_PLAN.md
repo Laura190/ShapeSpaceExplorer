@@ -146,7 +146,7 @@ Estimates are in developer-days (d) and do not include contingency. "Done when" 
 
 | H1 | **App deployment** (*rescoped 2026-12-21: local data only; the R2 bucket and the Zenodo test move to Phase 2b*): Pages enabled on the fork (source: GitHub Actions) and the skeleton deployed to `laura190.github.io/ShapeSpaceExplorer/viewer/` next to the Jekyll docs. *Added 2026-12-22 (§7.3, item 2):* CI builds the Jekyll docs site (`docs/`) on every PR, in place before H1 merges | A | 1 | V1 | The deployed app opens the Experiment 3 bundle from a local folder in Chrome, and DevTools shows no request carrying bundle data; the Jekyll docs site still builds |
 | L1 | Local-folder proof: `showDirectoryPicker` in Chrome and Edge; `webkitdirectory` plus drag-and-drop in Firefox and Safari; lazy `File.slice` reads | B | 1.5 | F2 (V1 for the final check) | Experiment 3 bundle opened from disk in all four browsers (Chrome, Edge, Firefox, Safari), with no network requests (checked in DevTools). *Changed 2026-12-21 (Q10):* Safari is covered by WebKit in Playwright for now; real Safari is checked in R4 |
-| X0 | **Spike review** (half a day, whole team and S). *Outcome 2026-12-23 (Claude, Opus 5.5, `claude-opus-5-5`, as technical lead):* the client agreed decisions 1 and 3-6 (regl-scatterplot; chunk size 1,024; Float32; the §7.2 gate; exact medoid to about 40,000 shapes). Decision 2 (integrated graphics) waits for the client's laptop check. Decision 7: **go** (2026-12-23), after the engine explainer `briefs/week-04/S-averaging-engine.md`. See `briefs/week-03/X0-decisions.md` | All | 0.5 | all of M1 | Decisions recorded: scatter library, chunk size, Int16 or not, go/no-go (the browser version window was settled by the client on 2026-12-21) |
+| X0 | **Spike review** (half a day, whole team and S). *Outcome 2026-12-23 (Claude, Opus 5.5, `claude-opus-5-5`, as technical lead):* the client agreed decisions 1 and 3-6 (regl-scatterplot; chunk size 1,024; Float32; the §7.2 gate; exact medoid to about 40,000 shapes). Decision 2 (integrated graphics) ~~waits for the client's laptop check~~ **settled with no change** after the client's laptop check and its drawing-settings follow-up (#76, #77; `briefs/week-04/A-engineering-log.md`). Decision 7: **go** (2026-12-23), after the engine explainer `briefs/week-04/S-averaging-engine.md`. See `briefs/week-03/X0-decisions.md`. **Done:** #16 closed, M1 closed | All | 0.5 | all of M1 | Decisions recorded: scatter library, chunk size, Int16 or not, go/no-go (the browser version window was settled by the client on 2026-12-21) |
 
 ### M2. Engine (weeks 3-5)
 
@@ -164,7 +164,7 @@ Estimates are in developer-days (d) and do not include contingency. "Done when" 
 
 | ID | Ticket | Owner | Est. | Depends on | Done when |
 |---|---|---|---|---|---|
-| U1 | App shell: open a bundle folder (picker or drag-and-drop; in Chrome and Edge, offer recently opened folders again, which needs the user's permission each session), a clear message if the folder is not a bundle, tabs, shared store (selection, filters, groups, colour-by), view state in the URL hash (view settings only, never data) | A | 3 | E1 | Reopening the same bundle with a saved URL restores the same view; switching tabs keeps the selection |
+| U1 | App shell: open a bundle folder (picker or drag-and-drop; in Chrome and Edge, offer recently opened folders again, which needs the user's permission each session), a clear message if the folder is not a bundle, tabs, shared store (selection, filters, groups, colour-by), view state in the URL hash (view settings only, never data). *Changed 2026-12-23 by Claude (Opus 5.5, `claude-opus-5-5`) as technical lead:* moved from A to B for week 5 (§9.1); A reviews B's store design note first, because U2-U5 build on it. B's Playwright test of the fixture bundle also closes #65 | ~~A~~ B | 3 | E1 | Reopening the same bundle with a saved URL restores the same view; switching tabs keeps the selection |
 | U2 | **Explorer** (InteractiveShapeSlicer): scatter, lasso and brush, average-shape panel with its reference shape, overlay of selected outlines (capped at 1,000 drawn), SVG/PNG export, CSV export of selected shape indices, stacks and tracks | A | 4 | U1, E5, E6 | S checks against MATLAB on 3 selections; E7 covers the numbers |
 | U3 | **Space Slicer**: x and y slice counts, bound lines, per-slice average strips (blue x, green y, as in MATLAB), grid-square counts and histograms, group colouring with legend and "no group", CSVs matching MATLAB `Square_Histograms` (all shapes) and `Group_Histograms` (per group; `SpaceSlicer.m:92`, `:149`) *Added 2026-12-23 by Claude (Opus 5.5, `claude-opus-5-5`) as A, from E3's follow-up (#43):* slicer drags and slice-count changes must not cancel jobs more often than every 100 ms (the pool rule; see E5). Coalesce them, for example by sending at most one request per animation frame and keeping only the latest. | B | 6 | U1, E5, E6, U6 | 5×5 on Experiment 1 matches golden bins and averages; both CSVs diff clean against MATLAB output |
 | U4 | **Cell Track Viewer**: pick a track by stack and cell; scatter with the track path and current frame; raw contours with the centre-of-mass path; slider, play/pause and arrow-key stepping | B | 4 | U1, C3 | Same 3 tracks as F5 match golden centres of mass; S confirms the behaviour |
@@ -255,15 +255,17 @@ Each line traces to a client decision in architecture §0.
 | 1 | F2, F3, F4, F5 | (joins week 2) | F1, F4, C1 |
 | 2 | V1 | L1, E3 | C1, C2 |
 | 3 | H1 (app deployment), **X0 review**, E1, E4 started | E3 follow-up, E6, E2 (started) | C4, F6 |
-| 4 | E4 | E2 | C3 fixes |
-| 5 | E4, E5, E7 (**M2 sign-off**) | U6 | P1 started |
-| 6 | U1, U2 | U6, U3 | P1 |
+| 4 | X0, E4, E5 started (done) | E2, U6 data layer, E7 scaffold (done) | ~~C3 fixes~~ CI gap 5, `--groups-mat`, pipx groundwork (done) |
+| 5 | ~~E4,~~ E5, E7 (index sets, groups, FFT fields) (**M2 sign-off**) | ~~U6~~ E7 (slicer strips and squares), **U1** (from A), U6 editor (stretch) | P1 started (versioning, executables) |
+| 6 | ~~U1,~~ U2 | U6 editor (if not done), U3 | P1 |
 | 7 | U2, U5 | U3 | (light) |
 | 8 | U5, R2 | U3, U4 | (light) |
 | 9 | R3, review | U4, R1 | P1 tested by a non-developer |
 | 10 | Experiment 3 performance pass | R4, R5 | P3 (converter guide) |
 | 11 | P3, P4 | P4 | P3, P4 |
 | 12 | P4, P5, P6 (contingency) | P4 (contingency) | P4 |
+
+*Changed 2026-12-23 by Claude (Opus 5.5, `claude-opus-5-5`) as technical lead (week-4 review):* week 4 did more than planned. A finished E4 and started E5; B did E2 plus the U6 data layer and the E7 scaffold. So in week 5 **U1 moves from A to B**, and B adds the E7 slicer averages. A keeps E5, E7's index-set, group and FFT cases, and the M2 sign-off. In week 6 A starts U2 on B's U1, and B builds U3. Briefs: `briefs/week-05/`.
 
 ### 9.2 External dependencies (blocking questions)
 
