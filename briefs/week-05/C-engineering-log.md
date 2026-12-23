@@ -88,3 +88,29 @@
 - **Windows and macOS figures:** to come from the first CI run, after the project owner pushes. I'll copy them in from the job summary.
 - **SmartScreen and Gatekeeper:** written into guide outline section 3b, with what a user sees and what they click. It is marked *expected, to be confirmed on a real machine*: CI can't show these dialogs, and I have no Windows or Mac here. The Windows check fits P1's "done when" run. The Mac check fits the client's Mac (plan §3, "Browsers").
 - **Disk:** the build venv, the executable and PyInstaller's work folder were in the scratch folder, and I deleted them the same day (brief).
+
+### Task 3: review of A's E7 averages and FFT cases (waiting)
+- **Not ready yet.** As of A's `a-week5` (`22e1f8e`) and `e5-many` (`57c50f4`), A has E5 and log commits only. A's brief puts the E7 averages on days 3-4. B's slicer averages (`e7-slicer-averages`) are B's half, not this review.
+- **What the cases must compare**, from `web/validation/matlab/export_golden.m` (`caseFft`, `caseIndexSets`, `caseGroups`, `shapemean`, `BAM`, `getCenterCoordinate`). I'll check A's cases against this list:
+  - **FFT fields, shapes 1-10** (golden indices are 1-based, so shape 0 in TypeScript is index 1):
+    - `c` is `coords_comp`, a 512 x 1 complex column;
+    - `sum_curve = sum(real(c).^2 + imag(c).^2)`, a real number;
+    - `fft_conj = fft(conj(c))`: conjugate **before** the FFT, not `conj(fft(c))`;
+    - `fft_flip = fft(flipud(c))`: the samples **reversed**, c[511] … c[0], as numpy's `[::-1]`. Not a circular flip (c[0], c[511] … c[1]), and not a flip along the other axis. A circular flip changes the result by a phase factor only, so a case that compares magnitudes would miss it. **The cases must compare real and imaginary parts, not `abs`.**
+    - The golden file has `computed_*` from `coords_comp`. It also has `stored_*` when `stored_fields_in_file` is true, and the largest stored-against-computed difference over all shapes. Check which one each case compares with.
+    - Check whether the TypeScript FFT gets the golden file's own double `coords_comp`, which tests the algorithm, or the bundle's Float32 outlines. The second needs a tolerance that allows for Float32 rounding.
+  - **Index-set averages** (`first_50`, `stack_1`, `random_500_seed_42`, `siKif1C_stacks_1_45`, `all`):
+    - The members are the golden file's `indices`, 1-based. `random_500` must take them from the file: MATLAB's `rng(42, 'twister'); randperm` cannot be reproduced in TypeScript.
+    - The reference is the medoid of `SCORE(:,1:2)` over the set: the smallest sum of Euclidean distances, with **strict `<`**, so the first of any tie wins (`getCenterCoordinate`). Check it against `reference_index` and `reference_position_in_set`. `medoid_runner_up_gap` shows how close a tie was.
+    - `shapemean`:
+      - the reference's `fft_flip` and `sum_curve`, and each member's `fft_conj`;
+      - `Xcorr = ifft(fft_conj_u .* fft_flip_v)`;
+      - `I` = the **first** maximum of `abs(Xcorr)`, and `R = I - 1`;
+      - `phi = atan2(imag, real)` of `Xcorr(I)`;
+      - each member is rotated by `exp(1i*phi)`, then cycled `[(1+R):end 1:R]`, a left shift by R;
+      - then a plain mean over the members.
+  - **Group averages** (`siKif1C` 1-45, `siControl` 46-88):
+    - The members come from `getIndicesForGroup`; the counts are 5,009 and 2,836.
+    - The reference is the members' medoid, and the mean is `shapemean`, **not conjugated**. Only the Space Slicer's display conjugates (`avshape = shapemean(...)'`), and that is B's half.
+  - **Shape order:** golden index i is `CSD.point(i)`, which is the bundle's point i. Its outline is found through `points.chunk` and `points.slot`, not by its position in the chunks, which are in Hilbert order.
+  - **Tolerance:** plan §7.2's gate, and each case's largest error, go into the E7 report for M2.
