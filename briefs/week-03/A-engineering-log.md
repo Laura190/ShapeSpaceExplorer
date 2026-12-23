@@ -64,6 +64,8 @@
 - **Second-round reviews (2026-12-23):** #52 at `c31a5a9` and #54 at `290bef8` are approved. The first round's mutation (score transposed, frame reversed) now fails the contract test, and macOS is green. In `A-reviews.md`.
 - **Plan:** E5 and U3 now carry the pool rule (cancels on one pool at least 100 ms apart; coalesce restarts), from B's #43 follow-up and the project owner's decision.
 
+- **#44 review fixes approved** (`e6-review-fixes` at `92c6f9f`, reviewed before it was pushed; 107 unit tests pass). E7's comparison rule (final display stages strictly, intermediate ones up to the PCA sign flip) is in the plan's E7 row, which is A's.
+
 ### Problems met
 
 - **I switched the shared main checkout's branch under another session.** C's session had switched it to `c4-size-report` a minute before; `git switch master` moved C's three uncommitted converter files onto my branch. Found when they showed in `git status`, and switched back with the files intact. From now on, A works in its own worktree (`.claude/worktrees/a-week3`).

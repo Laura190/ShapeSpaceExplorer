@@ -388,3 +388,21 @@ B reports that every finding is addressed:
 A agrees with the 1-worker change in `playwright.config.ts`, which costs about 11 s of the
 e2e step. The project owner's new rule, cancels on one pool at least 100 ms apart, is now in
 the plan's E5 and U3 rows. A reviews the final commit once it is pushed.
+
+### E6 review fixes (branch `e6-review-fixes` at `92c6f9f`, B; a PR stacked on #43; reviewed before it was pushed)
+
+**Verdict: approve.**
+
+- **Finding 1 (CI):** done by #57.
+- **Findings 2 and 5:** documented, in the `medoid.test.ts` header and `pcaFirstAxis`. E7's
+  comparison rule is now in the plan's E7 row.
+- **Finding 3:** a new inventory row, S19a. `golden.test.ts` asserts `explorer_lookup_matches`
+  inside the medoid test, leaving the fixture header alone.
+- **Finding 4:** `referenceByAxisDistance` returns `members[0]` when every distance is NaN, as
+  MATLAB's `min` does. The test covers `[3, 0]`, which gives 3.
+- **Nits:**
+  - `runMedoid` copies `y` when it shares `x`'s buffer, with a test that fails without the fix;
+  - a new e2e test cancels a medoid mid-loop (B: 30 of 30 within 100 ms);
+  - the `complex.ts` wording is softened.
+- *Ran:* vitest at `92c6f9f`: 107 passed, 1 skipped. Typecheck and lint clean.
+- *Not run here:* the e2e tests (B reports 33 passed and 6 skipped under `CI=1`).
