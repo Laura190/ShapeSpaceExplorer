@@ -1,0 +1,209 @@
+/**
+ * Frame-rate measurement for the drawing check page (`check-scatter.html`).
+ *
+ * @remarks
+ * The pan path and the frame statistics are the V1 bake-off's (`briefs/week-02/A-v1-bakeoff.md`),
+ * so a laptop's numbers compare directly with the desktop's: two turns of a circle of radius 0.4
+ * around the centre, at camera distance 0.5 (zoom 2), over 10 s. The median frame rate is
+ * 1000 / the median frame interval; "slowest 5%" is 1000 / the 95th-percentile interval. Both are
+ * capped by the screen's refresh rate (usually 60 Hz).
+ *
+ * The functions without DOM access are unit-tested in `frame-rate.test.ts`.
+ *
+ * @packageDocumentation
+ * Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-23 (week 4, X0 decision 2).
+ */
+
+/** Frame statistics for one run. */
+export interface FrameSummary {
+  /** Frames counted. */
+  frames: number;
+  /** Median frame rate, frames a second. */
+  medianFps: number;
+  /** Frame rate at the slowest 5% of frames (95th-percentile interval), frames a second. */
+  slowest5PctFps: number;
+  /** The longest frame, ms. */
+  worstFrameMs: number;
+}
+
+/**
+ * Summarises frame intervals.
+ *
+ * @param intervals - Time between consecutive frames, ms.
+ * @returns The frame statistics, rounded to 0.1.
+ * @throws RangeError If there are no intervals.
+ */
+export function summariseFrames(intervals: readonly number[]): FrameSummary {
+  if (intervals.length === 0) throw new RangeError('No frames were drawn');
+  const sorted = [...intervals].sort((a, b) => a - b);
+  const q = (p: number) => sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))];
+  const round = (v: number) => Math.round(v * 10) / 10;
+  return {
+    frames: intervals.length,
+    medianFps: round(1000 / q(0.5)),
+    slowest5PctFps: round(1000 / q(0.95)),
+    worstFrameMs: round(sorted[sorted.length - 1]),
+  };
+}
+
+/** Camera distance during the run (0.5 = zoom 2), as in the bake-off. */
+export const PAN_DISTANCE = 0.5;
+
+/**
+ * The camera target at a point of the run: two turns of a circle of radius 0.4.
+ *
+ * @param t - Fraction of the run done, 0 to 1.
+ * @returns The target, in the plot's normalised coordinates.
+ */
+export function panTarget(t: number): [number, number] {
+  return [0.4 * Math.cos(4 * Math.PI * t), 0.4 * Math.sin(4 * Math.PI * t)];
+}
+
+/**
+ * Whether a WebGL renderer string names a software renderer, which means the browser is not
+ * using the graphics chip.
+ *
+ * @param renderer - The renderer string.
+ * @returns True for SwiftShader, llvmpipe, softpipe, Microsoft Basic Render Driver and the like.
+ */
+export function isSoftwareRenderer(renderer: string): boolean {
+  return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(renderer);
+}
+
+/**
+ * The browser's name and version, from its user-agent string.
+ *
+ * @param ua - `navigator.userAgent`.
+ * @returns For example "Edge 131.0.2903.86", or "unknown" when no known browser is named.
+ */
+export function browserFromUserAgent(ua: string): string {
+  // Order matters: Edge and Opera also say "Chrome", and Chrome also says "Safari".
+  const rules: [RegExp, string][] = [
+    [/Edg(?:e|A|iOS)?\/([\d.]+)/, 'Edge'],
+    [/OPR\/([\d.]+)/, 'Opera'],
+    [/Firefox\/([\d.]+)/, 'Firefox'],
+    [/FxiOS\/([\d.]+)/, 'Firefox'],
+    [/CriOS\/([\d.]+)/, 'Chrome'],
+    [/Chrome\/([\d.]+)/, 'Chrome'],
+    [/Version\/([\d.]+).*Safari\//, 'Safari'],
+  ];
+  for (const [pattern, name] of rules) {
+    const match = pattern.exec(ua);
+    if (match) return `${name} ${match[1]}`;
+  }
+  return 'unknown';
+}
+
+/** What the browser says about its WebGL. */
+export interface WebGLInfo {
+  /** The WebGL version that started: 2, 1, or 0 if neither. */
+  version: 0 | 1 | 2;
+  /** The renderer string; unmasked where the browser allows. */
+  renderer: string;
+  /** The vendor string; unmasked where the browser allows. */
+  vendor: string;
+  /** Whether the strings came from `WEBGL_debug_renderer_info` (unmasked). */
+  unmasked: boolean;
+  /** Whether the renderer is a software one (no graphics chip). */
+  software: boolean;
+}
+
+/**
+ * Asks a fresh canvas for WebGL 2 (else 1) and reads its renderer.
+ *
+ * @returns The WebGL information; version 0 if WebGL could not start.
+ */
+export function webglInfo(): WebGLInfo {
+  const canvas = document.createElement('canvas');
+  const gl2 = canvas.getContext('webgl2');
+  const gl: WebGLRenderingContext | WebGL2RenderingContext | null = gl2 ?? canvas.getContext('webgl');
+  if (gl === null) return { version: 0, renderer: 'none', vendor: 'none', unmasked: false, software: true };
+  const ext = gl.getExtension('WEBGL_debug_renderer_info');
+  const renderer = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  const vendor = String(gl.getParameter(ext ? ext.UNMASKED_VENDOR_WEBGL : gl.VENDOR));
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+  return { version: gl2 ? 2 : 1, renderer, vendor, unmasked: ext !== null, software: isSoftwareRenderer(renderer) };
+}
+
+const nextFrame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve));
+
+/**
+ * Calls `step(t)` on every animation frame for `ms`, and summarises the frame intervals.
+ *
+ * @param ms - How long to run.
+ * @param step - Moves the camera; `t` is the fraction of the run done.
+ * @returns The frame statistics.
+ */
+export async function measureFrames(ms: number, step: (t: number) => void): Promise<FrameSummary> {
+  const intervals: number[] = [];
+  const start = await nextFrame();
+  let last = start;
+  for (;;) {
+    const now = await nextFrame();
+    intervals.push(now - last);
+    last = now;
+    if (now - start >= ms) break;
+    step((now - start) / ms);
+  }
+  return summariseFrames(intervals);
+}
+
+/** Everything the page reports, for the *Results to copy* box. */
+export interface CheckScatterReport {
+  /** Name of the folder opened, and its shapes. */
+  dataset: string | null;
+  shapes: number | null;
+  /** Time to read the points, and to draw them, ms. */
+  readMs: number | null;
+  drawMs: number | null;
+  /** The 10-second run, or null if not run. */
+  pan: (FrameSummary & { seconds: number }) | null;
+  /** WebGL, or why drawing failed. */
+  webgl: WebGLInfo;
+  drawError: string | null;
+  browser: string;
+  userAgent: string;
+  devicePixelRatio: number;
+  /** Canvas size in CSS pixels and in device pixels. */
+  canvasCss: [number, number] | null;
+  canvasDevice: [number, number] | null;
+  /** `screen.width` × `screen.height`, CSS pixels. */
+  screen: [number, number];
+  /** Whether the window was in the background during the run (it slows frames). */
+  hiddenDuringRun: boolean;
+}
+
+/**
+ * Writes the report as plain lines, easy to read in an email and to parse back.
+ *
+ * @param r - The report.
+ * @returns The text for the *Results to copy* box.
+ */
+export function formatReport(r: CheckScatterReport): string {
+  const size = (s: [number, number] | null) => (s === null ? 'n/a' : `${s[0]} x ${s[1]}`);
+  const ms = (v: number | null) => (v === null ? 'n/a' : `${Math.round(v)} ms`);
+  const lines = [
+    'ShapeSpaceExplorer drawing check',
+    `Data: ${r.dataset ?? 'none opened'}${r.shapes === null ? '' : ` (${r.shapes} shapes)`}`,
+    `Median frame rate: ${r.pan ? `${r.pan.medianFps} fps` : 'not run'}`,
+    `Slowest 5% of frames: ${r.pan ? `${r.pan.slowest5PctFps} fps` : 'not run'}`,
+    `Longest frame: ${r.pan ? `${r.pan.worstFrameMs} ms` : 'not run'}`,
+    `Frames: ${r.pan ? `${r.pan.frames} in ${r.pan.seconds} s` : 'not run'}`,
+    `Time to read: ${ms(r.readMs)}`,
+    `Time to draw: ${ms(r.drawMs)}`,
+    `WebGL: ${r.webgl.version === 0 ? 'could not start WebGL' : `WebGL ${r.webgl.version}`}`,
+    `Graphics: ${r.webgl.renderer}${r.webgl.unmasked ? '' : ' (masked by the browser)'}`,
+    `Graphics vendor: ${r.webgl.vendor}`,
+    `Acceleration: ${r.webgl.version === 0 ? 'none' : r.webgl.software ? 'SOFTWARE (not using the graphics chip)' : 'hardware'}`,
+  ];
+  if (r.drawError !== null) lines.push(`Drawing error: ${r.drawError}`);
+  lines.push(
+    `Browser: ${r.browser}`,
+    `Device pixel ratio: ${r.devicePixelRatio}`,
+    `Canvas: ${size(r.canvasCss)} CSS px, ${size(r.canvasDevice)} device px`,
+    `Screen: ${size(r.screen)} CSS px`,
+  );
+  if (r.hiddenDuringRun) lines.push('Warning: the window was hidden during the run, so the frame rate is too low.');
+  lines.push(`User agent: ${r.userAgent}`);
+  return lines.join('\n');
+}
