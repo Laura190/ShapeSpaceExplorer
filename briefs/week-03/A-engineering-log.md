@@ -60,6 +60,10 @@
 
 - **#51 merged (B's chunk read times):** `B-chunk-read-times.md` is on `master` (`24b7958`), so the X0 paper's link to it works once #50 merges. My review's optional point (put `window.chunkReads` behind a URL flag) was not taken; the hook only reads the folder the user opened, so this is acceptable. The Pages run on `master` deploys it with the check page.
 
+- **#50 merged; #44, #53 and #57 merged into their stack bases (not `master`).** #53 went in before C's fixes were pushed, and the project owner's force-push of `c4-size-report` briefly dropped it. C rebuilt the branch, so `45a230e` is back in it, followed by the fixes. The check-name swap therefore happens at **#52's** merge into `master`, after #54 merges into `c4-size-report`.
+- **Second-round reviews (2026-12-23):** #52 at `c31a5a9` and #54 at `290bef8` are approved. The first round's mutation (score transposed, frame reversed) now fails the contract test, and macOS is green. In `A-reviews.md`.
+- **Plan:** E5 and U3 now carry the pool rule (cancels on one pool at least 100 ms apart; coalesce restarts), from B's #43 follow-up and the project owner's decision.
+
 ### Problems met
 
 - **I switched the shared main checkout's branch under another session.** C's session had switched it to `c4-size-report` a minute before; `git switch master` moved C's three uncommitted converter files onto my branch. Found when they showed in `git status`, and switched back with the files intact. From now on, A works in its own worktree (`.claude/worktrees/a-week3`).
