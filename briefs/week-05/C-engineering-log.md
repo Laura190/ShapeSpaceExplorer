@@ -142,3 +142,31 @@
   - **(c) No extra failure for index sets:** golden `n` is `numel(idx)` by construction. For groups, put "n ours/golden" in the detail.
 - **Bug found:** when `stored_fields_in_file` is false, `export_golden.m` writes `stored_* = []`. `fft.matlab_stored` then calls `complexArray(undefined, undefined)` and throws, which would stop the harness on Experiment 3 or any folder where `BAM_DM_frame` never ran. Experiment 1 has the fields, so it doesn't show yet. Asked A to skip that case with a reason, widen the types, and add a test.
 - **Verdict:** fine to go to the project owner once the stored-fields fix is in, preferably with the stacks check. No re-review needed unless more changes.
+- **A's fixes (`630e96f`) checked and approved, by message.**
+  - The missing-stored-fields skip triggers on `stored_fields_in_file === false`, or on `[]` values, so older golden files are covered too.
+  - The group stacks are compared as sets, with a clear message.
+  - The details say "largest component", and the groups give "N (golden N)".
+  - A reports Experiment 1 at 36 passed, 0 skipped; the fixture at 30 passed, 6 skipped; and 355 unit tests passing.
+
+### CI on #83 and #84, and what was wrong (branch `c11-p1-fixes`, from `master` `2f071d6`)
+- The project owner merged **#83** (21:17) and **#84**. #84's branch was rebased onto `master` on GitHub first, so its commits have new hashes. I started this branch from `master` again, as the rule for merged branches says.
+- **#83: all 12 checks passed**, macOS included. **But the version check passed for the wrong reason:** it printed "nothing users install changed" for a PR that changes `src/`.
+  - The cause: CI runs `check_converter_version.py` from `web/converter`, and `git diff -- web/converter/src` reads the path from the current folder. So it matched nothing, and every change would pass. My tests ran from the repository root, so they missed it.
+  - Fixed with git's `:(top)` pathspec, and a test from a subfolder (`b7c2050`). Run from `web/converter` against `master` before #83 merged, it now says "went from 0.1.0 to 0.2.0".
+  - The fix reached `c9-versioning` only after #83 merged, so `master` still has the broken check until this branch merges.
+- **#84, "Converter executables", first run (`51440247617`):**
+  - **ubuntu-22.04: passed every smoke check.** On the runner (kernel 6.8, x86_64), at commit `f773a76`:
+
+    | | Linux runner |
+    |---|---|
+    | File size | 83.9 MB (72.7 MB built locally; the runner's Python build differs) |
+    | `--version`, first run | 1.53 s |
+    | `--version`, median of the next 3 | 1.51 s |
+    | Convert the synthetic folder | 1.72 s |
+    | Smoke checks | all passed |
+
+  - **windows-latest: failed at the licence report, before building.** Two packages exist only on Windows: `colorama`, which pytest needs there, and `argcomplete`, from the runner's Python. Their metadata gives only a classifier.
+    - Their wheels' licence files say BSD-3-Clause (colorama 0.4.6) and Apache-2.0 (argcomplete 3.9.1). Both are on the allow-list, so they get corrections, not exceptions. The converter imports neither, so neither goes into the executable.
+    - The main licence job runs on Linux, which is why it never saw them.
+  - **macos-latest:** still waiting for a runner when I looked.
+- **Still to come:** the Windows and macOS sizes and times, from the first run after this branch merges, or from a manual run of the workflow.
