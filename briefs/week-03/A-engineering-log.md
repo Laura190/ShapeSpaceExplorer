@@ -22,7 +22,7 @@
     - the canonical URLs are `https://laura190.github.io/ShapeSpaceExplorer/...`;
     - Experiment 3 opens from the local folder in `viewer/` (159 files, 37,818 shapes in 112 stacks, read in 12 ms, drawn in 318 ms);
     - the page made 4 requests (its HTML, two scripts, one stylesheet) and **none** after the folder was opened; none went to another host and none had a body.
-  - **Still to do on the live site:** the DevTools Network screenshot in Chrome for the PR, once Pages is switched to Actions.
+  - **Live site:** checked on day 3 (below).
 - **CI gap 4 (`1f14263`, branch `ci-dependabot`):** `.github/dependabot.yml` for actions, npm (`web/viewer`), pip (`web/converter`) weekly and bundler (`docs`) monthly. Each is grouped (majors in their own group) to keep it to about one PR per ecosystem per week. Merge after `ci-docs-build`: `master`'s broken Gemfile pin would make the bundler update fail.
 - **X0 paper drafted:** `briefs/week-03/X0-decisions.md`, with C4's numbers. B's read times are still to come (B's day 3).
 
@@ -43,6 +43,12 @@
   | all | 7,845 | 6.5e-15 | 1.3e-9 | 0 | 1.1e-8 |
 
   Errors are max pointwise |difference| / max |MATLAB average| (the §7.2 measure; gate 1e-5). The reference runs the full set in about 0.5 s in numpy. **Next:** the TypeScript radix-2 FFT, BAM and `shapemean`, tested against this script's `--vectors` output to 1e-12.
+
+### Day 3: H1 live
+
+- **#45 (CI docs build) and #46 (H1) merged** on 2026-12-23 at 06:49 UTC. The project owner switched Pages to GitHub Actions, and the Pages workflow's first run, on the push to `master`, succeeded. #14 is closed.
+- **Live check (project owner, Chrome on the development machine):** `https://laura190.github.io/ShapeSpaceExplorer/viewer/` opened the Experiment 3 bundle from a local folder (159 files; 37,818 shapes in 112 stacks; read in 8 ms, drawn in 216 ms). DevTools' Network tab was recording, with "Keep log" on, and stayed empty: no request while the bundle was opened and read. Screenshot: [`A-h1-network-tab.webp`](A-h1-network-tab.webp), also linked from #46.
+- **CI on #45 and #46:** all checks green; the new docs job ran on Ruby 3.3 in 1 min 31 s.
 
 ### Problems met
 
