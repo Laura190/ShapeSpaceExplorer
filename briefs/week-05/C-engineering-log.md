@@ -187,4 +187,23 @@
 
   - On Windows, every start takes about 2.7 s, against about 1.6 s on Linux. A one-file executable unpacks itself on every start, and Windows Defender probably scans what it unpacks. The guide should tell the client a run takes a few seconds before anything shows.
   - `setup-python` gives 3.12.10 on Windows and 3.12.16 on Linux: the runners' cached Pythons differ. That's harmless, but each executable names its own Python in `--version`.
-- **macOS:** the executable job and the converter tests were both still waiting for a runner, a capacity problem seen before (week-4 review, problem 7). Its figures come from a later run.
+- **macOS:**
+  - The converter tests passed, including the pipx install and the installed command.
+  - The executable job was cancelled after 17 minutes without starting. GitHub's annotation says it "was not acquired by Runner of type hosted even after multiple attempts", citing capacity on macOS arm64 runners (week-4 review, problem 7).
+  - I re-ran just that job, and it passed every smoke check. The project owner merged #89 meanwhile.
+
+  | | macOS runner |
+  |---|---|
+  | System | Darwin 25.6.0 (arm64, Apple silicon) |
+  | Python in the build | 3.12.10 |
+  | File size | **39.6 MB** |
+  | `--version`, first run | 0.73 s |
+  | `--version`, median of the next 3 | 0.80 s |
+  | Convert the synthetic folder | 0.93 s |
+  | Licence report | 28 packages, 0 not allowed |
+
+- **All three systems now build, and pass the smoke test, in Actions** (brief task 2).
+  - Sizes: macOS 39.6 MB, Windows 65.4 MB, Linux 84.0 MB.
+  - Start-up: macOS 0.8 s, Linux 1.6 s, Windows 2.7 s.
+  - The guide outline (section 3b) now gives these figures, and warns that each command pauses before printing.
+  - Still to do for P1: confirm the SmartScreen and Gatekeeper steps on real machines. Windows is checked in the client's week-9 run.
