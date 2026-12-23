@@ -66,3 +66,36 @@ Read in full from `u1-app-shell` (`700fd0a`), `briefs/week-05/B-engineering-log.
   - write down that recent folders are keyed by dataset;
   - write down that store selections are summed in index order, while E7's golden sets keep MATLAB's order.
 - **Merge order with B:** E7 (`e7-slicer-averages`) merges first. `e5-many` follows, and B then adds `ENGINE_TASKS` and the `streamShapeMeans` averager. No stacking. B's fixture now has one layout for both outline files (`fixtureOutlines` in `cli.node.ts`, `b836ccd`), so my E7 runner sits beside `averageCases()`.
+
+## 2026-12-23, E5: the fixed-seed sampled mode
+
+`e5-many` (`57c50f4`).
+
+- **The rule** (now in the plan's E5 row): with `sample: { max, seed }`, a set of more than `max` shapes is averaged over a sample of exactly `max`; smaller sets stay exact.
+  - The sample is a partial Fisher–Yates shuffle of the set's **positions**, so a shape selected twice can be drawn twice, as repeats count in `shapemean`.
+  - It is driven by **Mulberry32** (Tommy Ettinger, public domain) from the seed, which defaults to **1**, and put back in selection order before planning, so the pool can't change it.
+  - Results record `sampled: { of, generator: 'mulberry32', seed }`. R1 picks `max` and shows "approximate (N of M)".
+- **Mulberry32 checked independently:** its first three numbers for seed 1 (0.6270739405881613, 0.002735721180215478, 0.5274470399599522) match the reference C algorithm, re-written in Python with explicit 32-bit arithmetic. The test pins them.
+- **Sampled against exact** (all shapes, reference = middle index, seeds 1-5, Node, in-process workers, pool of 4):
+
+  | Bundle | Sample | Relative error vs exact | Time | Read |
+  |---|---|---|---|---|
+  | Exp 1 (7,845) | exact | | 518 ms | 30.6 MiB |
+  | Exp 1 | 500 | 1.2e-2 to 2.4e-2 | 48 ms | 29.7 MiB |
+  | Exp 1 | 2,000 | 4.9e-3 to 8.7e-3 | 140 ms | 30.5 MiB |
+  | Exp 3 (37,818) | exact | | 2,342 ms | 147.7 MiB |
+  | Exp 3 | 500 | 9.0e-3 to 1.5e-2 | 86 ms | 2.0 MiB |
+  | Exp 3 | 2,000 | 3.1e-3 to 1.3e-2 | 191 ms | 142.9 MiB |
+  | Exp 3 | 10,000 | 1.9e-3 to 2.9e-3 | 676 ms | 147.0 MiB |
+
+  - The error falls roughly as 1/√N, and is always far outside the §7.2 gate (1e-5). So a sampled average must always be labelled approximate, which is what the plan says. I put the figures in the E5 row for R1 and the client.
+  - **Correction to the plan (D6):** sampling does not bound reads on local data. A random sample of 2,000 puts about 54 shapes in each 1,024-slot chunk, over the 32-per-1,024 threshold, so each chunk is read whole. It bounds the alignment work and the time instead. Written into `WEB_VIEWER_PLAN.md` D6, with a note for Phase 2b (draw whole chunks or slot runs to bound a download).
+- **Tests:**
+  - the generator, against the reference numbers;
+  - the sample is fixed by its seed, kept in selection order, and drawn by position, with every position about equally often over 2,000 seeds;
+  - a sampled set gives the same bits as its sample streamed exactly, whatever the pool;
+  - the result records the default seed, and a bad `max` or `seed` is refused before any read;
+  - with the example data, Experiment 1 sampled at 2,000 is between the gate and 2e-2 of exact.
+- **Mutation checks:** dropping the sort back into selection order fails 1 test, and so does ignoring the given seed.
+- **Checks:** typecheck and lint clean. 322 tests pass with the example data; without it, 317 pass and 5 skip. The build is clean.
+- **Left for E5:** the Experiment 3 run in real Web Workers in the browser, with the heap profile; then the PR.
