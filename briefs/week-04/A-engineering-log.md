@@ -16,3 +16,9 @@
 - **Local runs:** headless Chromium here has no WebGL by default, so the e2e test took its no-WebGL branch (the failure box). Forced to SwiftShader, Experiment 3 (37,818 points) drew in 323 ms and panned at 15 fps median and 10 fps slowest 5%, correctly flagged **SOFTWARE**. That isn't a hardware result: it shows the page tells software rendering apart, which is the failure the client's run must catch.
 - **WebKit, not Chromium (user, later on 2026-12-23):** the Chromium download was deleted and WebKit (321 MB, scratchpad) installed in its place. `e2e/check-scatter.spec.ts` passes in WebKit.
 - **Bug found by the WebKit run:** on Experiment 3, Playwright's WebKit on this Linux desktop panned at 17.9 fps median (14.9 slowest 5%; drawn in 536 ms) and reported the renderer as **"Apple GPU"**, which the page called *hardware*. WebKit gives that generic name whatever draws (Safari on a real Mac too), so the page can't tell hardware from software there. **Fix:** a generic name (`isGenericRenderer`) now gives "Acceleration: unknown (the browser gives only a generic graphics name)". In Safari the frame rate is the evidence; on the client's Mac, Chrome or Edge gives the real chip name. Two more unit tests (20 in `frame-rate.test.ts`).
+- **Review on #67 (Copilot), fixed:** a *masked* renderer name (no `WEBGL_debug_renderer_info`, for example "WebKit WebGL") was reported as hardware. The rule is now `softwareFromRenderer(renderer, unmasked)`:
+  - a software name means software;
+  - a masked or generic name means **unknown**, with the box saying which;
+  - only an unmasked, specific name means hardware.
+
+  Six more unit tests; the WebKit e2e test passes.

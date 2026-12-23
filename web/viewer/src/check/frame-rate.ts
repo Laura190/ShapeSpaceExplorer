@@ -106,6 +106,25 @@ export function browserFromUserAgent(ua: string): string {
   return 'unknown';
 }
 
+/**
+ * Whether a renderer is a software one, as far as its name can say.
+ *
+ * @remarks
+ * A software name (SwiftShader, llvmpipe and the like) is proof. Otherwise only an unmasked, specific
+ * name says hardware: a masked one ("WebKit WebGL", when `WEBGL_debug_renderer_info` is missing) or a
+ * generic one ("Apple GPU") cannot tell hardware from software. *Added 2026-12-23 by Claude (Opus 5.5,
+ * `claude-opus-5-5`) as A, from review on #67.*
+ *
+ * @param renderer - The renderer string.
+ * @param unmasked - Whether it came from `WEBGL_debug_renderer_info`.
+ * @returns True for software, false for hardware, null when the name cannot say.
+ */
+export function softwareFromRenderer(renderer: string, unmasked: boolean): boolean | null {
+  if (isSoftwareRenderer(renderer)) return true;
+  if (!unmasked || isGenericRenderer(renderer)) return null;
+  return false;
+}
+
 /** What the browser says about its WebGL. */
 export interface WebGLInfo {
   /** The WebGL version that started: 2, 1, or 0 if neither. */
@@ -116,7 +135,10 @@ export interface WebGLInfo {
   vendor: string;
   /** Whether the strings came from `WEBGL_debug_renderer_info` (unmasked). */
   unmasked: boolean;
-  /** Whether the renderer is a software one (no graphics chip); null when the name hides it. */
+  /**
+   * Whether the renderer is a software one (no graphics chip); null when the name cannot say: masked
+   * by the browser, or generic, and not naming a software renderer.
+   */
   software: boolean | null;
 }
 
@@ -134,8 +156,9 @@ export function webglInfo(): WebGLInfo {
   const renderer = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
   const vendor = String(gl.getParameter(ext ? ext.UNMASKED_VENDOR_WEBGL : gl.VENDOR));
   gl.getExtension('WEBGL_lose_context')?.loseContext();
-  const software = isGenericRenderer(renderer) ? null : isSoftwareRenderer(renderer);
-  return { version: gl2 ? 2 : 1, renderer, vendor, unmasked: ext !== null, software };
+  const unmasked = ext !== null;
+  const software = softwareFromRenderer(renderer, unmasked);
+  return { version: gl2 ? 2 : 1, renderer, vendor, unmasked, software };
 }
 
 const nextFrame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve));
@@ -189,7 +212,11 @@ export interface CheckScatterReport {
 /** Hardware, software, or unknown when the browser gives only a generic renderer name. */
 function acceleration(webgl: WebGLInfo): string {
   if (webgl.version === 0) return 'none';
-  if (webgl.software === null) return 'unknown (the browser gives only a generic graphics name)';
+  if (webgl.software === null) {
+    return webgl.unmasked
+      ? 'unknown (the browser gives only a generic graphics name)'
+      : 'unknown (the browser hides the graphics name)';
+  }
   return webgl.software ? 'SOFTWARE (not using the graphics chip)' : 'hardware';
 }
 

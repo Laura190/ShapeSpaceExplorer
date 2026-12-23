@@ -6,6 +6,7 @@ import {
   formatReport,
   isGenericRenderer,
   isSoftwareRenderer,
+  softwareFromRenderer,
   panTarget,
   summariseFrames,
   type CheckScatterReport,
@@ -55,6 +56,19 @@ describe('isGenericRenderer', () => {
     expect(isGenericRenderer('Apple GPU')).toBe(true);
     expect(isGenericRenderer('Apple M2')).toBe(false);
     expect(isGenericRenderer('ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)')).toBe(false);
+  });
+});
+
+describe('softwareFromRenderer', () => {
+  it.each([
+    ['ANGLE (Intel, Intel(R) Iris(R) Xe Graphics Direct3D11 vs_5_0 ps_5_0, D3D11)', true, false],
+    ['llvmpipe (LLVM 15.0.7, 256 bits)', true, true],
+    ['llvmpipe (LLVM 15.0.7, 256 bits)', false, true],
+    ['WebKit WebGL', false, null],
+    ['Mozilla', false, null],
+    ['Apple GPU', true, null],
+  ] as const)('%s (unmasked: %s) → %s', (renderer, unmasked, expected) => {
+    expect(softwareFromRenderer(renderer, unmasked)).toBe(expected);
   });
 });
 
@@ -139,6 +153,14 @@ describe('formatReport', () => {
     expect(text).toContain('Acceleration: SOFTWARE');
     expect(text).toContain('(masked by the browser)');
     expect(text).toContain('Warning: the window was hidden');
+  });
+
+  it('says acceleration is unknown when the renderer name is masked', () => {
+    const text = formatReport({
+      ...base,
+      webgl: { version: 2, renderer: 'WebKit WebGL', vendor: 'WebKit', unmasked: false, software: null },
+    });
+    expect(text).toContain('Acceleration: unknown (the browser hides the graphics name)');
   });
 
   it('says acceleration is unknown when the browser hides the renderer', () => {
