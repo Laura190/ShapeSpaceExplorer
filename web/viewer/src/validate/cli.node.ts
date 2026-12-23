@@ -20,8 +20,9 @@
  * written (A's review of #73).
  *
  * **Averages (week 5):** with `--bundle`, the outlines are streamed from the bundle by E5's reducer
- * through a pool of in-process workers (`inProcessPool`), and every slicer strip and square is
- * averaged. With `--fixture`, the fixture's `slicer_outlines.f32` holds the small strips and squares
+ * through a pool of in-process workers (`inProcessPool(ENGINE_TASKS)`, the app's own task list), and
+ * every slicer strip and square is averaged, all sets in one pass over the outlines (`onePassAverager`,
+ * after #82). With `--fixture`, the fixture's `slicer_outlines.f32` holds the small strips and squares
  * (64 shapes or fewer); the rest are skipped, by name. A fixture without that file skips them all.
  *
  * *Updated 2026-12-23 by Claude (Opus 5.5, `claude-opus-5-5`) as B, A's review of #73:* exit codes
@@ -36,10 +37,10 @@ import { parseArgs } from 'node:util';
 import { readPoints } from '../data/bundle';
 import { FsSource, openFsBundle } from '../data/fs-source.node';
 import { readOutlineLayout, type OutlineLayout } from '../data/outline-cache';
-import { SHAPEMEAN_CHUNK_TASK, shapeMeanChunk } from '../engine/stream-mean';
+import { ENGINE_TASKS } from '../engine/engine-tasks';
 import { inProcessPool } from '../workers/in-process-worker';
 import type { WorkerPool } from '../workers/pool';
-import { AVERAGE_TOLERANCE, perSetAverager, runSlicerAverageCases, type Averager, type SlicerAverageOptions } from './averages';
+import { AVERAGE_TOLERANCE, onePassAverager, runSlicerAverageCases, type Averager, type SlicerAverageOptions } from './averages';
 import { allPassed, DatasetMismatchError, formatReport, runGoldenCases, type CaseResult, type GoldenFile, type ValidationInput } from './cases';
 
 const USAGE = `Usage:
@@ -172,7 +173,6 @@ export async function fixtureOutlines(dir: string, shapes: number): Promise<Outl
 }
 
 /** The engine's averaging task, for the pool. */
-const AVERAGE_TASKS = { [SHAPEMEAN_CHUNK_TASK]: shapeMeanChunk };
 
 /**
  * The average cases, or one skip per case when there are no outlines.
@@ -192,7 +192,7 @@ async function averageCases(read: Inputs, makeAverager: AveragerFactory): Promis
     }));
   }
   const { source, layout, available, missingReason } = read.outlines;
-  const pool = inProcessPool(AVERAGE_TASKS);
+  const pool = inProcessPool(ENGINE_TASKS);
   try {
     return await runSlicerAverageCases(read.input, makeAverager(pool, source, layout), { available, missingReason });
   } finally {
@@ -216,7 +216,7 @@ export async function main(
   args: string[],
   log: (line: string) => void = console.log,
   run = runGoldenCases,
-  makeAverager: AveragerFactory = perSetAverager,
+  makeAverager: AveragerFactory = onePassAverager,
 ): Promise<number> {
   let read;
   try {

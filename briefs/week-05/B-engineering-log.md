@@ -139,3 +139,10 @@ Built to the note and A's review above.
   4. **Design (A's own rule in the store-note review):** a camera centre at 4 significant figures in data units drifts by much of the view when zoomed in. `Camera` is now in the scatter's normalised [-1, 1] coordinates, written to 3 + ⌈log10 zoom⌉ decimals. The view is 2/zoom wide, so that is within about 1/4,000 of it at any zoom. Nothing uses the camera yet (U2 will).
 - After the fixes: 348 tests pass with the example data; typecheck and lint are clean; `validate --fixture` gives 24 passed and 3 skipped.
 - **A's notes, no change made:** a feature name containing a comma would break `ax` (none of the Morphframe names has one; U2 can escape it if it offers axis choice). An FNV fallback key never matches a SHA key, which is harmless where the app always runs in a secure context.
+
+## 2026-12-23: one-pass Averager, branch `averager-one-pass` (from `master` after #82)
+
+- `onePassAverager` in `validate/averages.ts` averages every set in one `streamShapeMeans` call. Each reference outline is read once per index, and empty sets read nothing. It is now the CLI's default; `perSetAverager` stays as the reference it is tested against.
+- `cli.node.ts` uses `inProcessPool(ENGINE_TASKS)`, the app's own task list, and drops `AVERAGE_TASKS`, as agreed with A. That touches the lines around `averageCases`, so expect a small conflict with A's #86 there.
+- **Same bits:** a test compares both averagers on the fixture (repeats, an empty set, a shared reference): `re` and `im` are identical. The slicer cases pass with either.
+- Experiment 1 (`--bundle`) gives the same worst errors as before: x 3.3e-9, y 1.0e-8, squares 5.1e-8; 25 passed, 2 skipped without `--group-csv`, the whole run in 2.5 s. 367 unit tests pass with the data; typecheck and lint clean.
