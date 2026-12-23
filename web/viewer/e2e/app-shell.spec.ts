@@ -2,6 +2,7 @@
 // 18 tracks). Also closes #65 (F6's follow-up): the fixture opens in every browser, with no request
 // for bundle data.
 // Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-23 (ticket U1).
+// Updated 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5) as B: the lasso is paced (`lasso()`), as regl-scatterplot drops points closer than 10 ms.
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -27,6 +28,33 @@ async function openFixture(page: Page) {
 const hasWebGL2 = (page: Page) => page.evaluate<boolean>("document.createElement('canvas').getContext('webgl2') !== null");
 
 const tab = (page: Page, name: string) => page.getByRole('tab', { name });
+
+/**
+ * Shift-drags a lasso round almost the whole box, paced like a hand.
+ *
+ * regl-scatterplot keeps at most one lasso point per `lassoMinDelay` (10 ms) and drops the moves in
+ * between. Unpaced, Playwright's moves can all land inside a few windows, leaving a lasso of one or two
+ * points that selects nothing: the intermittent WebKit failure A found on master (runs 51446399411 and
+ * 51448578210). So each move waits 25 ms, and every corner is kept. *Fixed 2026-12-23 by Claude (Opus 5.5,
+ * claude-opus-5-5) as B.*
+ */
+async function lasso(page: Page, box: { x: number; y: number; width: number; height: number }) {
+  const [x0, y0, x1, y1] = [box.x + 5, box.y + 5, box.x + box.width - 5, box.y + box.height - 5];
+  const corners = [[x1, y0], [x1, y1], [x0, y1], [x0, y0 + 1]];
+  let [x, y] = [x0, y0];
+  await page.keyboard.down('Shift');
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (const [cx, cy] of corners) {
+    for (let k = 1; k <= 6; k++) {
+      await page.mouse.move(x + ((cx - x) * k) / 6, y + ((cy - y) * k) / 6);
+      await page.waitForTimeout(25);
+    }
+    [x, y] = [cx, cy];
+  }
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+}
 
 test('opens the committed fixture bundle, with no request for bundle data (#65)', async ({ page }) => {
   const { errors, requests } = await openApp(page);
@@ -85,13 +113,7 @@ test('switching tabs keeps the selection, and the scatter is drawn again at full
   const before = await size();
 
   // Shift-drag draws a lasso round almost the whole plot.
-  const [x0, y0, x1, y1] = [box.x + 5, box.y + 5, box.x + box.width - 5, box.y + box.height - 5];
-  await page.keyboard.down('Shift');
-  await page.mouse.move(x0, y0);
-  await page.mouse.down();
-  for (const [x, y] of [[x1, y0], [x1, y1], [x0, y1], [x0, y0 + 1]]) await page.mouse.move(x, y, { steps: 8 });
-  await page.mouse.up();
-  await page.keyboard.up('Shift');
+  await lasso(page, box);
   const status = page.getByTestId('selection-status');
   await expect(status).toContainText(/\d+ selected/);
   const selected = await status.textContent();
