@@ -262,9 +262,10 @@ So `raw.bytes` = 8n + 2n + 4 ΣP_f + padding, and a reader can make typed-array 
 ```
 
 - A group is a name and a list of stack labels (MATLAB `groups.mat`, G7). A shape is in a group when its stack is in the list (`getIndicesForGroup.m`). Shapes in no group are shown as "no group".
+- `name` is not empty, and **no two groups have the same name**, comparing names without surrounding spaces ("siKif1C" and " siKif1C " are the same); the legend and the group CSV header need them distinct. *Added 2026-12-23 by Claude (Opus 5.5, `claude-opus-5-5`) as C, from A's review of #68:* the converter (`check_groups`, check 9 of §11) and the viewer (`checkGroups`, U6) check it the same way.
 - `stacks` are listed in increasing order, without repeats, and **a stack is in at most one group**. A stack listed that has no shapes is allowed (it counts 0). The converter refuses overlapping groups and names the stacks in more than one; the viewer's group editor and its import do the same (A, review).
 - `colour` is optional (`#rrggbb`). The client has no preference for Experiment 1, so the converter leaves it out and the viewer picks a palette that is easy to tell apart, including for colour-blind users (U6).
-- The converter writes this file only when given groups (P1: `--groups`). The Experiment 1 bundle gets siKif1C = stacks 1-45 and siControl = stacks 46-88. Experiment 3 has no groups.
+- The converter writes this file only when given groups (`--groups-mat`, a user's MATLAB `groups.mat`, or `--group NAME=RANGES`; changed 2026-12-23, C). The Experiment 1 bundle gets siKif1C = stacks 1-45 and siControl = stacks 46-88. Experiment 3 has no groups.
 - The viewer's group editor exports and imports this same format (U6), so a user can save groups and give them to the converter.
 
 ## 10. Versions

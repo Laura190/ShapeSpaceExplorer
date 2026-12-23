@@ -117,7 +117,7 @@ def test_cli_inspect_writes_json(tmp_path, capsys):
     assert main(["inspect", str(tmp_path), "--json", str(out), "--skip-med"]) == 0
     text = capsys.readouterr().out
     assert "== Checks" in text and "FAIL" not in text
-    data = json.loads(out.read_text())
+    data = json.loads(out.read_text(encoding="utf-8"))
     assert data["ok"] is True
     assert data["files"]["BigCellDataStruct.mat"]["format"] == "5"
     assert data["files"]["Morphframe.mat"]["format"] == "7.3"
