@@ -53,3 +53,16 @@
 - **Does it catch changes?** Three broken copies of a synthetic bundle all failed it: `format_version` 2 failed `parseManifest` and `readPoints`; one changed byte in `score.f64` failed the sha256 test; `points.stack` dtype `u32` failed the schema, `expectedBytes` and `readPoints`.
 - **CI:** new job `contract`: Python and Node; `pip install`; `make_contract_bundles.py "$RUNNER_TEMP/contract"`; `npm ci`; `vitest run src/data/contract.test.ts` with `SSE_CONTRACT_BUNDLES`. The Python job runs `test_fixture.py` without the real data. Not yet run on GitHub; A reviews the job.
 - **Checks run locally:** converter 175 tests (the golden and fixture-reproduction tests ran with the real data, none skipped); tools 37; ruff clean; viewer lint, typecheck and 79 unit tests; the large-file guard passes. `npm ci` needed `npm_config_cache` in the session's temporary folder.
+
+### CI gap 1: converter on Windows and macOS (branch `ci-gap1-os-matrix`, from `f6-fixture`)
+- **CI:** the `python` job is now a matrix over `ubuntu-24.04`, `windows-latest` and `macos-latest` (`fail-fast: false`), with `shell: bash` everywhere, because PowerShell would not stop at a failing line of a multi-line step. Lint and the tools tests run only on Linux. The job's check name changes from "Converter and tools (Python)" to "Converter and tools (Python, <os>)"; if branch protection names the old check, it must be updated.
+- **Folder swap** (`writer._swap_in`), reviewed for Windows, where a folder with an open file in it cannot be renamed or deleted:
+  - Each rename and delete now retries on `PermissionError`: 5 attempts, waits of 0.2, 0.4, 0.8 and 1.6 s.
+  - If `<out>` cannot be moved aside, nothing has changed, and the error says what to close.
+  - If the new bundle cannot be moved in, the old one is put back.
+  - The "incomplete" marker is removed only once the new bundle is in place. So a failed swap leaves a `<out>.tmp` that the next run clears instead of refusing.
+  - An `<out>.old` that cannot be deleted is left with a warning, and the next run deletes it before converting, not after.
+  - The leftover `<out>.tmp` is deleted with the same retries.
+- **Tests:** 4 new tests make `Path.rename` or `shutil.rmtree` raise `PermissionError` as Windows does, with `time.sleep` stubbed out. They cover: a refusal that clears (success); one that never clears (the old bundle is intact, a rerun works); the new bundle refused (the old one is put back); the old bundle undeletable (warning, then the next run deletes it). Converter: 187 pass, with the real data, none skipped.
+- **Line endings:** GitHub's Windows runners check out with `core.autocrlf=true`, which would turn the fixture's JSON files to CRLF and break their sizes and sha256. `web/fixtures/.gitattributes` sets `* -text`.
+- **Not checked here:** no Windows or macOS machine is available. The matrix has not run yet; the first PR run will show what else differs. The README's Windows and macOS install steps are still not run by hand (P1).

@@ -308,7 +308,6 @@ def convert(folder: str | Path, out: str | Path, options: Options) -> dict[str, 
     if problems:
         raise BundleError("the bundle fails its checks:\n  " + "\n  ".join(problems))
     write_manifest(tmp, manifest)
-    (tmp / MARKER).unlink()
     _swap_in(tmp, out)
     log.info(
         "wrote %s: %s layers, %.1f MB, in %.0f s",
@@ -351,15 +350,61 @@ def _prepare_tmp(out: Path) -> Path:
     old = out.with_name(out.name + ".old")
     if old.exists() and not (old.is_dir() and _is_bundle(old)):
         raise ConvertError(f"{old} exists and is not a bundle; remove it first")
+    if old.exists():
+        # A bundle left by a swap that could not delete it. Delete it now, not after the whole
+        # conversion: on Windows that fails while another program has a file in it open.
+        _remove(old)
     tmp = out.with_name(out.name + ".tmp")
     if tmp.exists():
         if not (tmp / MARKER).is_file():
             raise ConvertError(f"{tmp} exists and was not left by sse-convert; remove it first")
         log.info("removing %s, left by an earlier run that did not finish", tmp)
-        shutil.rmtree(tmp)
+        _remove(tmp)
     tmp.mkdir(parents=True)
     (tmp / MARKER).write_text("sse-convert is writing this folder\n")
     return tmp
+
+
+#: Attempts and first wait for a rename or delete that the system refuses (CI gap 1). Windows
+#: refuses while any program, such as an antivirus scan or a browser that opened the bundle,
+#: has a file in the folder open; scans usually let go within a second or two.
+RETRIES = 5
+RETRY_WAIT_S = 0.2
+
+
+def _retry(action: Any, what: str) -> None:
+    """Run a file-system action, retrying on ``PermissionError`` with a doubling wait.
+
+    Added 2026-12-23 by Claude (Opus 5.5, ``claude-opus-5-5``) as C (CI gap 1).
+
+    :param action: the action, called with no arguments.
+    :param what: what it does, for the message.
+    :raises ConvertError: if the last attempt is refused too, saying what to close.
+    """
+    wait = RETRY_WAIT_S
+    for attempt in range(RETRIES):
+        try:
+            action()
+            return
+        except PermissionError as exc:
+            if attempt + 1 == RETRIES:
+                raise ConvertError(
+                    f"cannot {what}: {exc}. Another program probably has a file in it open "
+                    "(the viewer in a browser tab, a file browser, an antivirus scan); close it "
+                    "and run sse-convert again"
+                ) from exc
+            log.info("cannot %s yet (%s); retrying in %.1f s", what, exc, wait)
+            time.sleep(wait)
+            wait *= 2
+
+
+def _remove(path: Path) -> None:
+    """Delete a folder, retrying while the system refuses (:func:`_retry`).
+
+    :param path: the folder.
+    :raises ConvertError: if it still cannot be deleted.
+    """
+    _retry(lambda: shutil.rmtree(path), f"delete {path}")
 
 
 def _swap_in(tmp: Path, out: Path) -> None:
@@ -368,17 +413,36 @@ def _swap_in(tmp: Path, out: Path) -> None:
     Readers see either the old bundle or the new one, except for the moment between the two
     renames, when ``out`` is absent.
 
-    :param tmp: the finished bundle.
+    *Updated 2026-12-23 by Claude (Opus 5.5, ``claude-opus-5-5``) as C (CI gap 1):* each step
+    retries while the system refuses it (:func:`_retry`), as Windows does when a file inside is
+    open. If ``out`` cannot be moved aside, nothing has changed and ``tmp`` keeps its
+    "incomplete" marker, so the next run clears it. If ``tmp`` cannot be moved in, the old
+    bundle is put back. The marker is removed only once the new bundle is in place. If the old
+    bundle cannot be deleted at the end, it is left as ``<out>.old`` with a warning; the next
+    run deletes it first.
+
+    :param tmp: the finished bundle, with the marker.
     :param out: the folder to replace.
+    :raises ConvertError: if ``out`` cannot be moved aside or ``tmp`` cannot be moved in.
     """
     old = out.with_name(out.name + ".old")
     if old.exists() and _is_bundle(old):
-        shutil.rmtree(old)
-    if out.exists():
-        out.rename(old)
-    tmp.rename(out)
-    if old.exists():
-        shutil.rmtree(old)
+        _remove(old)
+    moved = out.exists()
+    if moved:
+        _retry(lambda: out.rename(old), f"move {out} aside to {old.name}")
+    try:
+        _retry(lambda: tmp.rename(out), f"rename {tmp.name} to {out.name}")
+    except ConvertError:
+        if moved:
+            old.rename(out)
+        raise
+    (out / MARKER).unlink()
+    if moved:
+        try:
+            _remove(old)
+        except ConvertError as exc:
+            log.warning("%s; the new bundle is in place and the next run deletes it", exc)
 
 
 def _folder_bytes(path: Path) -> int:
