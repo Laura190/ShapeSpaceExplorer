@@ -1,11 +1,13 @@
 /**
- * Reads the points layer of a bundle (web/schema/BUNDLE_FORMAT.md, format version 1) from a set of
- * files, for ticket V1. No DOM: the files come in as Blobs keyed by their path inside the bundle,
- * so the same code serves the folder picker and the unit tests. E1 replaces the folder handling
- * with B's L1 module (`LocalDirSource`); this file's checks carry over.
+ * Reads the points layer of a bundle (web/schema/BUNDLE_FORMAT.md, format version 1) from any
+ * {@link DataSource} (ticket E1): a folder on the user's disk in the browser, or a folder read by
+ * Node in the tests and the validation harness. No DOM.
  *
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-22 (ticket V1).
+ * Updated 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5), working as A (ticket E1): reads through
+ * a DataSource, with an AbortSignal; V1's folder-input path map is gone.
  */
+import type { DataSource } from './source';
 
 /** The format version this viewer reads (BUNDLE_FORMAT §10). */
 export const SUPPORTED_FORMAT_VERSION = 1;
@@ -44,33 +46,6 @@ export interface Points {
 /** A problem with the bundle, worded for the person who opened it (plan R3). */
 export class BundleError extends Error {
   override name = 'BundleError';
-}
-
-/** The files of an opened folder, by path relative to the bundle root ("points/score.f64"). */
-export type BundleFiles = ReadonlyMap<string, Blob>;
-
-/**
- * Turns the files from `<input webkitdirectory>` into a path map. Their `webkitRelativePath` starts
- * with the chosen folder's name, which is dropped. If the person picked the folder that contains
- * the bundle rather than the bundle itself, the bundle is the one subfolder with a manifest.json.
- */
-export function filesFromDirectoryInput(files: Iterable<File>): BundleFiles {
-  const all = [...files].map((f) => {
-    const parts = (f.webkitRelativePath || f.name).split('/');
-    return { parts: parts.slice(1).length > 0 ? parts.slice(1) : parts, file: f };
-  });
-  const atRoot = all.some((e) => e.parts.join('/') === 'manifest.json');
-  let prefix: string[] = [];
-  if (!atRoot) {
-    const roots = all.filter((e) => e.parts.length === 2 && e.parts[1] === 'manifest.json');
-    if (roots.length === 1) prefix = [roots[0].parts[0]];
-  }
-  const map = new Map<string, Blob>();
-  for (const { parts, file } of all) {
-    if (prefix.length > 0 && parts[0] !== prefix[0]) continue;
-    map.set(parts.slice(prefix.length).join('/'), file);
-  }
-  return map;
 }
 
 function isObject(v: unknown): v is Record<string, unknown> {
@@ -116,28 +91,42 @@ export function expectedBytes(f: ArrayFile): number {
   return f.shape.reduce((a, b) => a * b, 1) * DTYPE_SIZE[f.dtype];
 }
 
-async function readArray(files: BundleFiles, f: ArrayFile): Promise<ArrayBuffer> {
-  const blob = files.get(f.path);
-  if (blob === undefined) throw new BundleError(`The bundle has no file ${f.path}.`);
+async function readArray(source: DataSource, f: ArrayFile, signal?: AbortSignal): Promise<ArrayBuffer> {
   const expected = expectedBytes(f);
   if (f.bytes !== expected) {
     throw new BundleError(`manifest.json: ${f.path} should be ${expected} bytes by its shape, but lists ${f.bytes}.`);
   }
-  if (blob.size !== f.bytes) {
+  const size = await source.size(f.path, signal).catch((error: unknown) => {
+    throw isNotFound(error) ? new BundleError(`The bundle has no file ${f.path}.`) : error;
+  });
+  if (size !== f.bytes) {
     throw new BundleError(
-      `${f.path} is ${blob.size} bytes but the manifest says ${f.bytes}: the file is incomplete or from another bundle.`,
+      `${f.path} is ${size} bytes but the manifest says ${f.bytes}: the file is incomplete or from another bundle.`,
     );
   }
-  return blob.arrayBuffer();
+  return source.readFile(f.path, signal);
 }
 
-/** Reads manifest, score and stack, checking every size against the manifest. */
-export async function readPoints(files: BundleFiles): Promise<Points> {
-  const manifestBlob = files.get('manifest.json');
-  if (manifestBlob === undefined) {
-    throw new BundleError('This folder has no manifest.json. Choose the bundle folder written by sse-convert.');
-  }
-  const manifest = parseManifest(await manifestBlob.text());
+/** Every source's "no such file" error has the name `NotFoundError` (see `local-folder.ts`). */
+function isNotFound(error: unknown): boolean {
+  return error instanceof Error && error.name === 'NotFoundError';
+}
+
+/**
+ * Reads manifest, score and stack, checking every size against the manifest.
+ *
+ * @param source - The bundle.
+ * @param signal - Cancels the reads.
+ * @returns The points layer.
+ * @throws {@link BundleError} for anything wrong with the bundle, worded for the person who opened it.
+ */
+export async function readPoints(source: DataSource, signal?: AbortSignal): Promise<Points> {
+  const manifestBytes = await source.readFile('manifest.json', signal).catch((error: unknown) => {
+    throw isNotFound(error)
+      ? new BundleError('This folder has no manifest.json. Choose the bundle folder written by sse-convert.')
+      : error;
+  });
+  const manifest = parseManifest(new TextDecoder().decode(manifestBytes));
   const { score: scoreFile, stack: stackFile } = manifest.layers.points.files;
   const [n, dims] = scoreFile.shape;
   if (stackFile.shape[0] !== n) {
@@ -146,7 +135,10 @@ export async function readPoints(files: BundleFiles): Promise<Points> {
   if (manifest.counts.shapes !== n) {
     throw new BundleError(`counts.shapes is ${manifest.counts.shapes} but points.score has ${n} rows.`);
   }
-  const [scoreBuf, stackBuf] = await Promise.all([readArray(files, scoreFile), readArray(files, stackFile)]);
+  const [scoreBuf, stackBuf] = await Promise.all([
+    readArray(source, scoreFile, signal),
+    readArray(source, stackFile, signal),
+  ]);
   return { manifest, n, dims, score: new Float64Array(scoreBuf), stack: new Uint16Array(stackBuf) };
 }
 
