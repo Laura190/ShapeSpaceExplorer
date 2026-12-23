@@ -68,7 +68,8 @@ Example, for Experiment 1 (shortened: one chunk, one block and one feature shown
   "created": "2026-12-22T10:00:00Z",
   "converter": {
     "name": "sse-convert",
-    "version": "0.1.0",
+    "version": "0.2.0",
+    "commit": "ff1792da3dd567cf687ece1e0887a72ed0afc86d",
     "options": { "chunk_size": 1024, "pixel_size_um": 0.322, "frame_interval_min": 5 },
     "source_files": [ { "name": "CellShapeData_slim.mat", "bytes": 1234567890 } ],
     "dropped_entries": [ { "entry": 12, "stack": null } ]
@@ -132,7 +133,7 @@ Example, for Experiment 1 (shortened: one chunk, one block and one feature shown
 | `format_version` | yes | Integer; this document describes `1`. See [§10 Versions](#10-versions) |
 | `dataset` | yes | `id` (lowercase letters, digits and `-`; names the folder when hosted), `revision` (the data's own version, a string), `title`, `licence` (SPDX id). Optional: `description`, `source` (`doi`, `url`, `citation`) |
 | `created` | yes | When the converter wrote the bundle (ISO 8601, UTC) |
-| `converter` | yes | `name`, `version`, `options` (as given), `source_files` (name and byte size of each input file; not hashed, because the inputs are up to 7 GB). Optional: `dropped_entries` (each dropped empty entry, 0-based, with its stack or `null`); `skipped_fields` (source fields left out because the converter does not know their kind and unit, §8; added 2026-12-22 at A's request, so that nothing disappears silently) |
+| `converter` | yes | `name`, `version`, `options` (as given), `source_files` (name and byte size of each input file; not hashed, because the inputs are up to 7 GB). Optional: `commit` (the full git commit the converter was built from, when it knows it) and `uncommitted_changes` (`true`, present only when a developer's converter had changes not yet committed; *added 2026-12-23 by Claude (Opus 5.5, `claude-opus-5-5`) as C, P1 versioning:* two builds with the same `version` can then be told apart); `dropped_entries` (each dropped empty entry, 0-based, with its stack or `null`); `skipped_fields` (source fields left out because the converter does not know their kind and unit, §8; added 2026-12-22 at A's request, so that nothing disappears silently) |
 | `counts` | yes | `shapes` (N) and `stacks` (distinct labels); `tracks` and `chunks` when those layers are present |
 | `calibration` | no | `pixel_size_um`, `frame_interval_min`, `image_size_px` ([width, height]); each optional. Experiments 1 and 3: 0.322, 5, [1024, 1024] (client, 2026-12-21). From converter options only, never guessed. `frame_interval_min` describes the dataset; the viewer does not turn frames into times (§2) |
 | `layers` | yes | The layers present. Only `points` is required |

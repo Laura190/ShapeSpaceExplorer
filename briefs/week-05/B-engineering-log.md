@@ -140,6 +140,13 @@ Built to the note and A's review above.
 - After the fixes: 348 tests pass with the example data; typecheck and lint are clean; `validate --fixture` gives 24 passed and 3 skipped.
 - **A's notes, no change made:** a feature name containing a comma would break `ax` (none of the Morphframe names has one; U2 can escape it if it offers axis choice). An FNV fallback key never matches a SHA key, which is harmless where the app always runs in a secure context.
 
+## 2026-12-23: the lasso e2e test was flaky in WebKit; branch `e2e-lasso-webkit`
+
+- A found `app-shell.spec.ts` "switching tabs keeps the selection…" failing now and then in WebKit, on `master` (runs 51446399411, 51448578210): after the shift-drag the status still read "Nothing selected", through every retry.
+- **Cause, from regl-scatterplot's source:** the lasso's `extend` is throttled to one point per `lassoMinDelay` (10 ms), and moves in between are dropped. My test fired 32 `mouse.move`s back to back. When the browser dispatches them faster than 10 ms apiece, the lasso keeps one or two points and selects nothing. WebKit is the fastest to dispatch here, hence flaky, not broken.
+- **Fix:** a `lasso()` helper paces the drag: 6 steps per side, 25 ms after each, so every corner is kept. Shift is still the modifier, read from `shiftKey` on mousedown, which Playwright sets in all three browsers. The app is unchanged.
+- Not run locally (no browsers installed); CI's WebKit job is the check. A rerun is a fair test only after a few green runs, since the failure was intermittent.
+
 ## 2026-12-23: one-pass Averager, branch `averager-one-pass` (from `master` after #82)
 
 - `onePassAverager` in `validate/averages.ts` averages every set in one `streamShapeMeans` call. Each reference outline is read once per index, and empty sets read nothing. It is now the CLI's default; `perSetAverager` stays as the reference it is tested against.
