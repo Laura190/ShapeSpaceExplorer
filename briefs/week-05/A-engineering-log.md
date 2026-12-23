@@ -197,3 +197,9 @@ The project owner asked for the PR, so I pushed `e5-many` (`64dec85`) and opened
   Fixture: 30 passed, 0 failed, 6 skipped. The skips are B's x strips and large squares (2), my two large sets and both groups.
 - **Checks:** typecheck and lint clean; 353 unit tests pass with the data, 347 pass and 6 skip without it; build clean; file sizes within the limit. Mutation checks: dropping `fft_flip` from the comparison, and a 0-based/1-based index mix-up, are each caught.
 - **To do:** C reviews (brief). The project owner pushes the branch.
+- **C's review (same day):** the comparisons are right; C checked them against `export_golden.m`, including `fft_flip` as a reversal rather than a circular flip, and the relative-error measures. Fixed in `e7-sets-groups-fft` `630e96f`:
+  - **a real bug:** `fft.matlab_stored` crashed when the `.mat` file has no stored fields (`stored_* = []`), as on Experiment 3. It now skips with the reason;
+  - a group whose stacks differ from the golden file's fails and says why;
+  - the group details give our count and the golden one; the details say "largest component".
+  - C's optional point (a one-line list of the fixture's skips) was not done: each skip's own line already names it.
+  - After the fixes: Experiment 1 gives 36 passed, 0 skipped; the fixture 30 passed, 6 skipped; 355 unit tests pass. C needs no re-review.
