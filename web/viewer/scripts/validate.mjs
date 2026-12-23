@@ -5,11 +5,18 @@
 // loads it with Vite's `runnerImport`, which the viewer already depends on: no extra package.
 //
 // Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-23 (ticket E7).
-import { argv } from 'node:process';
-import process from 'node:process';
+import console from 'node:console';
+import process, { argv } from 'node:process';
 import { URL, fileURLToPath } from 'node:url';
 import { runnerImport } from 'vite';
 
-const cli = fileURLToPath(new URL('../src/validate/cli.node.ts', import.meta.url));
-const { module } = await runnerImport(cli, { logLevel: 'error' });
-process.exitCode = await module.main(argv.slice(2));
+// Exit 3 when the harness itself fails (loading or a crash), never 1, which means a failed case.
+// Updated 2026-12-23 (A's review of #73, point 3).
+try {
+  const cli = fileURLToPath(new URL('../src/validate/cli.node.ts', import.meta.url));
+  const { module } = await runnerImport(cli, { logLevel: 'error' });
+  process.exitCode = await module.main(argv.slice(2));
+} catch (error) {
+  console.error('validate: the harness crashed:', error);
+  process.exitCode = 3;
+}

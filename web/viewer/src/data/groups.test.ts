@@ -168,6 +168,18 @@ describe('readBundleGroups', () => {
     await expect(readBundleGroups(await openFsBundle(b.path), b.manifest)).rejects.toThrow(/lists groups\.json, but the bundle has no such file/);
   });
 
+  // Added 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5) as B: the size check of 348409a (#68),
+  // as A's review of #73 asked.
+  it('refuses a groups.json whose size differs from the manifest', async () => {
+    const b = await bundle('size', '{"groups": [{"name": "first", "stacks": [1, 2]}]}');
+    const listed = (b.manifest.layers.groups as { file: { bytes: number } }).file;
+    listed.bytes += 1;
+    await expect(readBundleGroups(await openFsBundle(b.path), b.manifest)).rejects.toThrow(
+      `groups.json is ${listed.bytes - 1} bytes but the manifest says ${listed.bytes}: the file is incomplete or from another bundle.`,
+    );
+    await expect(readBundleGroups(await openFsBundle(b.path), b.manifest)).rejects.toBeInstanceOf(GroupError);
+  });
+
   it('passes an abort through', async () => {
     const b = await bundle('abort', '{"groups": []}');
     await expect(readBundleGroups(await openFsBundle(b.path), b.manifest, AbortSignal.abort())).rejects.toMatchObject({ name: 'AbortError' });

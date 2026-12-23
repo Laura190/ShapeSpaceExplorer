@@ -99,6 +99,8 @@ export type CaseKind = 'slicer bins' | 'references' | 'display' | 'groups' | 'av
 /** One case's outcome. */
 export interface CaseResult {
   kind: CaseKind;
+  /** True for a case that counts differing values (tolerance 0) rather than measuring an error. */
+  exact?: boolean;
   /** Stable name, such as `display.x.strict`. */
   name: string;
   status: 'pass' | 'fail' | 'skip';
@@ -134,6 +136,15 @@ export const DISPLAY_TOLERANCE = 1e-12;
 /** The medoid's distance sum agrees to this relative error (MATLAB sums it vectorised). */
 export const MEDOID_SUM_TOLERANCE = 1e-12;
 
+/**
+ * The bundle and the golden file are not the same dataset (their shape counts differ), so no case
+ * can run. *Added 2026-12-23 (A's review of #73, point 3):* its own class, so a `RangeError` from
+ * inside the engine is not reported as this.
+ */
+export class DatasetMismatchError extends Error {
+  override name = 'DatasetMismatchError';
+}
+
 // ---------------------------------------------------------------------------------------------
 // Running
 
@@ -142,13 +153,14 @@ export const MEDOID_SUM_TOLERANCE = 1e-12;
  *
  * @param input - Score, stacks, the golden file, and optionally the client's group CSV.
  * @returns One result per case, in a fixed order; the E4 averages are reported as skipped.
- * @throws `RangeError` if the score has a different number of shapes from the golden file.
+ * @throws {@link DatasetMismatchError} if the score has a different number of shapes from the
+ * golden file.
  */
 export function runGoldenCases(input: ValidationInput): CaseResult[] {
   const { score, dims, golden } = input;
   const n = score.length / dims;
   if (n !== golden.slicer.x.bin.length || input.stack.length !== n) {
-    throw new RangeError(
+    throw new DatasetMismatchError(
       `The bundle has ${n} shapes (and ${input.stack.length} stack labels), but the golden file has ${golden.slicer.x.bin.length}: is it the golden file's dataset?`,
     );
   }
@@ -183,51 +195,89 @@ export function runGoldenCases(input: ValidationInput): CaseResult[] {
   for (const axis of ['x', 'y'] as SliceAxis[]) {
     const g = golden.slicer[axis];
     const distance = axisDistance(score, dims, axis);
+    const count = slices[axis].members.length;
+    // Every slice must be in the golden file once: a missing, repeated or out-of-range one counts
+    // as differing (A's review of #73, point 1), so an emptied golden section cannot pass.
+    const seen = new Set<number>();
     let wrong = 0;
     let strict = 0;
     let upToSign = 0;
+    let flipped = 0;
     for (const slice of g.slices) {
-      const members = slices[axis].members[slice.slice - base];
+      const k = slice.slice - base;
+      if (!Number.isInteger(k) || k < 0 || k >= count || seen.has(k)) {
+        wrong++;
+        continue;
+      }
+      seen.add(k);
+      const members = slices[axis].members[k];
       if (members.length !== slice.n || referenceByAxisDistance(members, distance) + base !== slice.reference_index) wrong++;
       const steps = slicerDisplay(complexArray(slice.mean.re, slice.mean.im), slices[axis].step);
       strict = Math.max(strict, relErr(steps.afterSign, slice.after_sign), relErr(steps.normalised, slice.normalised), relErr(steps.display, slice.display));
-      upToSign = Math.max(upToSign, signFreeError(steps, slice.sign_term, slice.pca_theta, slice.after_rotation));
+      const sign = signFreeError(steps, slice.sign_term, slice.pca_theta, slice.after_rotation);
+      upToSign = Math.max(upToSign, sign.error);
+      if (sign.flipped) flipped++;
     }
-    results.push(exact('references', `references.slicer.${axis}`, wrong, 'slices whose members or reference differ'));
+    wrong += count - seen.size;
+    results.push(exact('references', `references.slicer.${axis}`, wrong, `slices whose members or reference differ, or that the golden file lacks (of ${count})`));
     results.push(within('display', `display.${axis}.strict`, strict, 'relative error of afterSign, normalised and display'));
-    results.push(within('display', `display.${axis}.up-to-sign`, upToSign, 'relative error of signTerm, theta (mod π) and afterRotation, each up to the PCA sign'));
+    results.push(
+      within('display', `display.${axis}.up-to-sign`, upToSign, `relative error of signTerm, theta and afterRotation, flipped together or not at all (${flipped} flipped)`),
+    );
   }
   {
     const distance = axisDistance(score, dims, 'y'); // vect = [0 1] for every square (S15)
+    const [nx, ny] = [golden.slicer.x_slices, golden.slicer.y_slices];
+    const seen = new Set<number>();
     let wrong = 0;
     let strict = 0;
     let upToSign = 0;
+    let flipped = 0;
     for (const cell of golden.slicer.squares.cells) {
-      const members = squares[cell.y_slice - base][cell.x_slice - base];
+      const [k, j] = [cell.y_slice - base, cell.x_slice - base];
+      if (!Number.isInteger(k) || !Number.isInteger(j) || k < 0 || k >= ny || j < 0 || j >= nx || seen.has(k * nx + j)) {
+        wrong++;
+        continue;
+      }
+      seen.add(k * nx + j);
+      const members = squares[k][j];
       const reference = referenceByAxisDistance(members, distance);
       const want = Array.isArray(cell.reference_index) ? -1 : cell.reference_index - base;
       if (members.length !== cell.n || reference !== want) wrong++;
       if (cell.n === 0 || Array.isArray(cell.mean) || Array.isArray(cell.normalised)) continue;
       const steps = slicerDisplay(complexArray(cell.mean.re, cell.mean.im));
       strict = Math.max(strict, relErr(steps.normalised, cell.normalised), steps.display === undefined ? 0 : Infinity);
-      upToSign = Math.max(upToSign, signFreeError(steps, cell.sign_term as number, cell.pca_theta as number));
+      const sign = signFreeError(steps, cell.sign_term as number, cell.pca_theta as number);
+      upToSign = Math.max(upToSign, sign.error);
+      if (sign.flipped) flipped++;
     }
-    results.push(exact('references', 'references.squares', wrong, 'grid squares whose members or reference differ'));
+    wrong += nx * ny - seen.size;
+    results.push(exact('references', 'references.squares', wrong, `grid squares whose members or reference differ, or that the golden file lacks (of ${nx * ny})`));
     results.push(within('display', 'display.squares.strict', strict, 'relative error of normalised (squares are not scaled)'));
-    results.push(within('display', 'display.squares.up-to-sign', upToSign, 'relative error of signTerm and theta (mod π), up to the PCA sign'));
+    results.push(within('display', 'display.squares.up-to-sign', upToSign, `relative error of signTerm and theta, flipped together or not at all (${flipped} flipped)`));
+  }
+  if (golden.index_sets.sets.length === 0) {
+    results.push(exact('references', 'references.index_sets', 1, 'the golden file lists no index sets'));
   }
   for (const set of golden.index_sets.sets) {
     const { x, y } = gatherXY(score, dims, set.indices.map((i) => i - base));
     const result = medoid(x, y);
-    const sumError = Math.abs(result.distanceSum - set.medoid_distance_sum) / set.medoid_distance_sum;
-    const ok = set.indices.length === set.n && set.indices[result.position] === set.reference_index && sumError <= MEDOID_SUM_TOLERANCE;
+    // Relative, unless MATLAB's sum is 0 (a one-shape set), where it is absolute.
+    const want = set.medoid_distance_sum;
+    const sumError = Math.abs(result.distanceSum - want) / (want === 0 ? 1 : Math.abs(want));
+    const picked = set.indices[result.position];
+    const sameMedoid = set.indices.length === set.n && picked === set.reference_index;
+    const ok = sameMedoid && sumError <= MEDOID_SUM_TOLERANCE;
     results.push({
       kind: 'references',
       name: `references.index_set.${set.name}`,
       status: ok ? 'pass' : 'fail',
-      maxError: sumError,
+      // A different medoid is a failure whatever its distance sum: report it as an infinite error.
+      maxError: sameMedoid ? sumError : Infinity,
       tolerance: MEDOID_SUM_TOLERANCE,
-      detail: `medoid ${ok ? 'identical' : `index ${set.indices[result.position]}, MATLAB ${set.reference_index}`}; relative error of its distance sum`,
+      detail: sameMedoid
+        ? 'medoid identical; relative error of its distance sum'
+        : `medoid differs: index ${picked} (MATLAB ${set.reference_index}), ${set.indices.length} members (MATLAB ${set.n})`,
     });
   }
 
@@ -269,6 +319,7 @@ export function runGoldenCases(input: ValidationInput): CaseResult[] {
     results.push({
       kind: 'groups',
       name: 'groups.square_csv',
+      exact: true,
       status: differ === 0 && sameBytes ? 'pass' : 'fail',
       maxError: differ,
       tolerance: 0,
@@ -297,8 +348,11 @@ export function formatReport(results: readonly CaseResult[]): string {
   const width = Math.max(...results.map((r) => r.name.length));
   const lines = results.map((r) => {
     const status = r.status.toUpperCase().padEnd(4);
-    const error = r.maxError === null ? '—'.padEnd(9) : formatNumber(r.maxError).padEnd(9);
-    return `${status}  ${r.name.padEnd(width)}  max ${error} ≤ ${formatNumber(r.tolerance).padEnd(7)}  ${r.detail}`;
+    const error = r.maxError === null ? '—' : formatNumber(r.maxError);
+    // Exact cases count differing values; the others give the largest error and its tolerance.
+    const measure =
+      r.maxError === null ? ''.padEnd(23) : r.exact === true ? `differ ${error}`.padEnd(23) : `max ${error.padEnd(9)} ≤ ${formatNumber(r.tolerance).padEnd(7)}`;
+    return `${status}  ${r.name.padEnd(width)}  ${measure}  ${r.detail}`;
   });
   const count = (s: CaseResult['status']) => results.filter((r) => r.status === s).length;
   lines.push('', `${count('pass')} passed, ${count('fail')} failed, ${count('skip')} skipped`);
@@ -312,11 +366,11 @@ export const allPassed = (results: readonly CaseResult[]): boolean => results.ev
 // Helpers
 
 function formatNumber(x: number): string {
-  return Number.isInteger(x) ? String(x) : x.toExponential(1);
+  return Number.isInteger(x) || !Number.isFinite(x) ? String(x) : x.toExponential(1);
 }
 
 function exact(kind: CaseKind, name: string, differ: number, detail: string): CaseResult {
-  return { kind, name, status: differ === 0 ? 'pass' : 'fail', maxError: differ, tolerance: 0, detail };
+  return { kind, name, exact: true, status: differ === 0 ? 'pass' : 'fail', maxError: differ, tolerance: 0, detail };
 }
 
 function within(kind: CaseKind, name: string, error: number, detail: string): CaseResult {
@@ -346,16 +400,31 @@ function relErr(got: ComplexArray | undefined, want: GoldenComplex, sign = 1): n
   return scale === 0 ? err : err / scale;
 }
 
-/** The sign-free error of the intermediate stages: signTerm and θ (mod π), and afterRotation up to −1. */
-function signFreeError(steps: DisplaySteps, signTerm: number, theta: number, afterRotation?: GoldenComplex): number {
-  const sign = Math.min(Math.abs(steps.signTerm - signTerm), Math.abs(steps.signTerm + signTerm));
-  let dTheta = Math.abs(steps.theta - theta) % Math.PI;
-  dTheta = Math.min(dTheta, Math.PI - dTheta) / Math.PI;
-  const rotation = afterRotation === undefined ? 0 : Math.min(relErr(steps.afterRotation, afterRotation), relErr(steps.afterRotation, afterRotation, -1));
-  return Math.max(sign, dTheta, rotation);
+/**
+ * The error of the intermediate stages up to the PCA sign (plan E7). Picking the opposite axis moves
+ * all three together: θ by π, afterRotation negated, signTerm negated. So the error is computed with
+ * no flip and with that one full flip, and the smaller is taken; a flip of only some of them is an
+ * error. *Rewritten 2026-12-23 (A's review of #73, point 2): each was forgiven a flip on its own.*
+ *
+ * @returns The error (θ as a fraction of π), and whether the full flip matched better.
+ */
+function signFreeError(steps: DisplaySteps, signTerm: number, theta: number, afterRotation?: GoldenComplex): { error: number; flipped: boolean } {
+  const angle = (d: number): number => Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) / Math.PI; // |d| wrapped to [0, π], over π
+  const stages = (flip: 1 | -1): number =>
+    Math.max(
+      Math.abs(steps.signTerm - flip * signTerm),
+      angle(steps.theta - theta - (flip === 1 ? 0 : Math.PI)),
+      afterRotation === undefined ? 0 : relErr(steps.afterRotation, afterRotation, flip),
+    );
+  const [same, flipped] = [stages(1), stages(-1)];
+  return flipped < same ? { error: flipped, flipped: true } : { error: same, flipped: false };
 }
 
-/** The numbers of a group histogram CSV, row by row (the header and row names left out). */
+/**
+ * The numbers of a group histogram CSV, row by row (the header and row names left out). A cell that
+ * is not a number gives NaN, which `countDiffering` treats as equal to NaN; harmless, because the
+ * case also requires the text to be byte-identical.
+ */
 function csvCounts(text: string): number[] {
   return text
     .split('\n')

@@ -7,10 +7,12 @@
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-23 (ticket E7).
  */
 import { readFileSync } from 'node:fs';
+import { copyFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { gunzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { allPassed, formatReport, runGoldenCases, type CaseResult, type GoldenComplex, type GoldenFile, type ValidationInput } from './cases';
+import { allPassed, DatasetMismatchError, formatReport, runGoldenCases, type CaseResult, type GoldenComplex, type GoldenFile, type ValidationInput } from './cases';
 import { main } from './cli.node';
 
 const FIXTURE = join(import.meta.dirname, '..', '..', '..', 'fixtures', 'golden-exp1');
@@ -70,7 +72,61 @@ describe('runGoldenCases on the Experiment 1 fixture', () => {
     }
     const results = runGoldenCases(input);
     expect(failed(results)).toEqual([]);
-    expect(results.find((r) => r.name === 'display.x.up-to-sign')!.maxError).toBeLessThan(1e-12);
+    const x = results.find((r) => r.name === 'display.x.up-to-sign')!;
+    expect(x.maxError).toBeLessThan(1e-12);
+    expect(x.detail).toContain(`(${input.golden.slicer.x.slices.length} flipped)`);
+    expect(results.find((r) => r.name === 'display.y.up-to-sign')!.detail).toContain('(0 flipped)');
+  });
+
+  // Added 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5) as B: A's review of #73, point 1.
+  it('fails when the golden file lacks slices, squares or index sets, instead of passing on nothing', () => {
+    const input = fixture();
+    input.golden.slicer.x.slices = [];
+    input.golden.slicer.squares.cells = [];
+    input.golden.index_sets.sets = [];
+    const results = runGoldenCases(input);
+    expect(failed(results)).toEqual(['references.slicer.x', 'references.squares', 'references.index_sets']);
+    expect(results.find((r) => r.name === 'references.slicer.x')!.maxError).toBe(5);
+    expect(results.find((r) => r.name === 'references.squares')!.maxError).toBe(25);
+  });
+
+  it('counts a slice or square number outside the grid, or repeated, as differing rather than crashing', () => {
+    const input = fixture();
+    input.golden.slicer.x.slices[0].slice = 99;
+    input.golden.slicer.squares.cells[1].y_slice = 0; // 1-based: 0 is outside
+    input.golden.slicer.y.slices[1].slice = input.golden.slicer.y.slices[0].slice;
+    const results = runGoldenCases(input);
+    expect(failed(results)).toEqual(['references.slicer.x', 'references.slicer.y', 'references.squares']);
+    // Slice 99 and the missing slice 1 count twice; likewise the repeat in y and the square.
+    expect(results.filter((r) => r.status === 'fail').map((r) => r.maxError)).toEqual([2, 2, 2]);
+  });
+
+  it('reports a different index-set medoid as an infinite error, whatever its distance sum', () => {
+    const input = fixture();
+    input.golden.index_sets.sets[0].reference_index = input.golden.index_sets.sets[0].indices[0] === 1 ? 2 : 1;
+    const set = runGoldenCases(input).find((r) => r.name === 'references.index_set.first_50')!;
+    expect([set.status, set.maxError]).toEqual(['fail', Infinity]);
+    expect(set.detail).toMatch(/^medoid differs: index \d+ \(MATLAB \d+\)/);
+  });
+
+  // Added 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5) as B: A's review of #73, point 2.
+  it('refuses a flip of only some of signTerm, theta and afterRotation', () => {
+    const partial: [string, (slice: GoldenFile['slicer']['x']['slices'][number]) => void][] = [
+      ['afterRotation only', (sl) => void (sl.after_rotation = negate(sl.after_rotation))],
+      ['theta and signTerm only', (sl) => void ((sl.pca_theta += sl.pca_theta > 0 ? -Math.PI : Math.PI), (sl.sign_term = -sl.sign_term))],
+      ['signTerm only', (sl) => void (sl.sign_term = -sl.sign_term)],
+      ['theta only', (sl) => void (sl.pca_theta += Math.PI)],
+    ];
+    for (const [what, flip] of partial) {
+      const input = fixture();
+      flip(input.golden.slicer.x.slices[0]);
+      expect(failed(runGoldenCases(input)), what).toEqual(['display.x.up-to-sign']);
+    }
+    // Squares have no afterRotation: theta and signTerm must still flip together.
+    const input = fixture();
+    const cell = input.golden.slicer.squares.cells.find((c) => c.n > 0)!;
+    cell.sign_term = -(cell.sign_term as number);
+    expect(failed(runGoldenCases(input))).toEqual(['display.squares.up-to-sign']);
   });
 
   it('reports a CSV that holds the same counts but not the same bytes', () => {
@@ -96,6 +152,42 @@ describe('npm run validate (main)', () => {
     expect(report).toMatch(/^PASS {2}groups\.square_csv /m);
     expect(report).toMatch(/^SKIP {2}averages /m);
     expect(report).toContain('20 passed, 0 failed, 1 skipped');
+  });
+
+  // Added 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5) as B: A's review of #73, points 3 and 4.
+  it('exits 1 when a case fails, on a damaged copy of the fixture', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'sse-e7-'));
+    try {
+      for (const name of ['score_xy.f64', 'stack.u16', '4_Table_Group_Histograms.csv']) await copyFile(join(FIXTURE, name), join(dir, name));
+      const golden = fixture().golden;
+      golden.slicer.y.slices[0].display.re[0] *= 1.0001;
+      await writeFile(join(dir, 'golden_exp1.subset.json.gz'), gzipSync(JSON.stringify(golden)));
+      const lines: string[] = [];
+      expect(await main(['--fixture', dir], (l) => lines.push(l))).toBe(1);
+      expect(lines.join('\n')).toMatch(/^FAIL {2}display\.y\.strict /m);
+      expect(lines.join('\n')).toContain('19 passed, 1 failed, 1 skipped');
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('exits 2 for another dataset and 3 when the harness crashes, never 1', async () => {
+    const lines: string[] = [];
+    const log = (l: string): void => void lines.push(l);
+    const mismatch = (): never => {
+      throw new DatasetMismatchError('The bundle has 37818 shapes');
+    };
+    const bug = (): never => {
+      throw new TypeError("Cannot read properties of undefined (reading 'length')");
+    };
+    const engineRange = (): never => {
+      throw new RangeError('Slice count must be 1 to 65535, not 0');
+    };
+    expect(await main(['--fixture', FIXTURE], log, mismatch)).toBe(2);
+    expect(await main(['--fixture', FIXTURE], log, bug)).toBe(3);
+    expect(await main(['--fixture', FIXTURE], log, engineRange)).toBe(3);
+    expect(lines.filter((l) => l.startsWith('validate: the harness crashed: '))).toHaveLength(2);
+    expect(lines.join('\n')).not.toContain("is it the golden file's dataset");
   });
 
   it('exits 2 with the usage for missing or conflicting options, and for unreadable inputs', async () => {

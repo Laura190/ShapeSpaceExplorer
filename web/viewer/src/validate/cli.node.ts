@@ -9,8 +9,18 @@
  * With `--bundle`, the score and stacks are read through A's `FsSource` (E1), as the viewer reads
  * them. With `--fixture`, they come from the committed fixture (score columns 1-2, stacks, the
  * golden file's subset and the client's group CSV), so CI can run the harness without the example
- * data. Prints one line per case and exits with 0 when every case passed, 1 when one failed, and 2
- * when the inputs could not be read.
+ * data. Prints one line per case. Exit codes:
+ *
+ * - 0: every case that ran passed (skipped cases do not fail the run);
+ * - 1: a case failed, so the engine and MATLAB disagree;
+ * - 2: the inputs are wrong (options, unreadable files, a bundle of another dataset);
+ * - 3: the harness itself crashed (a bug here, not a fidelity failure).
+ *
+ * The M2 sign-off runs it with `--group-csv`, so that no case is skipped except the ones not yet
+ * written (A's review of #73).
+ *
+ * *Updated 2026-12-23 by Claude (Opus 5.5, `claude-opus-5-5`) as B, A's review of #73:* exit codes
+ * 2 and 3 kept apart from 1.
  *
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-23 (ticket E7).
  */
@@ -20,7 +30,7 @@ import { gunzipSync } from 'node:zlib';
 import { parseArgs } from 'node:util';
 import { readPoints } from '../data/bundle';
 import { openFsBundle } from '../data/fs-source.node';
-import { allPassed, formatReport, runGoldenCases, type GoldenFile, type ValidationInput } from './cases';
+import { allPassed, DatasetMismatchError, formatReport, runGoldenCases, type GoldenFile, type ValidationInput } from './cases';
 
 const USAGE = `Usage:
   npm run validate -- --bundle <dir> --golden <golden.json[.gz]> [--group-csv <4_Table_Group_Histograms.csv>]
@@ -76,9 +86,10 @@ export async function readInputs(args: string[]): Promise<{ input: ValidationInp
  *
  * @param args - The arguments after `--`.
  * @param log - Where the report goes.
- * @returns The exit code: 0 all passed, 1 a case failed, 2 the inputs could not be read.
+ * @param run - The cases to run; tests replace it.
+ * @returns The exit code: 0 all passed, 1 a case failed, 2 the inputs are wrong, 3 the harness crashed.
  */
-export async function main(args: string[], log: (line: string) => void = console.log): Promise<number> {
+export async function main(args: string[], log: (line: string) => void = console.log, run = runGoldenCases): Promise<number> {
   let read;
   try {
     read = await readInputs(args);
@@ -90,12 +101,16 @@ export async function main(args: string[], log: (line: string) => void = console
   const started = performance.now();
   let results;
   try {
-    results = runGoldenCases(read.input);
+    results = run(read.input);
   } catch (error) {
     // A bundle that is not the golden file's dataset: the inputs are wrong, no case was run.
-    if (!(error instanceof RangeError)) throw error;
-    log(`validate: ${error.message}`);
-    return 2;
+    if (error instanceof DatasetMismatchError) {
+      log(`validate: ${error.message}`);
+      return 2;
+    }
+    // Anything else is a bug in the harness or the engine, not a fidelity failure.
+    log(`validate: the harness crashed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
+    return 3;
   }
   log(formatReport(results));
   log(`(${((performance.now() - started) / 1000).toFixed(1)} s)`);

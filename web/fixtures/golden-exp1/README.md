@@ -39,6 +39,6 @@ the golden file or the Experiment 1 bundle changes, then run
 **What reads it.** `web/viewer/src/engine/golden.test.ts`: slice bounds, bins, steps and centres;
 every slice, square, index-set and group reference; the display steps. `web/viewer/src/data/groups.test.ts` (U6):
 the group shape counts, and the group counts per grid square against the client's CSV, byte for
-byte. `web/viewer/src/validate/` (E7): `npm run validate -- --fixture web/fixtures/golden-exp1`
-runs every golden case on it, in CI too. The `fft` and `tracks`
+byte. `web/viewer/src/validate/` (E7): `npm run validate -- --fixture ../fixtures/golden-exp1`, from
+`web/viewer` (npm runs scripts there), runs every golden case on it, in CI too. The `fft` and `tracks`
 sections of the golden file are not here: E4 and E7 will need them, and can add them then.
