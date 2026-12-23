@@ -19,7 +19,7 @@
  */
 import { batch, computed, effect, signal } from '@preact/signals';
 import { BundleError, readPoints, type Points } from '../data/bundle';
-import { forgetGroups, groupMembership, initialGroups, readBundleGroups, saveGroups, savedGroupsOrNull, type Group, type GroupsOrigin } from '../data/groups';
+import { forgetGroups, groupMembership, initialGroups, readBundleGroups, saveGroups, savedGroupsOrNull, storageKey, type Group, type GroupsOrigin } from '../data/groups';
 import type { LocalFolder } from '../data/local-folder';
 import { openLocalBundle, type DataSource } from '../data/source';
 import { groupCategories, groupColours, NO_GROUP_COLOUR } from '../groups/colours';
@@ -120,15 +120,16 @@ export const membership = computed(() => {
 export const groupPalette = computed(() => [...groupColours(groups.value.groups), NO_GROUP_COLOUR]);
 
 /**
- * The points' colouring when colouring by group (category = the last group listing the shape's stack,
- * as MATLAB paints; "no group" last), or `null` for the scatter's own stack colours.
- */
-/**
  * What the points are coloured by, alone: a computed string, so {@link pointColouring} is rebuilt only
  * when it changes, not when another setting does. *Added 2026-12-23 by Claude (Opus 5.5,
  * claude-opus-5-5) as A, review of #87.*
  */
 const colourKind = computed(() => settings.value.colourBy.kind);
+
+/**
+ * The points' colouring when colouring by group (category = the last group listing the shape's stack,
+ * as MATLAB paints; "no group" last), or `null` for the scatter's own stack colours.
+ */
 export const pointColouring = computed(() => {
   const b = ready.value;
   if (b === null || colourKind.value !== 'group') return null;
@@ -233,6 +234,8 @@ export function updateSettings(change: (current: ViewSettings) => ViewSettings):
 export function setGroups(next: Group[], origin: GroupsOrigin): void {
   batch(() => {
     groups.value = { groups: next, origin, problem: null };
+    // No groups left: colour by stack, not by an empty legend (A's review of #87, note b).
+    if (next.length === 0 && settings.value.colourBy.kind === 'group') setColourBy({ kind: 'stack' });
     // Group positions change meaning with new groups: drop a group filter.
     if (filters.value.groups !== null) setFilters({ groups: null });
   });
@@ -260,6 +263,23 @@ export function saveGroupsInBrowser(next: Group[]): void {
   if (storage === null) throw new Error('This browser does not allow saving (storage is blocked)');
   saveGroups(storage, b.points.manifest.dataset.id, next);
   setGroups(next, 'saved');
+}
+
+/**
+ * Whether this browser holds saved groups for the open dataset, whatever groups are in use (after
+ * Save then Apply they are `edited`, but the saved ones are still there to forget). *Added
+ * 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5) as B (A's review of #87, note a).*
+ *
+ * @returns `true` if there is a saved entry, good or bad.
+ */
+export function hasSavedGroups(): boolean {
+  const b = ready.value;
+  if (b === null || storage === null) return false;
+  try {
+    return storage.getItem(storageKey(b.points.manifest.dataset.id)) !== null;
+  } catch {
+    return false;
+  }
 }
 
 /**

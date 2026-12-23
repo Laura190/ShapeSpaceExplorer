@@ -17,7 +17,7 @@ import { useRef } from 'preact/hooks';
 import { groupMembership, groupsToJson, parseGroupsJson, GroupError, type GroupsOrigin } from '../data/groups';
 import { groupColours } from '../groups/colours';
 import { checkDraft, draftFromGroups, emptyRow, type DraftGroup } from '../groups/editor-model';
-import { applyGroups, forgetSavedGroups, groups, ready, saveGroupsInBrowser } from '../store/store';
+import { applyGroups, forgetSavedGroups, groups, hasSavedGroups, ready, saveGroupsInBrowser } from '../store/store';
 
 const fmt = new Intl.NumberFormat('en-GB');
 
@@ -183,7 +183,7 @@ export function GroupEditor() {
           </button>
           <button
             type="button"
-            disabled={groups.value.origin !== 'saved' && groups.value.problem === null}
+            disabled={!hasSavedGroups()}
             onClick={() => {
               forgetSavedGroups();
               rows.value = draftFromGroups(groups.value.groups);

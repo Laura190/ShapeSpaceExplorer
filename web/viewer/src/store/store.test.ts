@@ -20,6 +20,7 @@ import {
   filters,
   forgetSavedGroups,
   groupPalette,
+  hasSavedGroups,
   groups,
   membership,
   pointColouring,
@@ -228,5 +229,27 @@ describe('groups: apply, save, forget, and the colours', () => {
     expect(() => saveGroupsInBrowser([{ name: 'a', stacks: [1] }, { name: 'a', stacks: [2] }])).toThrow('Two groups are called');
     await openFolder(await fixtureFolder(), { ...env, storage: null });
     expect(() => saveGroupsInBrowser([{ name: 'a', stacks: [1] }])).toThrow('does not allow saving');
+  });
+});
+
+// Added 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5) as B (A's review of #87, notes a and b).
+describe('groups: saved entries and no groups', () => {
+  it('knows saved groups are there after Save then Apply, and not after Forget', async () => {
+    await openFolder(await fixtureFolder(), environment());
+    expect(hasSavedGroups()).toBe(false);
+    saveGroupsInBrowser([{ name: 'a', stacks: [1] }]);
+    applyGroups([{ name: 'b', stacks: [2] }]);
+    expect(groups.value.origin).toBe('edited');
+    expect(hasSavedGroups()).toBe(true);
+    forgetSavedGroups();
+    expect(hasSavedGroups()).toBe(false);
+  });
+
+  it('colours by stack when every group is removed', async () => {
+    await openFolder(await fixtureFolder(), environment());
+    expect(settings.value.colourBy.kind).toBe('group');
+    applyGroups([]);
+    expect(settings.value.colourBy.kind).toBe('stack');
+    expect(pointColouring.value).toBeNull();
   });
 });
