@@ -66,6 +66,15 @@
 
 - **#44 review fixes approved** (`e6-review-fixes` at `92c6f9f`, reviewed before it was pushed; 107 unit tests pass). E7's comparison rule (final display stages strictly, intermediate ones up to the PCA sign flip) is in the plan's E7 row, which is A's.
 
+- **#52 merged, and the check names were swapped then (as planned).** #48 was updated from `master`, and C's contract test now reads through `openLocalBundle` (`1897fb7`; 125 unit tests).
+- **macOS no longer required (project owner, 2026-12-23):** #49's macOS job failed after 15 minutes queued ("not acquired by Runner", GitHub's arm64 capacity); a re-run passed. macOS still runs on every PR; reviewers check its result by hand.
+- **C approved #49 (E4 reference).** C's suggestions go into E4's TypeScript port (week 4):
+  - report the Float32 margin (gap ÷ the Float32 change of the gap; worst 646× on shape 3500);
+  - add a near-tie set with shape 3500 to `--vectors`;
+  - an empty set returns `[]`, as `shapemean.m` does;
+  - a synthetic test that needs no data;
+  - the line-number and formatting nits.
+
 ### Problems met
 
 - **I switched the shared main checkout's branch under another session.** C's session had switched it to `c4-size-report` a minute before; `git switch master` moved C's three uncommitted converter files onto my branch. Found when they showed in `git status`, and switched back with the files intact. From now on, A works in its own worktree (`.claude/worktrees/a-week3`).
