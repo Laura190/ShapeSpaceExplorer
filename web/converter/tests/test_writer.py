@@ -415,3 +415,62 @@ def test_cli_convert_reports_refusals(synthetic, tmp_path, capsys):
     )
     assert code == 1
     assert "ERROR groups overlap: stack 2" in capsys.readouterr().out
+
+
+# Subsets (ticket F6). Added 2026-12-22 by Claude (Opus 5.5, ``claude-opus-5-5``) as C.
+
+
+def test_subset_keeps_whole_tracks_and_their_data(synthetic, tmp_path):
+    """Tracks 0 and 4 (shapes 0-2 and 7-8): every layer holds those shapes, in file order."""
+    out = tmp_path / "subset"
+    m = convert(synthetic.folder, out, options(subset_tracks=[4, 0]))
+    assert check_bundle(out) == []
+    jsonschema.validate(m, schema("manifest.schema.json"))
+    kept = [0, 1, 2, 7, 8]
+    pts = m["layers"]["points"]["files"]
+    assert m["counts"] == {"shapes": 5, "stacks": 2, "chunks": 2, "tracks": 2}
+    assert m["converter"]["options"]["subset_tracks"] == [0, 4]
+    np.testing.assert_array_equal(read_array(out, pts["score"]), synthetic.score[kept])
+    assert read_array(out, pts["stack"]).tolist() == [STACKS[i] for i in kept]
+    assert read_array(out, pts["piece"]).tolist() == [CELL_INDICES[i] for i in kept]
+    assert read_array(out, pts["track"]).tolist() == [0, 0, 0, 4, 4]
+    assert read_array(out, pts["frame"]).tolist() == [0, 1, 2, 0, 1]
+    area = next(i for i in m["layers"]["features"]["items"] if i["name"] == "Area")
+    np.testing.assert_array_equal(
+        read_array(out, area["file"]), synthetic.area[kept].astype(np.float32)
+    )
+    chunk, slot = read_array(out, pts["chunk"]), read_array(out, pts["slot"])
+    chunks = [read_array(out, c["outlines"]) for c in m["layers"]["shapes"]["chunks"]]
+    for j, i in enumerate(kept):
+        stored = chunks[chunk[j]][slot[j]]
+        np.testing.assert_array_equal(stored[:, 0], synthetic.outlines[i].real.astype(np.float32))
+
+    records = read_json(out, m["layers"]["tracks"]["index"])["tracks"]
+    assert [(r["id"], r["first_shape"], r["n_frames"]) for r in records] == [(0, 0, 3), (4, 3, 2)]
+    blocks = [(out / ref["path"]).read_bytes() for ref in m["layers"]["tracks"]["blocks"]]
+    last = records[1]
+    rec = track_record(blocks[last["raw"]["block"]], last["raw"]["offset"], last["n_frames"])
+    for got, want in zip(rec["contours"], synthetic.contours[7:9], strict=True):
+        np.testing.assert_array_equal(got, want)
+
+
+@pytest.mark.parametrize(
+    ("ids", "message"), [([1], r"do not exist: \[1\]"), ([], "names no tracks")]
+)
+def test_subset_refuses_unknown_or_no_tracks(synthetic, tmp_path, ids, message):
+    """Entry 1 is empty, so it is not a track."""
+    with pytest.raises(ValueError, match=message):
+        convert(synthetic.folder, tmp_path / "out", options(subset_tracks=ids))
+
+
+def test_cli_subset_tracks(synthetic, tmp_path, capsys):
+    ids = tmp_path / "tracks.txt"
+    ids.write_text("# the first and last tracks\n0,\n4  # last\n")
+    out = tmp_path / "out"
+    args = ["convert", str(synthetic.folder), str(out), "--dataset-id", "t", "--title", "T"]
+    args += ["--dataset-revision", "1", "--licence", "CC-BY-4.0", "--subset-tracks", str(ids)]
+    assert main(args) == 0
+    assert read_manifest(out)["counts"]["shapes"] == 5
+    ids.write_text("0 x\n")
+    assert main([*args[:2], str(tmp_path / "other"), *args[3:]]) == 1
+    assert "'x' is not a track id" in capsys.readouterr().out

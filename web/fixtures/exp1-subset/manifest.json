@@ -1,0 +1,695 @@
+{
+  "format": "sse-bundle",
+  "format_version": 1,
+  "dataset": {
+    "id": "sse-experiment-1-subset",
+    "revision": "1",
+    "title": "ShapeSpaceExplorer example data, Experiment 1: 18-track test subset",
+    "licence": "CC-BY-4.0",
+    "description": "Test fixture (ticket F6): 18 whole tracks, 132 shapes, of Experiment 1, both groups. Not for analysis.",
+    "source": {
+      "doi": "10.5281/zenodo.14999396",
+      "url": "https://zenodo.org/records/14999396"
+    }
+  },
+  "created": "2026-12-22T22:28:06Z",
+  "converter": {
+    "name": "sse-convert",
+    "version": "0.1.0",
+    "options": {
+      "layers": [
+        "points",
+        "features",
+        "groups",
+        "shapes",
+        "tracks"
+      ],
+      "chunk_size": 64,
+      "check_contours": true,
+      "check_med": true,
+      "pixel_size_um": 0.322,
+      "frame_interval_min": 5.0,
+      "image_size_px": [
+        1024,
+        1024
+      ],
+      "groups": {
+        "siKif1C": "1-45",
+        "siControl": "46-88"
+      },
+      "subset_tracks": [
+        1,
+        16,
+        46,
+        47,
+        49,
+        61,
+        64,
+        67,
+        68,
+        88,
+        89,
+        105,
+        138,
+        139,
+        148,
+        152,
+        170,
+        173
+      ]
+    },
+    "source_files": [
+      {
+        "name": "CellShapeData_slim.mat",
+        "bytes": 303409139
+      },
+      {
+        "name": "CellShapeData_med.mat",
+        "bytes": 442001085
+      },
+      {
+        "name": "BigCellDataStruct.mat",
+        "bytes": 54435361
+      },
+      {
+        "name": "Bigcellarrayandindex.mat",
+        "bytes": 54117047
+      },
+      {
+        "name": "Morphframe.mat",
+        "bytes": 494718455
+      }
+    ],
+    "dropped_entries": [
+      {
+        "entry": 15,
+        "stack": null
+      },
+      {
+        "entry": 52,
+        "stack": null
+      },
+      {
+        "entry": 71,
+        "stack": null
+      },
+      {
+        "entry": 85,
+        "stack": null
+      },
+      {
+        "entry": 87,
+        "stack": null
+      },
+      {
+        "entry": 90,
+        "stack": null
+      },
+      {
+        "entry": 100,
+        "stack": null
+      },
+      {
+        "entry": 116,
+        "stack": null
+      },
+      {
+        "entry": 121,
+        "stack": null
+      },
+      {
+        "entry": 136,
+        "stack": null
+      },
+      {
+        "entry": 147,
+        "stack": null
+      },
+      {
+        "entry": 151,
+        "stack": null
+      },
+      {
+        "entry": 154,
+        "stack": null
+      },
+      {
+        "entry": 156,
+        "stack": null
+      },
+      {
+        "entry": 171,
+        "stack": null
+      },
+      {
+        "entry": 176,
+        "stack": null
+      },
+      {
+        "entry": 183,
+        "stack": null
+      }
+    ]
+  },
+  "counts": {
+    "shapes": 132,
+    "stacks": 12,
+    "chunks": 3,
+    "tracks": 18
+  },
+  "calibration": {
+    "pixel_size_um": 0.322,
+    "frame_interval_min": 5.0,
+    "image_size_px": [
+      1024,
+      1024
+    ]
+  },
+  "layers": {
+    "points": {
+      "score_dims": 5,
+      "files": {
+        "score": {
+          "path": "points/score.f64",
+          "dtype": "f64",
+          "shape": [
+            132,
+            5
+          ],
+          "bytes": 5280,
+          "sha256": "cab329074a60d86f1bd0d154d60fce2339cf931cf7b2ce94b9741b7d3c7d542a"
+        },
+        "stack": {
+          "path": "points/stack.u16",
+          "dtype": "u16",
+          "shape": [
+            132
+          ],
+          "bytes": 264,
+          "sha256": "432da70007c95d90eeabb3a822932a102032104dfd713138917d8523f8c9effc"
+        },
+        "piece": {
+          "path": "points/piece.u32",
+          "dtype": "u32",
+          "shape": [
+            132
+          ],
+          "bytes": 528,
+          "sha256": "eb3c1f6b7d1a1f67594adbfdc8e9da604b2b05c5c33b036768040c9478be84aa"
+        },
+        "chunk": {
+          "path": "points/chunk.u16",
+          "dtype": "u16",
+          "shape": [
+            132
+          ],
+          "bytes": 264,
+          "sha256": "6acb2233b4776ddbf3bb993db3c378367f77ef90f95c7fd0c856897f465e8bfd"
+        },
+        "slot": {
+          "path": "points/slot.u16",
+          "dtype": "u16",
+          "shape": [
+            132
+          ],
+          "bytes": 264,
+          "sha256": "7b0cb35bd7c624b7653e0418eb5dd7e3ce4f31293fb0dab639ffc57aca114e3a"
+        },
+        "track": {
+          "path": "points/track.u32",
+          "dtype": "u32",
+          "shape": [
+            132
+          ],
+          "bytes": 528,
+          "sha256": "05e1bfb309ab12fd8d04092a207096f8ecf95af8d0a6da3e0fc2a2e418e568d8"
+        },
+        "frame": {
+          "path": "points/frame.u16",
+          "dtype": "u16",
+          "shape": [
+            132
+          ],
+          "bytes": 264,
+          "sha256": "20694dcc88e6b77d3d1f047c466404b9c04dccf419819642d7098f220ac2ef1f"
+        }
+      }
+    },
+    "features": {
+      "items": [
+        {
+          "name": "Area",
+          "kind": "area",
+          "unit": "px^2",
+          "min": 7190.0,
+          "max": 32481.0,
+          "missing": 0,
+          "file": {
+            "path": "features/Area.f32",
+            "dtype": "f32",
+            "shape": [
+              132
+            ],
+            "bytes": 528,
+            "sha256": "e1c03209e4a59fcd355ab0e4fee24ae280d0fb0fa431c081e1145d46bd20fcca"
+          }
+        },
+        {
+          "name": "MajorAxisLength",
+          "kind": "length",
+          "unit": "px",
+          "min": 136.1820526123047,
+          "max": 700.9039306640625,
+          "missing": 0,
+          "file": {
+            "path": "features/MajorAxisLength.f32",
+            "dtype": "f32",
+            "shape": [
+              132
+            ],
+            "bytes": 528,
+            "sha256": "4117556915bd648e7b23bdaafff6dc79996303ec641fc0b5e19e7910c692e18c"
+          }
+        },
+        {
+          "name": "MinorAxisLength",
+          "kind": "length",
+          "unit": "px",
+          "min": 52.2493782043457,
+          "max": 194.88389587402344,
+          "missing": 0,
+          "file": {
+            "path": "features/MinorAxisLength.f32",
+            "dtype": "f32",
+            "shape": [
+              132
+            ],
+            "bytes": 528,
+            "sha256": "b0b414ba3d0054dae9097e9430ac12da13b99f48ed59a086a2f386d0c0c49815"
+          }
+        },
+        {
+          "name": "Eccentricity",
+          "kind": "ratio",
+          "unit": "",
+          "min": 0.33927178382873535,
+          "max": 0.994946300983429,
+          "missing": 0,
+          "file": {
+            "path": "features/Eccentricity.f32",
+            "dtype": "f32",
+            "shape": [
+              132
+            ],
+            "bytes": 528,
+            "sha256": "1fe7758770af460ec4fb94ebc2b2edffd48c1148d5803afd353f37cafb48133b"
+          }
+        },
+        {
+          "name": "Orientation",
+          "kind": "angle",
+          "unit": "deg",
+          "period": 180.0,
+          "min": -89.34381103515625,
+          "max": 87.39688110351562,
+          "missing": 0,
+          "file": {
+            "path": "features/Orientation.f32",
+            "dtype": "f32",
+            "shape": [
+              132
+            ],
+            "bytes": 528,
+            "sha256": "3ae48109510db64cc5772a116b21e10e897992a2da99a0bdf5161d9a1d6cedbf"
+          }
+        },
+        {
+          "name": "ConvexArea",
+          "kind": "area",
+          "unit": "px^2",
+          "min": 9302.0,
+          "max": 41483.0,
+          "missing": 0,
+          "file": {
+            "path": "features/ConvexArea.f32",
+            "dtype": "f32",
+            "shape": [
+              132
+            ],
+            "bytes": 528,
+            "sha256": "51911f3604bb690fd10e3136282500726e91e1ddb1f22f407d510010350afaab"
+          }
+        },
+        {
+          "name": "FilledArea",
+          "kind": "area",
+          "unit": "px^2",
+          "min": 7190.0,
+          "max": 32481.0,
+          "missing": 0,
+          "file": {
+            "path": "features/FilledArea.f32",
+            "dtype": "f32",
+            "shape": [
+              132
+            ],
+            "bytes": 528,
+            "sha256": "e1c03209e4a59fcd355ab0e4fee24ae280d0fb0fa431c081e1145d46bd20fcca"
+          }
+        },
+        {
+          "name": "EulerNumber",
+          "kind": "count",
+          "unit": "",
+          "min": 1.0,
+          "max": 1.0,
+          "missing": 0,
+          "file": {
+            "path": "features/EulerNumber.f32",
+            "dtype": "f32",
+            "shape": [
+              132
+            ],
+            "bytes": 528,
+            "sha256": "7a8de5be09d9bb46ae8474234508f3bb9d6ac616b45757fe5e14eca3384b79ef"
+          }
+        },
+        {
+          "name": "EquivDiameter",
+          "kind": "length",
+          "unit": "px",
+          "min": 95.67963409423828,
+          "max": 203.3619842529297,
+          "missing": 0,
+          "file": {
+            "path": "features/EquivDiameter.f32",
+            "dtype": "f32",
+            "shape": [
+              132
+            ],
+            "bytes": 528,
+            "sha256": "173f9f9c5e95efd06163f35e3cba95250a510b7a8b632536631eabcd73388607"
+          }
+        },
+        {
+          "name": "Solidity",
+          "kind": "ratio",
+          "unit": "",
+          "min": 0.4315984845161438,
+          "max": 0.9568995833396912,
+          "missing": 0,
+          "file": {
+            "path": "features/Solidity.f32",
+            "dtype": "f32",
+            "shape": [
+              132
+            ],
+            "bytes": 528,
+            "sha256": "9bdbe3ad32ef74e78b9667591f97fa6d49bc16ff6164140cc268defc83b49a63"
+          }
+        },
+        {
+          "name": "Extent",
+          "kind": "ratio",
+          "unit": "",
+          "min": 0.15927322208881378,
+          "max": 0.790362536907196,
+          "missing": 0,
+          "file": {
+            "path": "features/Extent.f32",
+            "dtype": "f32",
+            "shape": [
+              132
+            ],
+            "bytes": 528,
+            "sha256": "17664db822d8d4ef309cb6caf1fe6f90b1dc4017d4bbb690393fe0c028ffe6a3"
+          }
+        },
+        {
+          "name": "Perimeter",
+          "kind": "length",
+          "unit": "px",
+          "min": 441.364013671875,
+          "max": 1268.2679443359375,
+          "missing": 0,
+          "file": {
+            "path": "features/Perimeter.f32",
+            "dtype": "f32",
+            "shape": [
+              132
+            ],
+            "bytes": 528,
+            "sha256": "578224dc45f9de37d3f29b4f87bb7e0a4608df67f3332f863d216821562aabe3"
+          }
+        },
+        {
+          "name": "Circularity",
+          "kind": "ratio",
+          "unit": "",
+          "min": 1.098305583000183,
+          "max": 2.679356098175049,
+          "missing": 0,
+          "file": {
+            "path": "features/Circularity.f32",
+            "dtype": "f32",
+            "shape": [
+              132
+            ],
+            "bytes": 528,
+            "sha256": "6feb9189225943ab0184b4ee7950c70029ad2d6aa35d074b5c48bf5dffc13047"
+          }
+        },
+        {
+          "name": "Dist_max",
+          "kind": "length",
+          "unit": "px",
+          "min": 77.25907135009766,
+          "max": 293.47998046875,
+          "missing": 0,
+          "file": {
+            "path": "features/Dist_max.f32",
+            "dtype": "f32",
+            "shape": [
+              132
+            ],
+            "bytes": 528,
+            "sha256": "6d2dba1a0a8c544fd5c84a99bab98f98ba9493e467f5fd28a446c03958105359"
+          }
+        },
+        {
+          "name": "Dist_min",
+          "kind": "length",
+          "unit": "px",
+          "min": 0.8660897612571716,
+          "max": 77.38086700439453,
+          "missing": 0,
+          "file": {
+            "path": "features/Dist_min.f32",
+            "dtype": "f32",
+            "shape": [
+              132
+            ],
+            "bytes": 528,
+            "sha256": "80bb6cdccbba7a73d3180ee1c6178b725f0a01eaae5b80836fac4365b4bbc5bd"
+          }
+        },
+        {
+          "name": "Dist_ratio",
+          "kind": "ratio",
+          "unit": "",
+          "min": 0.004099770449101925,
+          "max": 0.7347846031188965,
+          "missing": 0,
+          "file": {
+            "path": "features/Dist_ratio.f32",
+            "dtype": "f32",
+            "shape": [
+              132
+            ],
+            "bytes": 528,
+            "sha256": "babccb98959ed18fd02672d3d1bc00d7d6000e4aa49292cb0dc68c3ebc11ef46"
+          }
+        },
+        {
+          "name": "Irregularity",
+          "kind": "ratio",
+          "unit": "",
+          "min": 0.19772379100322723,
+          "max": 2.9031193256378174,
+          "missing": 0,
+          "file": {
+            "path": "features/Irregularity.f32",
+            "dtype": "f32",
+            "shape": [
+              132
+            ],
+            "bytes": 528,
+            "sha256": "cd64718d63e0bc48f5bfbab553be791bb7d2d2f818b69b3abff5d5614fd69a3e"
+          }
+        },
+        {
+          "name": "Irregularity2",
+          "kind": "ratio",
+          "unit": "",
+          "min": 0.4057447016239166,
+          "max": 0.9660905599594116,
+          "missing": 0,
+          "file": {
+            "path": "features/Irregularity2.f32",
+            "dtype": "f32",
+            "shape": [
+              132
+            ],
+            "bytes": 528,
+            "sha256": "1087a40cf1f43a56050fd57ec4d9eab61a0ab5b8185de48e866a9d72094f74cb"
+          }
+        },
+        {
+          "name": "Symmetry",
+          "kind": "ratio",
+          "unit": "",
+          "min": 0.2929422855377197,
+          "max": 0.946584165096283,
+          "missing": 0,
+          "file": {
+            "path": "features/Symmetry.f32",
+            "dtype": "f32",
+            "shape": [
+              132
+            ],
+            "bytes": 528,
+            "sha256": "cf8d786250ddf0222f8056a6f633203ecc89499c0943fe5109db430c1ab12824"
+          }
+        }
+      ]
+    },
+    "groups": {
+      "file": {
+        "path": "groups.json",
+        "dtype": "json",
+        "bytes": 330,
+        "sha256": "f327748755d084782fd3c1d06b2e3a20ce26c73929137e92335bd18447aa52f0"
+      }
+    },
+    "shapes": {
+      "points_per_outline": 512,
+      "chunk_size": 64,
+      "ordering": {
+        "curve": "hilbert",
+        "bits": 16,
+        "axes": [
+          0,
+          1
+        ]
+      },
+      "chunks": [
+        {
+          "id": 0,
+          "count": 64,
+          "bbox": [
+            -2.8206357689401476e-06,
+            -1.472621804274195e-06,
+            5.992294739368116e-07,
+            6.048974772665714e-07
+          ],
+          "outlines": {
+            "path": "shapes/chunk-0000.f32",
+            "dtype": "f32",
+            "shape": [
+              64,
+              512,
+              2
+            ],
+            "bytes": 262144,
+            "sha256": "975dba2825e68769280c586eb49a04f98d2cb746f4889d6043e4a7b6aa503225"
+          },
+          "index": {
+            "path": "shapes/chunk-0000.idx.u32",
+            "dtype": "u32",
+            "shape": [
+              64
+            ],
+            "bytes": 256,
+            "sha256": "d5f3b7e64f23b3313ca39a914cdb8e49d77a6faca146c170cbe9b8f1e4cb738b"
+          }
+        },
+        {
+          "id": 1,
+          "count": 64,
+          "bbox": [
+            -8.59174208533159e-07,
+            -4.2194342407886275e-07,
+            4.022938901063071e-06,
+            6.264579140091342e-07
+          ],
+          "outlines": {
+            "path": "shapes/chunk-0001.f32",
+            "dtype": "f32",
+            "shape": [
+              64,
+              512,
+              2
+            ],
+            "bytes": 262144,
+            "sha256": "257303102aef10560a78715c01cb7aaefc24530a8b6310fcbd22ee32460cd91c"
+          },
+          "index": {
+            "path": "shapes/chunk-0001.idx.u32",
+            "dtype": "u32",
+            "shape": [
+              64
+            ],
+            "bytes": 256,
+            "sha256": "2ee1533fb84ba318131f0bfbb97ace6455a57156ae575e8623a4145688aa2162"
+          }
+        },
+        {
+          "id": 2,
+          "count": 4,
+          "bbox": [
+            2.6276515222653644e-06,
+            -3.2561051202501804e-07,
+            3.0902044813459606e-06,
+            -1.3256501650683363e-07
+          ],
+          "outlines": {
+            "path": "shapes/chunk-0002.f32",
+            "dtype": "f32",
+            "shape": [
+              4,
+              512,
+              2
+            ],
+            "bytes": 16384,
+            "sha256": "6a497230f4c06aef7c811db16d357ec3917775f14b0e879801373da9c7d93360"
+          },
+          "index": {
+            "path": "shapes/chunk-0002.idx.u32",
+            "dtype": "u32",
+            "shape": [
+              4
+            ],
+            "bytes": 16,
+            "sha256": "74d151bfc8b23e84ce12a343edf7b25916f10089736c1b688bac2165066b600d"
+          }
+        }
+      ]
+    },
+    "tracks": {
+      "index": {
+        "path": "tracks/index.json",
+        "dtype": "json",
+        "bytes": 2277,
+        "sha256": "aa802824be7a546b00738e895ca04665ad7bce262bf25009e50a4f3cf96f3aa4"
+      },
+      "blocks": [
+        {
+          "path": "tracks/raw-0000.bin",
+          "dtype": "bin",
+          "bytes": 335820,
+          "sha256": "5554ed27a070a1aa76a8f7cc0a613d02e16d636dc36b00ef975beba13cbd047e"
+        }
+      ]
+    }
+  }
+}

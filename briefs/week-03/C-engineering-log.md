@@ -8,6 +8,9 @@
 | Date | Change | Who | Where recorded |
 |---|---|---|---|
 | 2026-12-22 | The C4 report is `web/converter/docs/size-report.md`, with a short measured note in architecture §2.3. A did not say which they preferred, so both are done. | C | `WEB_VIEWER_PLAN.md` §2.3 |
+| 2026-12-23 | **The F6 fixture has 132 shapes (18 whole tracks), not 200.** Every shape must be in a track record (§11 check 6), so a subset has to be whole tracks, and each Experiment 1 frame costs about 7 KB with its raw contour. The brief allowed this ("use fewer and record why"). | C | plan F6 row; `web/fixtures/README.md` |
+| 2026-12-23 | The subset is a converter option, `convert --subset-tracks FILE` (track ids), not shape indices, because of the rule above. | C | plan F6 row; README |
+| 2026-12-23 | No separate synthetic-bundle generator for F6: the edge cases are the converter's `conftest.py` folders (three format mixes), converted in CI. A's `make-test-bundle.mjs` covers the viewer side. | C | plan F6 row |
 | 2026-12-22 | The features step was changed, not only measured. Reading a whole field in one call is not possible, because each element is a separate HDF5 dataset, but a low-level read per element is 2.5-3 times faster. The output is byte-identical. | C | report §2 |
 
 ## 2026-12-22
@@ -30,3 +33,23 @@
 - **Int16:** box per chunk gives a worst error of 2.6e-5 (Exp. 1) and 3.9e-5 (Exp. 3), median 1.8e-5. A box per shape gives 1.5e-5, which is the floor for 16 bits. Every shape is over the 1e-5 gate. Recommendation: Float32 for Release 1.
 - **Features:** added `MatFile.scalar_field`, with a v7.3 fast path (`h5r.dereference`, then `DatasetID.read` of a 1 × 1 `double` into a buffer, falling back to `_convert` otherwise). `MorphData.read_scalar` uses it. Experiment 1's features step went from 56.9 to 18.6 s, and Experiment 3's from 275.9 to 108.6 s. Experiment 3 now converts in 3 min 51 s in total. `diff -r` of every data folder against the earlier bundles found no difference. New test: `test_scalar_field_reads_numbers_and_empties_as_nan`, on both formats. 159 tests pass and ruff is clean.
 - **Tests run with the real data (§7.3, item 6):** the golden centre-of-mass test ran with the data present (all 159 pass, none skipped). Both full conversions were compared byte for byte, as above.
+
+## 2026-12-23
+
+### F6: fixture bundle and contract test (branch `f6-fixture`, from `c4-size-report`)
+- **Another session shares this checkout.** The reflog shows the main checkout was switched from `c4-size-report` to `master` at 21:24, `ci-docs-build` was committed, and the checkout was switched back at 22:06. That was not me; it was probably A's CI gap 2 work. My uncommitted C4 files came through it unchanged. I commit F6 in small steps because of this. The project owner may want each developer in a worktree of their own.
+- **`--subset-tracks FILE`** (`Options.subset_tracks`, `Model.subset`): keeps the listed tracks and their shapes in every layer. Shapes stay in file order. Track ids, stacks, pieces and the dropped entries stay as in the files, and `first_shape` is renumbered. The cross-file checks and the `point(i).SCORE` check still run on the whole input. Recorded in `converter.options.subset_tracks`. Unknown or empty lists are refused. Tests: a round trip of tracks 0 and 4 on all three format mixes (scores, columns, features, outlines and raw contours), both refusals, and the CLI with comments in the id file.
+- **Fixture:** `web/fixtures/exp1-subset/`, 18 tracks and 132 shapes, from both groups (74 and 58 shapes), 12 stacks, 3 chunks at `--chunk-size 64`, 36 files, 914,426 bytes. The tracks are the cheapest ones, alternating between the groups, up to about 940 KB. The list, with comments, is in `exp1-subset.tracks.txt`. It passes `sse-convert check` with hashes.
+- **`tests/test_fixture.py`:** §11 with hashes, the three schemas, under 1 MB, no unlisted files, both groups present. With the real data present, it also converts Experiment 1 again with the recorded options and compares every file byte for byte (passes, about 50 s). It is skipped when the data is missing (checked with `SSE_EXPERIMENT1=/nonexistent`).
+- **Contract test (CI gap 3):** `tests/make_contract_bundles.py OUT` writes the synthetic folder in all three format mixes as bundles. `web/viewer/src/data/contract.test.ts` opens each bundle, and the fixture, with B's `folderFromFileList`: Node `File`s from `fs.openAsBlob`, with `webkitRelativePath` set. It checks:
+  - `findBundleRoot`, then V1's `parseManifest`, and the manifest, tracks-index and groups schemas (ajv);
+  - `compareWithManifest`, and that there are no files on disk the manifest does not list;
+  - every sha256, through `readFile` and `sha256Hex`;
+  - `expectedBytes` for every array;
+  - V1's `readPoints`, and every chunk index against `points.chunk` and `points.slot`;
+  - one outline read alone with `readRange`.
+
+  That is 16 tests over 4 bundles. Without `SSE_CONTRACT_BUNDLES` it checks only the fixture, so the ordinary `npm test` covers that too.
+- **Does it catch changes?** Three broken copies of a synthetic bundle all failed it: `format_version` 2 failed `parseManifest` and `readPoints`; one changed byte in `score.f64` failed the sha256 test; `points.stack` dtype `u32` failed the schema, `expectedBytes` and `readPoints`.
+- **CI:** new job `contract`: Python and Node; `pip install`; `make_contract_bundles.py "$RUNNER_TEMP/contract"`; `npm ci`; `vitest run src/data/contract.test.ts` with `SSE_CONTRACT_BUNDLES`. The Python job runs `test_fixture.py` without the real data. Not yet run on GitHub; A reviews the job.
+- **Checks run locally:** converter 175 tests (the golden and fixture-reproduction tests ran with the real data, none skipped); tools 37; ruff clean; viewer lint, typecheck and 79 unit tests; the large-file guard passes. `npm ci` needed `npm_config_cache` in the session's temporary folder.

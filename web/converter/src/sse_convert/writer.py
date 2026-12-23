@@ -1,6 +1,8 @@
 """Bundle writer (ticket C3): an analysis folder in, a format-1 bundle out.
 
 Author: Claude (Opus 5.5, ``claude-opus-5-5``), working as developer C, 2026-12-22 (ticket C3).
+Updated 2026-12-23 by Claude (Opus 5.5, ``claude-opus-5-5``) as C (ticket F6):
+``Options.subset_tracks`` writes only some whole tracks, for the fixture bundle.
 
 The format is ``web/schema/BUNDLE_FORMAT.md``. Layers are written in this order: points,
 features, groups, shapes, tracks. Then the §11 checks run (:func:`sse_convert.bundle.check_bundle`)
@@ -147,6 +149,10 @@ class Options:
     :param check_contours: check ``BigCellDataStruct`` contours against ``BigCellArray`` (C2).
     :param check_med: check ``CellShapeData_med.mat`` against ``_slim`` when it exists (C2).
     :param created: the manifest's ``created`` time; defaults to now (UTC).
+    :param subset_tracks: write only these tracks (0-based ``BigCellDataStruct`` entries, the
+        ids of ``tracks/index.json``) and their shapes, for a small bundle such as F6's
+        fixture; ``None`` writes everything. Recorded in ``converter.options``. Added
+        2026-12-22 by Claude (Opus 5.5, ``claude-opus-5-5``) as C (ticket F6).
     """
 
     dataset: dict[str, Any]
@@ -157,6 +163,7 @@ class Options:
     check_contours: bool = True
     check_med: bool = True
     created: str | None = None
+    subset_tracks: list[int] | None = None
 
     def validate(self) -> None:
         """Check the options before any work starts.
@@ -226,22 +233,33 @@ def convert(folder: str | Path, out: str | Path, options: Options) -> dict[str, 
 
     t0 = time.perf_counter()
     with _Stage("model"):
-        model = build_model(
+        full = build_model(
             folder, check_contours=options.check_contours, check_med=options.check_med
         )
+        if options.subset_tracks is None:
+            model, keep = full, None
+        else:
+            model, keep = full.subset(options.subset_tracks)
+            log.info(
+                "subset: %d of %d tracks, %d of %d shapes",
+                len(model.tracks),
+                len(full.tracks),
+                model.n_shapes,
+                full.n_shapes,
+            )
     files = FileWriter(tmp)
     manifest_layers: dict[str, Any] = {}
     counts: dict[str, int] = {"shapes": model.n_shapes}
 
     with _Stage("points"):
-        score, points = _write_points(folder, model, files)
+        score, points = _write_points(folder, model, files, keep)
         counts["stacks"] = int(np.unique(model.stack).size)
         manifest_layers["points"] = {"score_dims": int(score.shape[1]), "files": points}
 
     skipped_fields: list[str] = []
     if "features" in layers:
         with _Stage("features"):
-            items, skipped_fields = _write_features(folder, files)
+            items, skipped_fields = _write_features(folder, files, keep)
             manifest_layers["features"] = {"items": items}
 
     if "groups" in layers and options.groups:
@@ -253,13 +271,15 @@ def convert(folder: str | Path, out: str | Path, options: Options) -> dict[str, 
 
     if "shapes" in layers:
         with _Stage("shapes"):
-            manifest_layers["shapes"] = _write_shapes(folder, score, options.chunk_size, files)
+            manifest_layers["shapes"] = _write_shapes(
+                folder, score, options.chunk_size, files, keep
+            )
             points["chunk"], points["slot"] = manifest_layers["shapes"].pop("_columns")
             counts["chunks"] = len(manifest_layers["shapes"]["chunks"])
 
     if "tracks" in layers:
         with _Stage("tracks"):
-            manifest_layers["tracks"] = _write_tracks(folder, model, files)
+            manifest_layers["tracks"] = _write_tracks(folder, full, model, files)
             points["track"] = files.array("points/track.u32", model.track, "u32", "track id")
             points["frame"] = files.array("points/frame.u16", model.frame, "u16", "frame")
             counts["tracks"] = len(model.tracks)
@@ -386,6 +406,8 @@ def _recorded_options(options: Options, layers: set[str]) -> dict[str, Any]:
     }
     if options.groups:
         recorded["groups"] = {g.name: _ranges(g.stacks) for g in options.groups}
+    if options.subset_tracks is not None:
+        recorded["subset_tracks"] = sorted(set(options.subset_tracks))
     return recorded
 
 
@@ -423,21 +445,24 @@ def _source_files(folder: Path, options: Options) -> list[dict[str, Any]]:
 
 
 def _write_points(
-    folder: Path, model: Model, files: FileWriter
+    folder: Path, model: Model, files: FileWriter, keep: np.ndarray | None = None
 ) -> tuple[np.ndarray, dict[str, Any]]:
     """Write ``score``, ``stack`` and ``piece`` (§5).
 
     ``track`` and ``frame`` belong to the tracks layer, and ``chunk`` and ``slot`` to the shapes
     layer (§4.2), so they are written there.
 
+    :param keep: for a subset, which of the file's shapes to write (``model`` is already the
+        subset); ``None`` for all. The score checks run on every shape either way.
     :returns: the score table (N x D float64) and the points file references.
     :raises ConvertError: if a score is not finite, or ``point(i).SCORE`` differs from
         ``set.SCORE``.
     """
     with ShapeData(folder / SHAPE_FILE) as sd:
         score = sd.score()
-        if score.shape[0] != model.n_shapes:
-            raise ConvertError(f"set.SCORE has {score.shape[0]} rows, not {model.n_shapes}")
+        n_file = model.n_shapes if keep is None else keep.size
+        if score.shape[0] != n_file:
+            raise ConvertError(f"set.SCORE has {score.shape[0]} rows, not {n_file}")
         bad = ~np.isfinite(score)
         if bad.any():
             rows = np.flatnonzero(bad.any(axis=1))
@@ -445,7 +470,9 @@ def _write_points(
         for i, point_score in enumerate(sd.iter_point_scores()):
             if not np.array_equal(point_score, score[i]):
                 raise ConvertError(f"point({i + 1}).SCORE differs from set.SCORE row {i + 1}")
-    log.info("point(i).SCORE equals set.SCORE for all %d shapes", model.n_shapes)
+    log.info("point(i).SCORE equals set.SCORE for all %d shapes", n_file)
+    if keep is not None:
+        score = score[keep]
     refs = {
         "score": files.array("points/score.f64", score, "f64", "score"),
         "stack": files.array("points/stack.u16", model.stack, "u16", "stack labels"),
@@ -454,7 +481,9 @@ def _write_points(
     return score, refs
 
 
-def _write_features(folder: Path, files: FileWriter) -> tuple[list[dict[str, Any]], list[str]]:
+def _write_features(
+    folder: Path, files: FileWriter, keep: np.ndarray | None = None
+) -> tuple[list[dict[str, Any]], list[str]]:
     """Write one Float32 file per known scalar ``Morphframe`` feature (§8).
 
     Features are listed in the file's field order. Fields that are neither known features nor
@@ -462,6 +491,7 @@ def _write_features(folder: Path, files: FileWriter) -> tuple[list[dict[str, Any
     logged by name and returned, so the manifest can list it (A, 2026-12-22: nothing may
     disappear silently).
 
+    :param keep: for a subset, which shapes to write; ``None`` for all.
     :returns: the ``features.items`` list, and the names of the fields left out.
     :raises ConvertError: if a feature holds an infinite value.
     """
@@ -476,6 +506,8 @@ def _write_features(folder: Path, files: FileWriter) -> tuple[list[dict[str, Any
                 continue
             kind, unit, period = FEATURE_KINDS[name]
             values = md.read_scalar(name).astype(np.float32)
+            if keep is not None:
+                values = values[keep]
             if np.isinf(values).any():
                 raise ConvertError(f"feature {name}: infinite values")
             finite = values[~np.isnan(values)]
@@ -494,9 +526,17 @@ def _write_features(folder: Path, files: FileWriter) -> tuple[list[dict[str, Any
 
 
 def _write_shapes(
-    folder: Path, score: np.ndarray, chunk_size: int, files: FileWriter, bits: int = 16
+    folder: Path,
+    score: np.ndarray,
+    chunk_size: int,
+    files: FileWriter,
+    keep: np.ndarray | None = None,
+    bits: int = 16,
 ) -> dict[str, Any]:
     """Write the outline chunks in Hilbert order (§6), plus ``points.chunk`` and ``points.slot``.
+
+    :param score: the scores of the shapes written (the subset's, for a subset).
+    :param keep: for a subset, which of the file's shapes to write; ``None`` for all.
 
     :returns: the ``shapes`` layer, with an extra ``_columns`` key holding the two point
         column references (the caller moves them into ``points``).
@@ -512,7 +552,10 @@ def _write_shapes(
         )
     outlines = np.empty((n, OUTLINE_POINTS, 2), dtype=np.float32)
     with ShapeData(folder / SHAPE_FILE) as sd:
-        for i, outline in enumerate(sd.iter_outlines()):
+        kept = sd.iter_outlines()
+        if keep is not None:
+            kept = (o for o, k in zip(kept, keep, strict=True) if k)
+        for i, outline in enumerate(kept):
             outlines[i, :, 0] = outline.real
             outlines[i, :, 1] = outline.imag
     order = hilbert_order(score, (0, 1), bits)
@@ -566,9 +609,11 @@ def _contour(curve: np.ndarray, shape: int) -> np.ndarray:
     return curve.astype("<i2")
 
 
-def _write_tracks(folder: Path, model: Model, files: FileWriter) -> dict[str, Any]:
+def _write_tracks(folder: Path, full: Model, model: Model, files: FileWriter) -> dict[str, Any]:
     """Write ``tracks/index.json`` and the raw blocks (§7), with centres of mass.
 
+    :param full: the model of the whole folder, whose tracks the contours are read through.
+    :param model: the tracks to write: ``full`` itself, or a subset of it.
     :returns: the ``tracks`` layer.
     :raises ConvertError: if a track has 65,536 frames or more, or a contour cannot be stored.
     """
@@ -585,10 +630,18 @@ def _write_tracks(folder: Path, model: Model, files: FileWriter) -> dict[str, An
 
     with CellArrayData(folder / CELL_ARRAY_FILE) as ca:
         contours_iter = ca.iter_contours()
-        for t in model.tracks:
+        wanted = {t.id: t for t in model.tracks}
+        for source in full.tracks:
+            if source.id not in wanted:
+                for _ in range(source.n_frames):
+                    next(contours_iter)
+                continue
+            t = wanted[source.id]
             if t.n_frames >= U16_LIMIT:
                 raise ConvertError(f"track {t.id} has {t.n_frames} frames (limit 65,535)")
-            contours = [_contour(next(contours_iter), t.first_shape + f) for f in range(t.n_frames)]
+            contours = [
+                _contour(next(contours_iter), source.first_shape + f) for f in range(t.n_frames)
+            ]
             centres, pixels = track_centres([c.astype(np.int64) for c in contours])
             empty_masks += int((pixels == 0).sum())
             point_counts = np.array([c.shape[0] for c in contours], dtype="<u2")
