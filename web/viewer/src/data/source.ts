@@ -24,6 +24,12 @@ export { FileNotFoundError, FolderReadError };
  * bundle cannot be listed. Errors are the same for every source: {@link FileNotFoundError} when
  * there is no file at a path, {@link FolderReadError} when it exists but cannot be read, and
  * `RangeError` for a range outside the file.
+ *
+ * A source measures each file once (when the bundle is opened, or at the first call that needs
+ * its size) and keeps that size: a range is checked against it, and a file that is shorter than
+ * that when it is read gives {@link FolderReadError}, because the file changed under the viewer,
+ * not because the caller asked for the wrong bytes. *Added 2026-12-23 by Claude (Opus 5.5,
+ * `claude-opus-5-5`) as B, from finding 1 of the E1 review.*
  */
 export interface DataSource {
   /** What to call the bundle in messages: the folder's name, or the URL in Phase 2b. */
@@ -91,12 +97,26 @@ export class LocalDirSource implements DataSource {
     return Promise.resolve(size);
   }
 
-  readFile(path: string, signal?: AbortSignal): Promise<ArrayBuffer> {
-    return this.folder.readFile(path, signal);
+  // Both reads go through readRange with the listed size, so a file that changed after the folder
+  // was opened is reported the same way by every source (finding 1 of the E1 review).
+  async readFile(path: string, signal?: AbortSignal): Promise<ArrayBuffer> {
+    return this.readRange(path, 0, await this.size(path, signal), signal);
   }
 
-  readRange(path: string, start: number, end: number, signal?: AbortSignal): Promise<ArrayBuffer> {
-    return this.folder.readRange(path, start, end, signal);
+  async readRange(path: string, start: number, end: number, signal?: AbortSignal): Promise<ArrayBuffer> {
+    const listed = await this.size(path, signal);
+    if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || start > end || end > listed) {
+      throw new RangeError(`Range [${start}, ${end}) is outside "${path}" (${listed} bytes)`);
+    }
+    try {
+      return await this.folder.readRange(path, start, end, signal);
+    } catch (error) {
+      // The range fits the listed size, so the file got shorter after the folder was opened. (A file
+      // the browser took a snapshot of becomes unreadable instead: LocalFolder reports that as
+      // FolderReadError itself.)
+      if (error instanceof RangeError) throw new FolderReadError(path, new Error('the file is shorter than when the folder was opened'));
+      throw error;
+    }
   }
 }
 
