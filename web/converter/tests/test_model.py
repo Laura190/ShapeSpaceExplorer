@@ -112,19 +112,34 @@ def test_contour_mismatch_is_an_error(tmp_path):
     build_model(tmp_path, check_contours=False)  # the mapping itself does not need them
 
 
+def test_parse_ranges_up_to_uint16():
+    assert parse_ranges("0,65535") == [0, 65535]
+    with pytest.raises(ValueError, match="stacks go up to 65,535"):
+        parse_ranges("65530-65536")
+
+
 def test_cli_model(tmp_path, capsys):
     build(tmp_path, "5", "7.3")
     out = tmp_path / "model.json"
     assert (
         main(
-            ["model", str(tmp_path), "--experiment1-groups", "--group", "two=2", "--json", str(out)]
+            [
+                "model",
+                str(tmp_path),
+                "--group",
+                "two=2",
+                "--group",
+                "late=46-88",
+                "--json",
+                str(out),
+            ]
         )
         == 0
     )
     text = capsys.readouterr().out
     assert "dropped 2 empty entries of 5" in text and "FAIL" not in text
     data = json.loads(out.read_text())
-    assert data["group counts"] == {"two": 4, "siKif1C": 7, "siControl": 2}
+    assert data["group counts"] == {"two": 4, "late": 2}
     assert data["dropped"] == [{"entry": 2, "stack": None}, {"entry": 4, "stack": 3}]
 
 

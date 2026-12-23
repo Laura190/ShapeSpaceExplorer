@@ -92,6 +92,12 @@ class Group:
         return cls(name, parse_ranges(ranges))
 
 
+#: Stack labels are stored as UInt16 (BUNDLE_FORMAT §5), so a group's stacks are 0 to 65,535, for
+#: ``--group`` and ``--groups-mat`` alike (added 2026-12-23 by Claude, Opus 5.5, as C, A's review
+#: of #71: before, only the end-of-run check caught larger ones).
+STACK_MAX = 65_535
+
+
 def parse_ranges(text: str) -> list[int]:
     """``"1-45,50"`` -> ``[1, ..., 45, 50]`` (sorted, without duplicates)."""
     out: set[int] = set()
@@ -102,6 +108,8 @@ def parse_ranges(text: str) -> list[int]:
         lo, hi = int(m[1]), int(m[2] or m[1])
         if hi < lo:
             raise ValueError(f"stack range {part!r}: end before start")
+        if hi > STACK_MAX:
+            raise ValueError(f"stack range {part!r}: stacks go up to {STACK_MAX:,}")
         out.update(range(lo, hi + 1))
     if not out:
         raise ValueError(f"no stacks in {text!r}")

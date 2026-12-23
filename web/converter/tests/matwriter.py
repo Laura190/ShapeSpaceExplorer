@@ -134,7 +134,8 @@ class _V73Writer:
                 refs = np.array([[self.ref_to(item)] for item in items], dtype=h5py.ref_dtype)
                 g.create_dataset(field, data=refs)  # MATLAB 1 x n appears as (n, 1)
         elif isinstance(value, str):
-            codes = np.array([[ord(c) for c in value]], dtype=np.uint16)  # MATLAB 1 x n
+            # MATLAB 1 x n, in UTF-16 code units (a character outside the BMP takes two)
+            codes = np.frombuffer(value.encode("utf-16-le"), dtype="<u2").astype(np.uint16)[None, :]
             if codes.size == 0:
                 ds = parent.create_dataset(name, data=np.array([0, 0], dtype=np.uint64))
                 ds.attrs["MATLAB_empty"] = np.uint8(1)
