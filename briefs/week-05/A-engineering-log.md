@@ -24,3 +24,27 @@
   - The client sent no other browser results, so Edge and Safari wait for R4.
   - The oxlint move is done **this week, after E5**, so B isn't waiting on E5's many-accumulator function. #56 closes after it. Written into plan §9.1 (week-5 row and a dated note), the F2 row, and the brief (day-1 item 6, and the end-of-week list).
 - **Tooling note:** `gh` keeps its token in the keyring now, which the sandbox can't reach, so `gh` runs outside the sandbox.
+
+## 2026-12-23, E5: many sets in one pass, and the slot-read cap
+
+Branch `e5-many` (`e12281b`), from `master` `ff1792d`. Worktree `.claude/worktrees/a-week5-e5`.
+
+- **`streamShapeMeans(pool, source, layout, sets, options)`** in `stream-mean.ts`, where each set is `{ reference, indices }`.
+  - `planSetChunks` groups all the sets by chunk. Each chunk is read once, by X0 decision 3's rule applied to the union of the sets' slots, and goes to one `shapemean-chunk` job. The job sums each set with shapes in that chunk against the set's own reference.
+  - Each set's sums are merged in chunk order, so every result is **bit-identical** to `streamShapeMean` on that set alone. That's tested across pool sizes and windows, on the CI fixture (three sets), and on Experiment 1 (all five golden sets).
+  - Sets can share one reference object, which is then converted once and sent once per job.
+  - `streamShapeMean` is now the one-set case. `StreamResult.chunks` is per set; `bytesRead` is the whole call's.
+  - **Experiment 1, the five golden sets in one pass:** 30.6 MiB read, against 90.9 MiB one set at a time. That's 782 ms with in-process workers in Node, which is only a rough guide.
+- **The worker task** keeps its name `shapemean-chunk`, so code that registers it by name keeps working. Its payload is now `{ bytes, references, groups }`, and it returns one state per group.
+  - The engine's task table moved to `src/engine/engine-tasks.ts` (`ENGINE_TASKS`), and `engine.worker.ts` only serves it. In-process workers (tests, and B's Node harness) serve the same table, so they can't drift from the real worker.
+- **Slot reads:** runs of neighbouring slots are read as one range, and at most `slotReads` reads per chunk are in flight (default `SLOT_READS = 8`; it was up to 31).
+  - **Measured on Experiment 3** (37,818 shapes, 37 chunks): 600 random shapes, which is 592 runs across all 37 chunks. Node `FsSource`, warm disk cache, three repeats:
+
+    | Cap | 1 | 2 | 4 | 8 | 16 | 32 |
+    |---|---|---|---|---|---|---|
+    | ms | 44-63 | 32-36 | 29-31 | 26-32 | 25-27 | 24-26 |
+
+  - 8 is within about 15% of the best, with a quarter of the reads open at once. The browser's File System Access reads may behave differently. I'll check that with the Experiment 3 heap profile, and change the default if it does.
+- **Checks:** typecheck and lint clean; 316 tests pass with the example data; the build bundles the task table into `engine.worker` (5.0 kB).
+- **Told B** (cross-session): the function and its result fields; `ENGINE_TASKS` for B's `inProcessPool`; and, for the fixture, one merged layout of B's slicer outlines plus bam-exp1's, so my runner only sits beside `averageCases()`.
+- **Still to do for E5:** the fixed-seed sampled mode; the Experiment 3 run in real Web Workers with the heap profile. Then the PR.
