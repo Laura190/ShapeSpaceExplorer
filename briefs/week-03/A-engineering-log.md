@@ -54,6 +54,10 @@
 
 - **Repository settings (project owner, 2026-12-23), read back through the API:** Pages builds from the workflow. `master` is protected: a PR is required, all 8 CI checks are required with branches up to date, admins can't bypass, and force pushes and deletion are off. Dependabot alerts and security updates are on. Still to do: Dependabot version updates on the fork once #47 merges, and the check names when C's F6 and CI gap 1 merge. Status table in [`A-repository-settings.md`](A-repository-settings.md).
 
+- **Check names swapped early, then restored (2026-12-23, later):** the project owner switched `master`'s required checks to C's new names before #54 merged. Every PR into `master` was blocked; the API showed even the up-to-date Dependabot #55 as BLOCKED. The rule is back to the original 8, and #55 is CLEAN. The swap happens at #54's merge (`A-repository-settings.md`, status box).
+- **Dependabot works:** #47 merged at 07:33. #55 (docs gems) is green. #56 (TypeScript 6 → 7, `@types/node` 24 → 26) fails the viewer checks and is blocked, as it should be. The TypeScript 7 move is A's, later.
+- **E6 golden checks in CI:** with the project owner's agreement, #57 (`e6-golden-ci`, stacked on #44) commits a 1.1 MB Experiment 1 fixture (CC BY 4.0, with the creators named) and makes `golden.test.ts` read it everywhere.
+
 ### Problems met
 
 - **I switched the shared main checkout's branch under another session.** C's session had switched it to `c4-size-report` a minute before; `git switch master` moved C's three uncommitted converter files onto my branch. Found when they showed in `git status`, and switched back with the files intact. From now on, A works in its own worktree (`.claude/worktrees/a-week3`).

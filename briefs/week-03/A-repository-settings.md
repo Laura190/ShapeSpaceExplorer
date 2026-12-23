@@ -4,15 +4,22 @@
 - **For:** the project owner, who holds the admin rights on `Laura190/ShapeSpaceExplorer`. These are repository settings, so they can't be changed from a branch or a PR. Each takes a minute or two.
 - **Why:** H1 needs Pages to deploy from GitHub Actions (#14). The week-2 review found `master` broken by a PR merged with red CI (problem 1). CI gap 4 needs Dependabot (plan §7.3).
 
-## Status on 2026-12-23
+## Status on 2026-12-23 (last checked later that day)
 
-*Read from GitHub's API by A, 2026-12-23, after the project owner made the changes.*
+*Read from GitHub's API by A, 2026-12-23, after each of the project owner's changes.*
+
+> **Lesson from today: swap the check names at #54's merge, not before.** The rule was briefly switched to C's new names (three per-OS Python checks and the contract check). Only #54's `ci.yml` runs those, and #54 isn't on `master`, so every PR into `master` was blocked. Dependabot's up-to-date #55 went **BLOCKED**. "Update branch" couldn't help, because `master`'s own `ci.yml` still had the old names. The rule is back to the original 8, and #55 is **CLEAN** again.
+>
+> **At #54's merge:**
+> 1. Merge #52, then #53, under the current rule. Retarget each to `master` once the PR below it has merged.
+> 2. Retarget #54 to `master`. Its run reports the new names and not the old one. Swap the names in the rule now, then merge #54.
+> 3. Every other open PR then needs **Update branch** to pick up the new `ci.yml`.
 
 | Step | State | Still to do |
 |---|---|---|
 | 1. Pages from GitHub Actions | **Done.** Pages builds from the workflow; the first run on `master` (after #45 and #46 merged) succeeded; the live check passed (screenshot on #46) | Nothing |
-| 2. Protect `master` | **Done.** Classic rule on `master`: a PR is required (0 approvals); all 8 checks below are required, with branches up to date; **bypassing is not allowed** (admins included); no force pushes, no deletion | When C's F6 and CI gap 1 PRs merge: add the contract check and swap in the three renamed Python checks (step 2, item 4) |
-| 3. Dependabot | **Partly done.** Dependabot alerts and Dependabot security updates are on. Secret scanning and push protection are on too | Merge #47 (`dependabot.yml`), then turn on version updates for the fork (step 3, item 3). Check whether **Grouped security updates** is offered and on (the API doesn't show it). After the first Monday, check Dependabot's PRs (step 3, item 4) |
+| 2. Protect `master` | **Done.** Classic rule on `master`: a PR is required (0 approvals); the 8 checks in step 2 are required, with branches up to date; **bypassing is not allowed** (admins included); no force pushes, no deletion | **At #54's merge:** add the contract check and swap in the three per-OS Python checks (box above; step 2, item 4) |
+| 3. Dependabot | **Done.** Alerts and security updates are on, and so are secret scanning and push protection. #47 (`dependabot.yml`) merged at 07:33 UTC. Version updates already work: Dependabot opened #55 (`docs`, bundler) and #56 (`viewer-major`: TypeScript 6 → 7, `@types/node` 24 → 26) | Check whether **Grouped security updates** is offered and on (the API doesn't show it). #55 is green and can merge after review. **#56 fails the viewer checks** (lint/types/unit tests, chromium, webkit), so the rule rightly blocks it. It needs a code change for TypeScript 7, which is A's to do, or it should be closed until then. Don't merge it as it is |
 
 The steps below are kept as written, so they can be repeated in the upstream repository at P6.
 
@@ -36,7 +43,7 @@ GitHub renames its settings pages from time to time. If a name below doesn't mat
 
 The upstream site at `cmcb-warwick.github.io` is not affected: it is a different repository.
 
-## 2. Protect `master` (review problem 1): done 2026-12-23, except C's check names
+## 2. Protect `master` (review problem 1): done 2026-12-23; C's check names go in at #54's merge
 
 Do this **after** the CI and docs PRs have run once, so their checks appear in the list.
 
@@ -56,7 +63,7 @@ Do this **after** the CI and docs PRs have run once, so their checks appear in t
      - `Large-file guard (5 MB)`
      - `Licence report`
 
-   **Two checks are on their way from C** (F6 and CI gap 1, not merged yet). When they merge, edit the rule:
+   **Two checks are on their way from C** (F6 and CI gap 1, not merged yet). Edit the rule **at #54's merge, not before**: until then no PR into `master` can report the new names. Swap them:
    - add `Converter output read by the viewer (contract)`;
    - replace `Converter and tools (Python)` with `Converter and tools (Python, ubuntu-24.04)`, `Converter and tools (Python, windows-latest)` and `Converter and tools (Python, macos-latest)`.
 
@@ -67,7 +74,7 @@ Do this **after** the CI and docs PRs have run once, so their checks appear in t
 
 **Resolving conflicts:** with this rule a PR with a conflict can't merge until it is updated. Resolve conflicts locally, where the tests run, not in GitHub's web editor (the week-2 breakage came from the web editor).
 
-## 3. Dependabot (CI gap 4): alerts and security updates done 2026-12-23; version updates wait for #47
+## 3. Dependabot (CI gap 4): done 2026-12-23 (first PRs: #55 and #56)
 
 The `ci-dependabot` PR adds `.github/dependabot.yml`, which asks for **version updates** (one grouped PR a week per ecosystem). **Security updates** and **alerts** are settings.
 
@@ -84,4 +91,6 @@ The `ci-dependabot` PR adds `.github/dependabot.yml`, which asks for **version u
 
 Tell A, or note it in `briefs/week-03/A-engineering-log.md`.
 
-*2026-12-23:* steps 1 and 2 are done, and so are the first two items of step 3. The H1 Network screenshot is on #46, and the docs check is in the rule. What is left is in the status table at the top.
+*2026-12-23:* steps 1 and 2 are done, and so are the first two items of step 3. The H1 Network screenshot is on #46, and the docs check is in the rule.
+
+*2026-12-23, later:* Dependabot is done. The check names were swapped early and then put back, and the rule has the original 8 checks again. What is left is in the status table at the top.
