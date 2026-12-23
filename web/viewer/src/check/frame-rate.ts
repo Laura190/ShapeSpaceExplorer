@@ -71,6 +71,18 @@ export function isSoftwareRenderer(renderer: string): boolean {
 }
 
 /**
+ * Whether a renderer string is a generic name that hides the real renderer. Safari (and WebKit
+ * everywhere) reports "Apple GPU" whatever draws, including software rendering on Linux, so from
+ * it the page cannot tell hardware from software.
+ *
+ * @param renderer - The renderer string.
+ * @returns True for names that say nothing about the renderer.
+ */
+export function isGenericRenderer(renderer: string): boolean {
+  return /^apple gpu$/i.test(renderer.trim());
+}
+
+/**
  * The browser's name and version, from its user-agent string.
  *
  * @param ua - `navigator.userAgent`.
@@ -104,8 +116,8 @@ export interface WebGLInfo {
   vendor: string;
   /** Whether the strings came from `WEBGL_debug_renderer_info` (unmasked). */
   unmasked: boolean;
-  /** Whether the renderer is a software one (no graphics chip). */
-  software: boolean;
+  /** Whether the renderer is a software one (no graphics chip); null when the name hides it. */
+  software: boolean | null;
 }
 
 /**
@@ -122,7 +134,8 @@ export function webglInfo(): WebGLInfo {
   const renderer = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
   const vendor = String(gl.getParameter(ext ? ext.UNMASKED_VENDOR_WEBGL : gl.VENDOR));
   gl.getExtension('WEBGL_lose_context')?.loseContext();
-  return { version: gl2 ? 2 : 1, renderer, vendor, unmasked: ext !== null, software: isSoftwareRenderer(renderer) };
+  const software = isGenericRenderer(renderer) ? null : isSoftwareRenderer(renderer);
+  return { version: gl2 ? 2 : 1, renderer, vendor, unmasked: ext !== null, software };
 }
 
 const nextFrame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve));
@@ -173,6 +186,13 @@ export interface CheckScatterReport {
   hiddenDuringRun: boolean;
 }
 
+/** Hardware, software, or unknown when the browser gives only a generic renderer name. */
+function acceleration(webgl: WebGLInfo): string {
+  if (webgl.version === 0) return 'none';
+  if (webgl.software === null) return 'unknown (the browser gives only a generic graphics name)';
+  return webgl.software ? 'SOFTWARE (not using the graphics chip)' : 'hardware';
+}
+
 /**
  * Writes the report as plain lines, easy to read in an email and to parse back.
  *
@@ -194,7 +214,7 @@ export function formatReport(r: CheckScatterReport): string {
     `WebGL: ${r.webgl.version === 0 ? 'could not start WebGL' : `WebGL ${r.webgl.version}`}`,
     `Graphics: ${r.webgl.renderer}${r.webgl.unmasked ? '' : ' (masked by the browser)'}`,
     `Graphics vendor: ${r.webgl.vendor}`,
-    `Acceleration: ${r.webgl.version === 0 ? 'none' : r.webgl.software ? 'SOFTWARE (not using the graphics chip)' : 'hardware'}`,
+    `Acceleration: ${acceleration(r.webgl)}`,
   ];
   if (r.drawError !== null) lines.push(`Drawing error: ${r.drawError}`);
   lines.push(

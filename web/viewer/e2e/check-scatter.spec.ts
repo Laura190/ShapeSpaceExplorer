@@ -42,7 +42,7 @@ test('runs the pan test on request and reports frame rate and graphics, with no 
     await expect(box).toContainText(/Median frame rate: [\d.]+ fps/, { timeout: 10_000 });
     await expect(box).toContainText(/Slowest 5% of frames: [\d.]+ fps/);
     await expect(box).toContainText(/Time to draw: \d+ ms/);
-    await expect(box).toContainText(/Acceleration: (hardware|SOFTWARE)/);
+    await expect(box).toContainText(/Acceleration: (hardware|SOFTWARE|unknown)/);
     await expect(box).toContainText('(200 shapes)');
     await expect(start).toBeEnabled();
   }

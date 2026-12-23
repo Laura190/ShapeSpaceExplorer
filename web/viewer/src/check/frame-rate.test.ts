@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   browserFromUserAgent,
   formatReport,
+  isGenericRenderer,
   isSoftwareRenderer,
   panTarget,
   summariseFrames,
@@ -46,6 +47,14 @@ describe('isSoftwareRenderer', () => {
     ['NVIDIA GeForce GTX 980, or similar', false],
   ])('%s → %s', (renderer, software) => {
     expect(isSoftwareRenderer(renderer)).toBe(software);
+  });
+});
+
+describe('isGenericRenderer', () => {
+  it('knows Safari\'s "Apple GPU", which it reports even when rendering in software', () => {
+    expect(isGenericRenderer('Apple GPU')).toBe(true);
+    expect(isGenericRenderer('Apple M2')).toBe(false);
+    expect(isGenericRenderer('ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)')).toBe(false);
   });
 });
 
@@ -130,5 +139,13 @@ describe('formatReport', () => {
     expect(text).toContain('Acceleration: SOFTWARE');
     expect(text).toContain('(masked by the browser)');
     expect(text).toContain('Warning: the window was hidden');
+  });
+
+  it('says acceleration is unknown when the browser hides the renderer', () => {
+    const text = formatReport({
+      ...base,
+      webgl: { version: 2, renderer: 'Apple GPU', vendor: 'Apple Inc.', unmasked: true, software: null },
+    });
+    expect(text).toContain('Acceleration: unknown');
   });
 });
