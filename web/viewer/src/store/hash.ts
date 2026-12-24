@@ -1,7 +1,7 @@
 /**
  * The URL hash (ticket U1): view settings only, never data (the store design note, §3, and A's review).
  *
- * `#v=1&b=<dataset key>&tab=slicer&xs=5&ys=5&colour=group&cam=<x>,<y>,<zoom>&ax=<f1>,<f2>&trk=<stack>,<cell>,<frame>`
+ * `#v=1&b=<dataset key>&tab=slicer&xs=5&ys=5&eq=0&colour=group&cam=<x>,<y>,<zoom>&ax=<f1>,<f2>&trk=<stack>,<cell>,<frame>`
  *
  * - **Never here:** shape indices, selections, group definitions, feature values, file or folder
  *   names, or the dataset's id or title.
@@ -46,7 +46,11 @@ export interface ViewSettings {
   tab: TabId;
   colourBy: ColourBy;
   explorer: { camera: Camera | null; axes: [string, string] | null };
-  slicer: { xSlices: number; ySlices: number };
+  /**
+   * `equalAxes`: one scale for both scatter axes (MATLAB's `axes_equal`), hash `eq`. *Added 2026-12-24
+   * by Claude (Opus 5.5, claude-opus-5-5) as B (A's review of #98: a reload kept no state for it).*
+   */
+  slicer: { xSlices: number; ySlices: number; equalAxes: boolean };
   tracks: { stack: number; cell: number; frame: number } | null;
 }
 
@@ -64,7 +68,7 @@ export function defaultSettings(hasGroups: boolean): ViewSettings {
     tab: 'explorer',
     colourBy: hasGroups ? { kind: 'group' } : { kind: 'stack' },
     explorer: { camera: null, axes: null },
-    slicer: { xSlices: 5, ySlices: 5 },
+    slicer: { xSlices: 5, ySlices: 5, equalAxes: true },
     tracks: null,
   };
 }
@@ -126,6 +130,8 @@ export function readHash(hash: string, context: HashContext): ReadHash {
 
   settings.slicer.xSlices = intIn(params.get('xs'), 1, MAX_SLICES) ?? defaults.slicer.xSlices;
   settings.slicer.ySlices = intIn(params.get('ys'), 1, MAX_SLICES) ?? defaults.slicer.ySlices;
+  const eq = params.get('eq');
+  if (eq === '0' || eq === '1') settings.slicer.equalAxes = eq === '1';
 
   if (sameDataset) {
     const cam = numbers(params.get('cam'), 3);
@@ -155,6 +161,7 @@ export function writeHash(settings: ViewSettings, key: string, defaults: ViewSet
   if (colour !== defaultColour) params.set('colour', colour);
   if (settings.slicer.xSlices !== defaults.slicer.xSlices) params.set('xs', String(settings.slicer.xSlices));
   if (settings.slicer.ySlices !== defaults.slicer.ySlices) params.set('ys', String(settings.slicer.ySlices));
+  if (settings.slicer.equalAxes !== defaults.slicer.equalAxes) params.set('eq', settings.slicer.equalAxes ? '1' : '0');
   const cam = settings.explorer.camera;
   if (cam !== null) {
     // The view is 2 / zoom wide, so 3 + ⌈log10 zoom⌉ decimals put the centre within 1/2,000 of it at

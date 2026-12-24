@@ -99,3 +99,72 @@ test('slices, strips that redraw on new counts, and both CSV downloads', async (
 
   expect(errors).toEqual([]);
 });
+
+// Week 7: Equal axes kept in the URL across a reload, and the figure and histograms saved as SVG and PNG.
+// Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-24 (ticket U3, week 7).
+
+/** Clicks a button and reads the file it downloads. */
+async function downloaded(page: Page, button: string): Promise<{ name: string; bytes: Buffer }> {
+  const waiting = page.waitForEvent('download');
+  await page.getByRole('button', { name: button }).click();
+  const d = await waiting;
+  return { name: d.suggestedFilename(), bytes: await readFile(await d.path()) };
+}
+
+/** A PNG's width and height, from its IHDR chunk. */
+const pngSize = (png: Buffer): [number, number] => [png.readUInt32BE(16), png.readUInt32BE(20)];
+
+test('Equal axes is kept across a reload, and the figure and histograms save as SVG and PNG', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await openSlicer(page);
+  await stripDone(page.getByTestId('x-strip'), 5);
+
+  // Off: in the hash, and still off after a reload (the folder is opened again; the hash applies).
+  const equal = page.getByRole('checkbox', { name: 'Equal axes' });
+  await expect(equal).toBeChecked();
+  await equal.uncheck();
+  await expect(page).toHaveURL(/eq=0/);
+  await page.reload();
+  await page.getByLabel('Open bundle folder').setInputFiles(FIXTURE);
+  await expect(page.getByRole('status').first()).toContainText('132 shapes');
+  await expect(page.getByRole('checkbox', { name: 'Equal axes' })).not.toBeChecked();
+  await stripDone(page.getByTestId('x-strip'), 5);
+
+  // The figure as SVG: every point, the 4 + 4 bounds, both strips' shapes, the legend.
+  const svg = await downloaded(page, 'Save figure SVG');
+  expect(svg.name).toBe('space-slicer-5x5.svg');
+  const text = svg.bytes.toString('utf8');
+  expect(text.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')).toBe(true);
+  expect(text.match(/h2\.5v2\.5h-2\.5z/g)).toHaveLength(132);
+  expect(text.match(/<line /g)).toHaveLength(8);
+  const shown = await page.getByTestId('x-strip').locator('path').count();
+  expect(text.match(/<path d="M[^"]*Z" fill="none"/g)?.length).toBe(shown + (await page.getByTestId('y-strip').locator('path').count()));
+  expect(text).toContain('>siKif1C</text>');
+  // It is a well-formed document the browser can read.
+  // (A string, because the e2e tsconfig has no DOM types.)
+  const parsed = await page.evaluate(`new DOMParser().parseFromString(${JSON.stringify(text)}, 'image/svg+xml').getElementsByTagName('parsererror').length`);
+  expect(parsed).toBe(0);
+
+  // The figure as PNG, at twice the on-screen size.
+  const png = await downloaded(page, 'Save figure PNG');
+  expect(png.name).toBe('space-slicer-5x5.png');
+  expect(png.bytes.subarray(1, 4).toString('latin1')).toBe('PNG');
+  const box = await page.locator('.slicer-figure').boundingBox();
+  const [w, h] = pngSize(png.bytes);
+  // Cropped to the figure's extent (Equal axes is off here, so it fills the box), plus the legend row.
+  expect(w).toBeGreaterThan(0);
+  expect(w).toBeLessThanOrEqual(Math.ceil(box!.width) * 2);
+  expect(h).toBeLessThanOrEqual((Math.ceil(box!.height) + 20) * 2);
+  expect(text).not.toContain('>no group</text>'); // every fixture shape is in a group
+
+  // The histograms: 25 squares, as SVG and as PNG.
+  const hist = await downloaded(page, 'Save histograms SVG');
+  expect(hist.name).toBe('space-slicer-5x5-histograms.svg');
+  expect(hist.bytes.toString('utf8').match(/data-square="y_\d+_x_\d+"/g)).toHaveLength(25);
+  const histPng = await downloaded(page, 'Save histograms PNG');
+  expect(histPng.bytes.subarray(1, 4).toString('latin1')).toBe('PNG');
+
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
