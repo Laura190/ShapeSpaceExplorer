@@ -14,7 +14,7 @@
 | GitHub pre-release in the fork | A release page, then the zip under **Assets**. No account needed | The "Temporary" box becomes a link to the release | A converter tag scheme apart from P5's `viewer-v1.0.0`. And publishing the binaries before the licence texts are gathered and the PyInstaller licence entries are accepted (plan §3) |
 | The workflow artifact itself | A GitHub sign-in page; the artifact expires after 14 days | A sign-in step | A GitHub account for the client. Not workable |
 
-Email attachments aren't an option: the zip is about 57 MB.
+Email attachments aren't an option: the zip is about 54 MB.
 
 ## Day 4 of week 9: build and send
 
