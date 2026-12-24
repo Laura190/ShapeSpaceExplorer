@@ -46,3 +46,72 @@
   relative error **1.26e-8** (gate 1e-5), all 7,845 shapes in 1.1 s.
 - Test gotcha: a symmetric test shape (an ellipse) collapses in the display's sign step (max + min = 0,
   S24) and scales to NaN. That's MATLAB's behaviour, not a bug; the test uses an egg shape.
+
+### U3 view state and the tab
+- `slicer/strips-state.ts`: `StripsController`, the strips' view state (`idle`, `computing` with
+  progress, `done` with time taken, `error`), each tagged with its slice counts so a late result for old
+  counts is never drawn. Requests go `show(layout)` → `LatestPerFrame` → A's `coalescer`.
+  `pause()` (tab hidden) cancels and goes idle; showing the tab again restarts. Tests (fake timers): one
+  job for both strips, progress, empty slices, a 30-value slider drag (≥ 100 ms between cancels, fewer
+  than 10 jobs, last counts shown), no recompute for counts already shown, errors kept and retried.
+- `components/SlicerPanel.tsx`, laid out as MATLAB's combined figure: the x strip above (blue), the y
+  strip at the right (green, top = highest slice), the scatter between with the inner bounds (x blue,
+  y green, as `SpaceSlicer.m:79-85`), each square's count in its corner (when it fits), and the slice
+  counts by the strips. Beside it, the grid squares' group histograms (`write2Histo`). Toolbar: x and y
+  counts (slider + number, 1-50, in the hash), "Equal axes", strip status, both CSV downloads, the
+  legend when colouring by group.
+- The figure is its own SVG + 2D canvas, not the Explorer's WebGL scatter: the strips must line up
+  with the slice columns, and MATLAB's axes are fixed to the outer bounds. 7,845 points draw in a few
+  ms on the canvas.
+- `components/download.ts`: the group editor's download helper, moved out so the CSVs use it too
+  (now takes the MIME type).
+- **Departures from MATLAB, on purpose** (written into the plan's U3 row too):
+  1. *Equal axes*: an option, **on** by default, because the client's figures were made with
+     `axes_equal` on (their plot is wide and short). Off fills the box.
+  2. *Histograms*: bars scaled to the tallest share, given in the caption (MATLAB fixes 0-1, so with
+     25 squares every bar is under 17% of the axis). A grey "no group" bar is added when some shapes
+     are in no group (MATLAB's histogram leaves them out; its scatter legend has "no group"). With no
+     groups, one bar per square: its share of all shapes (`write2HistOverview`).
+  3. Points are MATLAB's orange, or the group colours (painted in order, "no group" last) when the view
+     colours by group, as `4_ShapeSlicer_combined_withGroups`.
+
+### Looking at it (built-in browser pane)
+- No Chromium on this machine and 2.1 GB of disk free, so Playwright doesn't run here (the brief: ask the
+  project owner before a download). I looked at the production build (`vite preview`) in the desktop
+  app's browser pane instead. The pane uploads single files only, so for this look I symlinked the
+  bundles into the ignored `dist/_local/` and handed them to the folder input from a debug snippet
+  (scratch only, not committed).
+- **Experiment 1, 5 × 5, in the browser's Web Workers: strips averaged in 428-470 ms** (both strips,
+  7,845 shapes, one pass). 40 × 12: 506 ms. Fixture subset at 50 × 5: 99 ms, with empty x slices shown.
+- Bugs found by looking, fixed: square counts unreadable over the points (white halo now); the y strip's
+  count labels overlapped its shapes (moved to the band's right edge); "empty" ran together in narrow
+  columns (a dash with a tooltip below 40 px).
+- Hidden pane = background page: `requestAnimationFrame` doesn't fire, so a request waits until the page
+  is shown. In a real browser that means a hidden tab computes nothing and starts when shown. That's
+  acceptable (and it's the U1 rule anyway), but it explains a "0%" in a background tab.
+
+### Picture check: our strips against the client's figure, by eye
+Client's `4_ShapeSlicer_combined_withGroups.eps` and `4_Histo_Group_square.eps` rendered with
+Ghostscript (`gs -sDEVICE=png16m -r110 -dEPSCrop`), beside a screenshot of the Slicer tab on the real
+Experiment 1 bundle at 5 × 5:
+- **Match:** all five x shapes (round → tilted blob → elongated → thin → needle, all leaning up-right)
+  and all five y shapes (top to bottom: teardrop pointing up-left, two eggs, a triangle pointing right,
+  a three-pointed shape), in the same order and orientation; the strip colours; the group colours
+  (siKif1C cyan, siControl dark blue, siControl painted over siKif1C); the bound lines (4 + 4); the plot's
+  shape with equal axes; the histogram grid's layout (y_5 at the top) and the relative bar heights
+  (y_4 x_1 siKif1C tallest, 16.6%).
+- **Differ (allowed or on purpose):** line widths, fonts and marker sizes; MATLAB has tick labels and a
+  ×10⁻⁶ axis, we have counts instead; MATLAB's legend sits inside the plot, ours in the toolbar; histogram
+  axis (see departure 2). In the Ghostscript render two of MATLAB's horizontal bound lines look bluish.
+  The code draws all y bounds in `greenCol` (`:84`), so I read that as rendering, not a difference.
+- Numerically the strips are already checked: 1.26e-8 against golden `display` (above).
+
+### Checks before handing over (branch `u3-slicer`, rebased onto `master` `1c3f946`, the briefs merge)
+- `npm test`: **412 passed, 8 skipped** (34 files). Typecheck and lint clean. `npm run build` clean.
+- `npm run validate` on Experiment 1 with golden and the client's group CSV: **36 passed, 0 failed,
+  0 skipped** (3.3 s); on the fixture: 30 passed, 6 skipped (unchanged by the `Averager` change).
+- **Not run here:** Playwright (`e2e/slicer.spec.ts`): no Chromium, and the brief asks to check with the
+  project owner before a 720 MB download. CI runs it in all three browsers. I stepped through the same
+  path by hand in the browser pane (counts, a slider, 50 slices with empty ones), but not the
+  downloads.
+- After the rebase the commit SHAs changed: A's engine is `1dc16a4` here, LatestPerFrame `d9b3e90`.
