@@ -302,7 +302,7 @@ A reviewed the draft on 2026-12-21 (comment on PR #25; `briefs/week-01/A-review-
 6. **`score` with D dimensions**, not fixed at 5, for other datasets.
 7. **Groups must not overlap.** The converter refuses overlapping groups and names the stacks; U6's editor and its import do the same (A).
 8. **`format_version` as one integer**, with additions allowed within a version (§10).
-9. **Schemas in draft-07.** The converter validates with Python's `jsonschema` (MIT), added to its development requirements in C3. The ajv in the viewer's tools is only a transitive dependency of ESLint, so nothing should rely on it. If the viewer validates manifests at run time (R3), it needs a direct dependency (ajv 8, MIT, reads draft-07) or hand-written checks; decided in V1 (A).
+9. **Schemas in draft-07.** The converter validates with Python's `jsonschema` (MIT), added to its development requirements in C3. The viewer's tools have ajv 8 as a development dependency, for tests only (*ESLint, which first brought it in, was replaced by oxlint on 2026-12-23*). If the viewer validates manifests at run time (R3), it needs a direct dependency (ajv 8, MIT, reads draft-07) or hand-written checks; decided in V1 (A).
 10. **`dtype` names** (`f64`, `u16`, …) rather than numpy-style (`<f8`). Shorter, and they match the file suffixes.
 
 ### For C3 (from A's review)

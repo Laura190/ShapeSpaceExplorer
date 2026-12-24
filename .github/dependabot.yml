@@ -34,6 +34,11 @@ updates:
         update-types: [minor, patch]
       viewer-major:
         update-types: [major]
+    ignore:
+      # @types/node follows the Node major in .nvmrc (24), not the newest; move both together.
+      # (Added 2026-12-23 by Claude, Opus 5.5, claude-opus-5-5, as A: #56 had moved it to 26.)
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     commit-message:
       prefix: viewer
 
