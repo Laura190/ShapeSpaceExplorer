@@ -19,6 +19,8 @@
  * average panel beside the scatter, and the camera in the URL hash.
  * Updated 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as A: a message is shown beside the
  * status line, with Dismiss, rather than in its place (B's finding 3 on #48).
+ * Updated 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as A (ticket R2): the status line says
+ * when the scatter's WebGL context is lost, and when the plot is redrawn after it.
  * Updated 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as A (ticket U5): colour by any
  * feature in the bundle, with its legend.
  */
@@ -64,6 +66,8 @@ const fmt = new Intl.NumberFormat('en-GB');
 export function App() {
   const drawMs = useSignal<number | null>(null);
   const drawError = useSignal<string | null>(null);
+  /** The time to redraw the plot after its WebGL context was lost (R2), once it has been. */
+  const restoredMs = useSignal<number | null>(null);
   const message = useSignal<string | null>(null);
   const recentStore = useSignal<RecentStore | null>(null);
   const recent = useSignal<RecentFolder[]>([]);
@@ -76,6 +80,7 @@ export function App() {
   const open = async (folder: LocalFolder, handle?: FileSystemDirectoryHandle): Promise<void> => {
     drawMs.value = null;
     drawError.value = null;
+    restoredMs.value = null;
     message.value = null;
     const opened = await openFolder(folder);
     const store = recentStore.value;
@@ -146,7 +151,13 @@ export function App() {
       `${manifest.dataset.title}: ${fmt.format(n)} shapes in ${fmt.format(manifest.counts.stacks)} stacks, ` +
       (manifest.counts.tracks !== undefined ? `${fmt.format(manifest.counts.tracks)} tracks, ` : '') +
       `read in ${Math.round(state.readMs)} ms` +
-      (drawError.value ? `. ${drawError.value}` : drawMs.value !== null ? `, drawn in ${Math.round(drawMs.value)} ms.` : '.');
+      (drawError.value
+        ? `. ${drawError.value}`
+        : restoredMs.value !== null
+          ? `, redrawn in ${Math.round(restoredMs.value)} ms after the graphics context was lost.`
+          : drawMs.value !== null
+            ? `, drawn in ${Math.round(drawMs.value)} ms.`
+            : '.');
   }
 
   return (
@@ -227,6 +238,10 @@ export function App() {
         <Tabs
           key={state.key + state.folder}
           onDrawn={(ms) => (drawMs.value = ms)}
+          onRestored={(ms) => {
+            drawError.value = null;
+            restoredMs.value = ms;
+          }}
           onDrawError={(m) => (drawError.value = m)}
         />
       )}
@@ -235,7 +250,7 @@ export function App() {
 }
 
 /** The tab bar and the three panels. Every panel stays mounted (U1 view rule); only the active one shows. */
-function Tabs({ onDrawn, onDrawError }: { onDrawn: (ms: number) => void; onDrawError: (message: string) => void }) {
+function Tabs({ onDrawn, onDrawError, onRestored }: { onDrawn: (ms: number) => void; onDrawError: (message: string) => void; onRestored: (ms: number) => void }) {
   const problems = tabProblems.value;
   const active = activeTab.value;
   const enabled = TABS.filter((t) => problems[t] === null);
@@ -279,7 +294,7 @@ function Tabs({ onDrawn, onDrawError }: { onDrawn: (ms: number) => void; onDrawE
         <SelectionStatus />
       </nav>
       <section id="panel-explorer" role="tabpanel" aria-labelledby="tab-explorer" class="panel" hidden={active !== 'explorer'}>
-        <ExplorerPanel onDrawn={onDrawn} onDrawError={onDrawError} />
+        <ExplorerPanel onDrawn={onDrawn} onDrawError={onDrawError} onRestored={onRestored} />
       </section>
       <section id="panel-slicer" role="tabpanel" aria-labelledby="tab-slicer" class="panel" hidden={active !== 'slicer'}>
         <SlicerPanel active={active === 'slicer'} />
@@ -323,7 +338,7 @@ export function colourFromValue(value: string): ColourBy {
 }
 
 /** The Explorer (U2): colour by stack, group or a feature (U5), the legend, the scatter linked to the shared selection (shift-drag for a lasso), and the average panel. */
-function ExplorerPanel({ onDrawn, onDrawError }: { onDrawn: (ms: number) => void; onDrawError: (message: string) => void }) {
+function ExplorerPanel({ onDrawn, onDrawError, onRestored }: { onDrawn: (ms: number) => void; onDrawError: (message: string) => void; onRestored: (ms: number) => void }) {
   const b = ready.value;
   if (b === null) return null;
   const colourBy = settings.value.colourBy;
@@ -361,6 +376,8 @@ function ExplorerPanel({ onDrawn, onDrawError }: { onDrawn: (ms: number) => void
           onSelect={(indices) => (indices.length === 0 ? clearSelection() : select(indices, 'lasso'))}
           onDrawn={onDrawn}
           onError={onDrawError}
+          onContextLost={() => onDrawError('The graphics (WebGL) context was lost; redrawing…')}
+          onRestored={onRestored}
           camera={settings.value.explorer.camera}
           onCamera={(camera) => updateSettings((s) => ({ ...s, explorer: { ...s.explorer, camera } }))}
         />

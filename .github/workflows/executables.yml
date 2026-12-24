@@ -18,8 +18,13 @@ name: Converter executables
 
 on:
   pull_request:
+    # A pull request that changes only Markdown under web/converter/ (its docs, such as
+    # week9-handover.md) builds nothing: the "!" pattern, listed after the one it narrows, takes
+    # those files out again. Added 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as C
+    # (week 7), after #114 built all three executables for one Markdown file.
     paths:
       - web/converter/**
+      - "!web/converter/**/*.md"
       - web/tools/check_licences.py
       - web/tools/licence_policy.toml
       - .github/workflows/executables.yml

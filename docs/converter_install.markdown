@@ -32,9 +32,9 @@ You receive a zip file. Pick the one for your system:
 
 | System | Zip file | Inside it | Size |
 |---|---|---|---|
-| Windows | `sse-convert-Windows-X64.zip` | `sse-convert.exe` | 57 MB |
-| macOS (Apple silicon) | `sse-convert-macOS-ARM64.zip` | `sse-convert.tar.gz`, which holds `sse-convert` | 33 MB |
-| Linux | `sse-convert-Linux-X64.zip` | `sse-convert.tar.gz`, which holds `sse-convert` | 75 MB |
+| Windows | `sse-convert-Windows-X64.zip` | `sse-convert.exe` | 54 MB |
+| macOS (Apple silicon) | `sse-convert-macOS-ARM64.zip` | `sse-convert.tar.gz`, which holds `sse-convert` | 31 MB |
+| Linux | `sse-convert-Linux-X64.zip` | `sse-convert.tar.gz`, which holds `sse-convert` | 72 MB |
 
 On an **Intel Mac** (bought before 2021; Apple menu → About This Mac shows "Intel"), the download
 doesn't run yet: use [pipx](#install-with-pipx) instead. On **Linux**, the file needs glibc 2.35
