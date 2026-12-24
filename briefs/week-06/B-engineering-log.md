@@ -155,3 +155,9 @@ Experiment 1 bundle at 5 × 5:
   project owner merges.
 - For week 7, from A: "Equal axes" is component state only, so a reload loses it. Put it in the
   settings or the hash next to `xs`/`ys`. Also the strips' SVG/PNG export, already planned.
+
+### Review of #104 (A's week-3 follow-ups, `b3dfd2c`)
+- Asked for by the owner via A. Written up in `B-reviews.md`: approve. Ran it detached: 456 unit tests
+  with the data, 30 e2e passed in WebKit. The pool cap (my file) is correct. One nit: `drop` could
+  count a spare twice if both its error events fired. Records now go on `b-week6-records` (off
+  `master`), because `u3-slicer` is merged. My log commit `22cac93` is carried over.

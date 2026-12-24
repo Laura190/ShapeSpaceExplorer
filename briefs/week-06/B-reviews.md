@@ -74,3 +74,30 @@ camera in `components/Scatter.tsx`, `data/bundle.ts` (`readTrackColumns`), `vali
   finished result is kept. Tested. (A running overlay isn't cancelled on hide; it reads through the
   cache on the main thread, not the pool, so that's fine.)
 - 4 and 5 fixed.
+
+## #104 (A's week-3 follow-ups), branch `a-week3-followups` at `b3dfd2c`
+
+Asked for by the project owner, through A. It covers my #48 findings 2 and 3, two of my #48 nits, and A's
+#43 nit on my pool, all lost with `a-week3-docs`. **Verdict: approve.** One nit (below), not blocking.
+
+### What I ran (detached in my own worktree, then back)
+- Typecheck and lint clean, build clean. `npm test` with `SSE_EXAMPLE_DATA`: 456 passed, none skipped.
+- Playwright, WebKit: 30 passed, 6 skipped, the new drop test included. Chromium and Firefox not run here.
+
+### Per item
+1. **Links out of the bundle (finding 2):** `FsSource.inside()` compares each file's realpath with the
+   bundle's realpath, and is called inside both `try` blocks, so a missing file still maps as before.
+   The root's realpath is cached as a promise, so concurrent first reads share it. The tests cover a
+   link out (refused), a link inside (followed) and a bundle opened through a link. Fine.
+2. **The drop message (finding 3):** it's now its own `role="alert"` with Dismiss, and the status line
+   keeps the loaded bundle's text. The e2e test checks both, before and after Dismiss. Fine.
+3. **`Promise.resolve`:** fair, given oxlint's `require-await`; the comment says why.
+4. **`kind`:** the note on `'http'` is what I asked for.
+5. **Pool, crashed spares capped (my file, read hardest):** `mayReplaceCrashedSpare()` keeps a sliding
+   window of replacement times. It gates only the crash handler's own refill, so the self-sustaining
+   loop is gone. A cancel's `replaceWorker` still refills the missing spares, as the module note says;
+   that's user-paced, so it's fine. The test walks two crashes in, a third refused, and the window
+   expiring, then runs a job. Correct.
+   - *Nit:* `drop` isn't idempotent. A spare that sends `onmessageerror` and then `onerror` would
+     count as two crashes against the cap and refill twice. After `terminate()` that should never
+     happen, so this is harmless. An early `if (at < 0) return;` in `drop` would make it plainly safe.
