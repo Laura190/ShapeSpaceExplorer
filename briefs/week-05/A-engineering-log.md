@@ -235,3 +235,20 @@ The project owner asked through B ("auto fix and review both"). Under the standi
 - Docs: `web/README.md`, the ajv note in `BUNDLE_FORMAT.md`, and the `vite.config.ts` comment reworded (the viewer is served; it's the data that's opened from a folder).
 - **Checks:** tsc 7 clean; lint clean, and a planted file was caught on every line, type-aware rules included; 364 unit tests pass with the data (357 + 7 skipped without); build clean; licence report, tools pytest (45) and file sizes pass.
 - **Pushed `f2-oxlint`** at the project owner's request. Auto mode's classifier blocked `gh pr create` twice, once with "Closes #56" in the body and once without. So the PR and the closing of #56 wait for the project owner.
+- **Then (2026-12-23):** the project owner approved, so I opened #90, and closed #56 with a comment pointing to it. Auto-fix is on for #90. Its CI:
+  - The Windows executables job failed its Python licence report on `argcomplete` and `colorama`. That was not #90's doing: #90 changed the licence policy, so the job ran, and the branch predated C's entries for those two (#89). I merged master in (`b7c2424`).
+  - WebKit failed twice. The first was B's lasso test, which also failed on master `4bc87fc`. B found the cause (regl-scatterplot keeps one lasso point per 10 ms) and fixed it in #92, now merged. The second was the WebKit install timing out three times. Both were rerun and passed.
+  - A macOS executables job hung for 15 minutes and was cancelled with no log; the rerun is in progress. #87's cancelled macOS job was rerun the same way.
+- #87 and #88 conflicted with master after #86. B resolved both (#88: `cli.node.ts` takes ENGINE_TASKS and `onePassAverager`, and keeps my golden cases). I checked #88's `cli.node.ts`. The project owner pushed both, and both merged.
+
+## 2026-12-24, the M2 sign-off page
+
+- Wrote `briefs/week-05/M2-sign-off.md` for the client, in plain words: a summary of the Experiment 1 checks, the Experiment 3 speed and memory, what's not checked yet and when, the MATLAB version (R2024a, 24.1.0.2537033), and the ask. The appendix lists all 36 checks.
+- **Fresh run for it:** on master `9d9c723` (#86, #87, #88 and #92 merged) plus #90, the Experiment 1 bundle with `--group-csv` gives **36 passed, 0 failed, 0 skipped**, in 3.2 s. The numbers are the same as E7's run; B's one-pass Averager changes none of them.
+- **Worded honestly:**
+  - Experiment 3's memory is called "bounded", not "flat". The client's brief said flat, but the profile rises about 160 MB on the first pass and then stays bounded.
+  - The 36 checks run the engine's code in Node, not in a browser.
+  - Experiment 3 has no MATLAB averages, so it is checked for speed and memory only.
+  - The 4 GB machine and Firefox and Safari timings wait for R4.
+  - Sampled averages above an R1-chosen size are labelled approximate, and the size goes to the client in week 9.
+- **Next:** the meeting (day 4); record the outcome in the plan (§6 M2 heading, Q12) and here. Any fix goes into week 6 ahead of U2.
