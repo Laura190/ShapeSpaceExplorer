@@ -73,7 +73,7 @@ byte for byte, so the code was right and only my note was wrong. `figure.test.ts
 - Plan U3 row: marked done when this PR merges.
 
 ## Days 3-5: U4, the Cell Track Viewer (branch `b7-u4`, on top of `b7-u3-finish`)
-Stacked on the U3 branch because both add to this log file; it goes onto `master` once #110 merges.
+Stacked on the U3 branch because both add to this log file. #110 merged on 24 December as a merge commit; I rebased these commits onto `master` (no conflicts) and retargeted #112. GitHub had closed #112 when the base branch was deleted; to reopen it I briefly pushed back its old head and base, then pushed the rebased branch and deleted the base again.
 
 ### 1. The tracks reader (`src/tracks/reader.ts`)
 - `tracksLayer`, `readTrackIndex`: the index is read once, checked against the manifest's size, and
