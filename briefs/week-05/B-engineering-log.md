@@ -140,9 +140,44 @@ Built to the note and A's review above.
 - After the fixes: 348 tests pass with the example data; typecheck and lint are clean; `validate --fixture` gives 24 passed and 3 skipped.
 - **A's notes, no change made:** a feature name containing a comma would break `ax` (none of the Morphframe names has one; U2 can escape it if it offers axis choice). An FNV fallback key never matches a SHA key, which is harmless where the app always runs in a secure context.
 
+## 2026-12-23: U6 group editor and legend (stretch), branch `u6-group-editor`
+
+Stacked on `u1-app-shell` (#81), because it uses the U1 store. Not pushed.
+
+- **Colours match MATLAB, checked against the client's own figure.** `SpaceSlicer.m:106-124` colours group i with `flipud(jet(n))`, darkened by a quarter of its green, and "no group" with `[0.5 0.5 0.5]`. `src/groups/colours.ts` ports `jet` exactly, tested against `jet(4)`, `jet(8)` and the ends of `jet(64)`. The client's `4_ShapeSlicer_combined_withGroups.eps` (MATLAB R2024a, received today) draws siKif1C as `0 0.749 0.749 RC` and siControl as `0 0 1 RC`, which is `#00bfbf` and `#0000ff`; the test asserts exactly that. A group's own `colour` in groups.json overrides its palette colour. A shape in two groups shows the later group, as MATLAB paints in order (only possible in a draft; `checkGroups` refuses overlap).
+- **Editor** (`components/GroupEditor.tsx`, model in `groups/editor-model.ts`): a modal `<dialog>` listing name and stack ranges per row. Each problem is shown under its own field (`aria-invalid`, `aria-describedby`): empty or repeated name, bad range, and a stack already in an earlier group, naming that group. Rows can be added, removed and reordered, since order sets the colours. It shows live shape counts.
+  - **Apply** (this visit, origin `edited`, a new `GroupsOrigin`), **Save in this browser** (localStorage by `dataset.id`, the U6 data layer from week 4), **Forget saved groups** (back to the bundle's groups.json or the defaults; the store now keeps `bundleGroups` for this), **Export groups.json** (the converter's `--groups` format, made in the browser) and **Import groups.json** (into the editor; nothing changes until Apply or Save).
+  - Changing groups clears a group filter, because group positions change meaning.
+- **Legend** (`components/Legend.tsx`): group, colour and shape count, then "no group" when any shape is in none, as MATLAB's legend does. Deviation: an empty group is still listed (greyed, 0 shapes), so the legend and the editor always agree; MATLAB skips it.
+- **Store:** `membership`, `groupPalette` and `pointColouring` are computed, so U2 and U3 colour the same way. `setColourBy` (stack or group; the hash already carries `colour`). The Explorer gets a Colour-by control and the legend.
+- **Scatter:** a `colouring` prop recolours with `draw` on the same positions, without rebuilding the plot, so the camera and selection stay.
+- **Tests:** 10 for colours and the editor model, 3 store tests (fixture counts 74/58, colours, apply → save → reopen → forget → reopen, refusals). New `e2e/group-editor.spec.ts`: a clash shown at its field, apply, legend "no group", export checked as JSON, save survives a reload, forget, import. **Not run locally:** Chromium was deleted after U1, and downloading it again needs the owner's OK. CI will be its first run.
+- Checks: 356 unit tests pass (plus 5 that skip without the data); typecheck, lint and build clean.
+
+## 2026-12-23: PRs #87 (U6) and #88 (one-pass Averager); A's review
+
+- **Pushed** at the owner's request, both against `master` (#81 had merged): [#87](https://github.com/Laura190/ShapeSpaceExplorer/pull/87) and [#88](https://github.com/Laura190/ShapeSpaceExplorer/pull/88). CI: 11 of 12 checks pass on both (macOS still queued). `group-editor.spec.ts` passed on its first run in Chromium, Firefox and WebKit.
+- **A's review of #88:** nothing to change. A checked it merged with `master` `be21687`: 367 tests pass, and Experiment 1 gives 26 passed and 1 skipped, with the same errors.
+- **A's review of #87:** one fix commit, `ad04da0`, which A pushed at the owner's request:
+  1. `pointColouring` read `settings.value`, so any setting change (a tab, xs/ys, and with U2 the camera on every pan frame) built a new colouring and redrew every point. It now reads a `colourKind` computed signal. The store test fails without the fix.
+  2. Scatter: a colouring that changed during the first draw was dropped. There is now one `recolour()` and a `drawnColouringRef`. The aria-label names the colouring.
+  3. The export's blob URL is revoked after 10 s, not at once (Safari and older Firefox can cancel the download).
+- **A's notes, which I then did (`6de9763`):**
+  - (a) After Save then Apply, "Forget saved groups" was disabled although saved groups exist. It now follows `hasSavedGroups()`, which reads the storage.
+  - (b) Removing every group while colouring by group left a disabled option selected. `setGroups` now falls back to colouring by stack.
+  - Two store tests cover these. I also moved `pointColouring`'s doc comment back above it (the `colourKind` insert had separated them). 364 tests pass with the data; typecheck, lint and build clean.
+  - *Corrected:* that commit was made and pushed in my own worktree, one second apart, exactly as my commit-and-push command would, but that command's output said it had stopped at its first step (a `git rev-parse --short` with two names, which fails on git 2.34). The cause is unexplained; it was not A's session, whose push log shows only `ad04da0`. The content is what I tested.
+
 ## 2026-12-23: the lasso e2e test was flaky in WebKit; branch `e2e-lasso-webkit`
 
 - A found `app-shell.spec.ts` "switching tabs keeps the selection…" failing now and then in WebKit, on `master` (runs 51446399411, 51448578210): after the shift-drag the status still read "Nothing selected", through every retry.
 - **Cause, from regl-scatterplot's source:** the lasso's `extend` is throttled to one point per `lassoMinDelay` (10 ms), and moves in between are dropped. My test fired 32 `mouse.move`s back to back. When the browser dispatches them faster than 10 ms apiece, the lasso keeps one or two points and selects nothing. WebKit is the fastest to dispatch here, hence flaky, not broken.
 - **Fix:** a `lasso()` helper paces the drag: 6 steps per side, 25 ms after each, so every corner is kept. Shift is still the modifier, read from `shiftKey` on mousedown, which Playwright sets in all three browsers. The app is unchanged.
 - Not run locally (no browsers installed); CI's WebKit job is the check. A rerun is a fair test only after a few green runs, since the failure was intermittent.
+
+## 2026-12-23: one-pass Averager, branch `averager-one-pass` (from `master` after #82)
+
+- `onePassAverager` in `validate/averages.ts` averages every set in one `streamShapeMeans` call. Each reference outline is read once per index, and empty sets read nothing. It is now the CLI's default; `perSetAverager` stays as the reference it is tested against.
+- `cli.node.ts` uses `inProcessPool(ENGINE_TASKS)`, the app's own task list, and drops `AVERAGE_TASKS`, as agreed with A. That touches the lines around `averageCases`, so expect a small conflict with A's #86 there.
+- **Same bits:** a test compares both averagers on the fixture (repeats, an empty set, a shared reference): `re` and `im` are identical. The slicer cases pass with either.
+- Experiment 1 (`--bundle`) gives the same worst errors as before: x 3.3e-9, y 1.0e-8, squares 5.1e-8; 25 passed, 2 skipped without `--group-csv`, the whole run in 2.5 s. 367 unit tests pass with the data; typecheck and lint clean.

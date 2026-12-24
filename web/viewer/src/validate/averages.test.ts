@@ -22,10 +22,11 @@ import type { DataSource } from '../data/source';
 import { readOutlineLayout, type OutlineLayout } from '../data/outline-cache';
 import { ShapeMeanAccumulator } from '../engine/bam';
 import type { ComplexArray } from '../engine/complex';
-import { readOutline, SHAPEMEAN_CHUNK_TASK, shapeMeanChunk } from '../engine/stream-mean';
+import { ENGINE_TASKS } from '../engine/engine-tasks';
+import { readOutline } from '../engine/stream-mean';
 import { inProcessPool } from '../workers/in-process-worker';
 import type { WorkerPool } from '../workers/pool';
-import { AVERAGE_TOLERANCE, perSetAverager, runSlicerAverageCases, type Averager, type AverageSet } from './averages';
+import { AVERAGE_TOLERANCE, onePassAverager, perSetAverager, runSlicerAverageCases, type Averager, type AverageSet } from './averages';
 import type { CaseResult, GoldenFile, ValidationInput } from './cases';
 import { fixtureOutlines } from './cli.node';
 
@@ -38,7 +39,7 @@ const own = (bytes: Buffer): ArrayBuffer => bytes.buffer.slice(bytes.byteOffset,
 
 const pools: WorkerPool[] = [];
 const pool = (size = 1): WorkerPool => {
-  const p = inProcessPool({ [SHAPEMEAN_CHUNK_TASK]: shapeMeanChunk }, size);
+  const p = inProcessPool(ENGINE_TASKS, size);
   pools.push(p);
   return p;
 };
@@ -225,5 +226,39 @@ describe.skipIf(!haveData)('runSlicerAverageCases on the Experiment 1 bundle (SS
       if (!stored.every((byte, i) => byte === ours[i])) differing++;
     }
     expect(differing, 'outlines that differ from the bundle: rerun make_golden_fixture.py').toBe(0);
+  });
+});
+
+// Added 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5) as B, after #82 (E5's one-pass means).
+describe('onePassAverager', async () => {
+  const { source, layout, have } = await outlines();
+  const shapes = Array.from({ length: 2000 }, (_, i) => i).filter(have);
+
+  it('gives the same bits as perSetAverager, with empty sets, repeats and a shared reference', async () => {
+    const sets: AverageSet[] = [
+      { reference: shapes[0], indices: shapes.slice(0, 40) },
+      { reference: shapes[5], indices: [] },
+      { reference: shapes[0], indices: shapes.filter((_, k) => k % 3 === 0) },
+      { reference: shapes[9], indices: [shapes[7], shapes[7], shapes[2]] },
+    ];
+    const one = await onePassAverager(pool(2), source, layout)(sets);
+    const each = await perSetAverager(pool(), source, layout)(sets);
+    expect(one.map((m) => m.re.length)).toEqual(each.map((m) => m.re.length));
+    expect(one[1].re.length).toBe(0);
+    one.forEach((m, k) => {
+      expect(Array.from(m.re), `set ${k} re`).toEqual(Array.from(each[k].re));
+      expect(Array.from(m.im), `set ${k} im`).toEqual(Array.from(each[k].im));
+    });
+  });
+
+  it('passes the slicer cases as perSetAverager does', async () => {
+    const results = byName(await runSlicerAverageCases(fixture(), onePassAverager(pool(), source, layout), { available: have, missingReason: 'not in the fixture' }));
+    for (const name of ['y', 'y.display', 'squares', 'squares.display']) expect(results[`averages.slicer.${name}`].status, name).toBe('pass');
+  });
+
+  it('reads nothing for no sets, or only empty ones', async () => {
+    expect(await onePassAverager(pool(), source, layout)([])).toEqual([]);
+    const [empty] = await onePassAverager(pool(), source, layout)([{ reference: -1, indices: [] }]);
+    expect(empty.re.length).toBe(0);
   });
 });

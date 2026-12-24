@@ -23,7 +23,7 @@ import type { ComplexArray } from '../engine/complex';
 import { complexArray } from '../engine/complex';
 import { slicerDisplay } from '../engine/display';
 import { gridSquares, sliceAxis, type SliceAxis } from '../engine/slicer';
-import { readOutline, streamShapeMean, type StreamOptions } from '../engine/stream-mean';
+import { readOutline, streamShapeMean, streamShapeMeans, type StreamOptions } from '../engine/stream-mean';
 import type { WorkerPool } from '../workers/pool';
 import { relErr, type CaseResult, type GoldenComplex, type ValidationInput } from './cases';
 
@@ -51,9 +51,10 @@ export type Averager = (sets: readonly AverageSet[], signal?: AbortSignal) => Pr
  * @param source - The bundle, or anything holding the outlines `layout` points to.
  * @param layout - Where each shape's outline is.
  * @param options - Passed to each `streamShapeMean` call (window, read rule); not the signal.
+ * No `sample`: the gate is for exact means (A's review of 62c76a3).
  * @returns The averager.
  */
-export function perSetAverager(pool: WorkerPool, source: DataSource, layout: OutlineLayout, options: Omit<StreamOptions, 'signal' | 'onProgress'> = {}): Averager {
+export function perSetAverager(pool: WorkerPool, source: DataSource, layout: OutlineLayout, options: Omit<StreamOptions, 'signal' | 'onProgress' | 'sample'> = {}): Averager {
   return async (sets, signal) => {
     const means: ComplexArray[] = [];
     for (const set of sets) {
@@ -64,6 +65,34 @@ export function perSetAverager(pool: WorkerPool, source: DataSource, layout: Out
       const reference = await readOutline(source, layout, set.reference, signal);
       means.push((await streamShapeMean(pool, source, layout, reference, set.indices, { ...options, signal })).mean);
     }
+    return means;
+  };
+}
+
+/**
+ * An {@link Averager} that averages all the sets in one pass over the outlines (`streamShapeMeans`,
+ * E5): each chunk is read once for every set that needs it. Each reference outline is read once, however
+ * many sets share it; an empty set gives an empty mean and reads nothing. Gives the same bits as
+ * {@link perSetAverager} (tested). *Added 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5) as B, after
+ * #82.*
+ *
+ * @param pool - Engine workers (`ENGINE_TASKS`).
+ * @param source - The bundle, or anything holding the outlines `layout` points to.
+ * @param layout - Where each shape's outline is.
+ * @param options - Passed to `streamShapeMeans` (window, read rule); not the signal.
+ * No `sample`: the gate is for exact means (A's review of 62c76a3).
+ * @returns The averager.
+ */
+export function onePassAverager(pool: WorkerPool, source: DataSource, layout: OutlineLayout, options: Omit<StreamOptions, 'signal' | 'onProgress' | 'sample'> = {}): Averager {
+  return async (sets, signal) => {
+    const references = new Map<number, ComplexArray>();
+    const work = sets.flatMap((set, k) => (set.indices.length === 0 ? [] : [{ set, k }]));
+    for (const { set } of work) {
+      if (!references.has(set.reference)) references.set(set.reference, await readOutline(source, layout, set.reference, signal));
+    }
+    const results = work.length === 0 ? [] : await streamShapeMeans(pool, source, layout, work.map(({ set }) => ({ reference: references.get(set.reference)!, indices: set.indices })), { ...options, signal });
+    const means: ComplexArray[] = sets.map(() => complexArray([], []));
+    work.forEach(({ k }, i) => (means[k] = results[i].mean));
     return means;
   };
 }
