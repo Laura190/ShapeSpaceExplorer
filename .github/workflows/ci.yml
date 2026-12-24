@@ -72,6 +72,16 @@ jobs:
       - name: Tools tests (large-file guard, licence report)
         if: runner.os == 'Linux'
         run: pytest ../tools
+      # P1 versioning: pip and pipx reinstall only when the version changes, so a pull request
+      # that changes what users install must raise sse_convert.__version__
+      # (web/converter/docs/versioning.md). Compared with the base branch as it is now; the
+      # checkout is the merge of the two, so the difference is this pull request's change. Added by
+      # Claude (Opus 5.5, claude-opus-5-5), working as C, 2026-12-23.
+      - name: Converter version raised when the converter changed
+        if: github.event_name == 'pull_request' && runner.os == 'Linux' && matrix.python == ''
+        run: |
+          git fetch --no-tags --depth=1 origin "$GITHUB_BASE_REF"
+          python ../tools/check_converter_version.py FETCH_HEAD
       # P1 groundwork (week 4): install the converter as a user would, with pipx, into an
       # environment of its own. pip resolves pyproject.toml's dependencies there to the newest
       # releases that meet its minimums, not requirements-dev.txt's pins, as a user would get. So
@@ -130,6 +140,8 @@ jobs:
       - run: npm test
       # E7: the validation harness on the committed Experiment 1 fixture (every golden case the
       # engine runs so far). Added by Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-23.
+      # Week 5 (B): includes the slicer averages of the strips and squares whose outlines the fixture
+      # holds (64 shapes or fewer); the rest need the whole bundle and are skipped by name.
       - name: Validation harness on the golden fixture (E7)
         run: npm run validate -- --fixture ../fixtures/golden-exp1
       - run: npm run build

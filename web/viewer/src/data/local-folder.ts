@@ -187,12 +187,25 @@ export function supportsDirectoryInput(doc: Document = document): boolean {
  * @throws `Error` if the browser has no `showDirectoryPicker()`.
  */
 export async function pickFolder(win: Window = window): Promise<LocalFolder> {
+  return folderFromHandle(await pickDirectoryHandle(win));
+}
+
+/**
+ * Asks the user to choose a folder, and returns its handle (U1 keeps it, to offer the folder again).
+ *
+ * *Split out of {@link pickFolder} by Claude (Opus 5.5, claude-opus-5-5) as B, 2026-12-23 (ticket U1).*
+ *
+ * @param win - The window (tests pass a fake).
+ * @returns The chosen folder's handle.
+ * @throws `AbortError` (a `DOMException`) if the user cancels the picker.
+ * @throws `Error` if the browser has no `showDirectoryPicker()`.
+ */
+export async function pickDirectoryHandle(win: Window = window): Promise<FileSystemDirectoryHandle> {
   const picker = (win as WindowWithPicker).showDirectoryPicker;
   if (picker === undefined) {
     throw new Error('This browser has no showDirectoryPicker(); use the folder input or drag and drop');
   }
-  const handle = await picker.call(win, { mode: 'read' });
-  return folderFromHandle(handle);
+  return picker.call(win, { mode: 'read' });
 }
 
 /**

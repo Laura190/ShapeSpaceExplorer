@@ -29,7 +29,7 @@ For the M2 sign-off. The display cases today start from MATLAB's mean (`slice.me
 - **The 25 grid squares:** the same for `squares.cells[].mean`. An empty square stays `[]`.
 - **End to end:** run the display stages on **your** mean as well, and compare `display` and `normalised` with the golden values within the gate. Keep the existing strict cases on MATLAB's mean as they are: they test the display code alone.
 - Use `streamShapeMean` once per slice if A's one-pass version isn't merged yet, and switch over when it is. The results must be identical either way: a test for that is worth having.
-- Fixture mode: the fixture has only 132 shapes, so say which slices and squares it can check, and skip the rest with the reason.
+- Fixture mode: the fixture has only 132 shapes, so say which slices and squares it can check, and skip the rest with the reason. *Changed 2026-12-23 by Claude (Opus 5.5, `claude-opus-5-5`) as B:* the committed outlines (`exp1-subset`'s 132 shapes are numbered differently from Experiment 1; `bam-exp1`'s 565 shapes) covered no non-empty slice or square, so `golden-exp1/` now also holds the outlines of every strip and square of 64 shapes or fewer (135 shapes, 553 KB): CI checks y1 and 9 squares.
 - **Done when:** on `bundles/exp1` every strip and square passes, with the largest error reported. A's half (index sets, groups, FFT fields) and yours together leave nothing skipped.
 
 ### 2. U1: app shell (3 days)

@@ -9,3 +9,37 @@ header p { margin: 0; }
 /* The scatter fills the rest of the window; regl-scatterplot gets its size from this box. */
 .scatter { position: relative; flex: 1; min-height: 0; }
 .scatter canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* U1 app shell: tabs and panels. Added 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5), working as B. */
+.muted { color: #666; }
+.note { margin: 0; color: #7a4b00; }
+.recent ul { margin: 0.25rem 0 0; padding-left: 1.2rem; }
+button.link { background: none; border: none; padding: 0; color: #0b57d0; text-decoration: underline; cursor: pointer; font: inherit; }
+.tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; padding: 0 1rem; border-bottom: 1px solid #ddd; }
+.tabs [role='tablist'] { display: flex; gap: 0.25rem; }
+.tabs [role='tab'] { font: inherit; padding: 0.4rem 0.9rem; border: 1px solid transparent; border-bottom: none; background: none; cursor: pointer; }
+.tabs [role='tab'][aria-selected='true'] { border-color: #ddd; background: #fff; margin-bottom: -1px; font-weight: 600; }
+.tabs [role='tab']:disabled { color: #999; cursor: not-allowed; }
+.tab-reason { font-size: 0.9em; }
+.selection { margin-left: auto; }
+/* A panel fills the rest of the window; a hidden one takes no space (its view keeps its state). */
+.panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.panel[hidden] { display: none; }
+.placeholder { padding: 1rem; }
+
+/* U6: legend, colour-by toolbar and the group editor. Added 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5), working as B. */
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.5rem; padding: 0.4rem 1rem; }
+.legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin: 0; padding: 0; list-style: none; }
+.swatch { display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.35em; border-radius: 50%; vertical-align: -0.05em; }
+.group-editor { max-width: 52rem; width: calc(100% - 2rem); }
+.group-editor h2 { margin-top: 0; font-size: 1.1rem; }
+.group-editor table { border-collapse: collapse; width: 100%; }
+.group-editor th, .group-editor td { text-align: left; padding: 0.25rem 0.4rem; vertical-align: top; }
+.group-editor td.number { text-align: right; font-variant-numeric: tabular-nums; }
+.group-editor input[aria-invalid='true'] { border-color: #b00020; outline-color: #b00020; }
+.field-problem { font-size: 0.9em; max-width: 22rem; }
+.row-actions { white-space: nowrap; }
+.dialog-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+.button-like { display: inline-block; padding: 1px 6px; border: 1px solid #767676; border-radius: 2px; background: #efefef; cursor: pointer; }
+.button-like:focus-within { outline: 2px solid #0b57d0; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

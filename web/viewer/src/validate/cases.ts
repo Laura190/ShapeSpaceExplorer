@@ -14,10 +14,14 @@
  *   rotation is negated, and the sign step cancels it);
  * - **groups** (U6): shapes per group, "no group" and overlaps, and, when given, the client's
  *   `4_Table_Group_Histograms.csv`;
- * - **averages** (E4, A, week 5): a marked place, reported as skipped until then.
+ * - **averages** and **fft**: they need outlines, so the command line runs them after these: the
+ *   slicer strip and square means in `averages.ts` (B, week 5), and the index-set and group means and
+ *   the FFT fields in `golden-averages.ts` (A, week 5).
  *
  * @packageDocumentation
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-23 (ticket E7).
+ * Updated by Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-23 (E7, week 5): the golden
+ * means and the `fft` section in the types; the averages' skip moved to `golden-averages.ts`.
  */
 import { EXPERIMENT1_GROUPS, groupHistogramsCsv, groupMembership, squareGroupCounts, type Group } from '../data/groups';
 import { complexArray, type ComplexArray } from '../engine/complex';
@@ -82,19 +86,35 @@ export interface GoldenFile {
     y: GoldenAxis;
     squares: { counts: number[][]; cells: GoldenCell[] };
   };
-  index_sets: { sets: { name: string; n: number; indices: number[]; reference_index: number; medoid_distance_sum: number }[] };
+  index_sets: { sets: { name: string; n: number; indices: number[]; reference_index: number; medoid_distance_sum: number; mean?: GoldenComplex }[] };
   groups: {
     n_no_group: number;
     n_in_more_than_one_group: number;
-    groups: { name: string; stacks: number[]; n: number; reference_index: number }[];
+    groups: { name: string; stacks: number[]; n: number; reference_index: number; mean?: GoldenComplex }[];
   };
+  /** The BAM FFT fields of a few shapes (`golden-averages.ts`). */
+  fft?: { shapes: GoldenFftShape[]; /** False when the `.mat` file had no stored fields. */ stored_fields_in_file?: boolean };
+}
+
+/** One shape of the golden `fft` section: its outline, and MATLAB's fields, recomputed and as stored. */
+export interface GoldenFftShape {
+  /** 1-based, as every golden index. */
+  index: number;
+  coords_comp: GoldenComplex;
+  computed_sum_curve: number;
+  computed_fft_conj: GoldenComplex;
+  computed_fft_flip: GoldenComplex;
+  /** `[]` when the `.mat` file has no stored fields (`stored_fields_in_file` false). */
+  stored_sum_curve: number | [];
+  stored_fft_conj: GoldenComplex | [];
+  stored_fft_flip: GoldenComplex | [];
 }
 
 // ---------------------------------------------------------------------------------------------
 // Results
 
 /** What a case compares: a kind of check, for grouping the report. */
-export type CaseKind = 'slicer bins' | 'references' | 'display' | 'groups' | 'averages';
+export type CaseKind = 'slicer bins' | 'references' | 'display' | 'groups' | 'averages' | 'fft';
 
 /** One case's outcome. */
 export interface CaseResult {
@@ -152,7 +172,8 @@ export class DatasetMismatchError extends Error {
  * Runs every case.
  *
  * @param input - Score, stacks, the golden file, and optionally the client's group CSV.
- * @returns One result per case, in a fixed order; the E4 averages are reported as skipped.
+ * @returns One result per case, in a fixed order. The averages and FFT fields are not here (they need
+ * outlines): `averages.ts` and `golden-averages.ts`.
  * @throws {@link DatasetMismatchError} if the score has a different number of shapes from the
  * golden file.
  */
@@ -327,11 +348,6 @@ export function runGoldenCases(input: ValidationInput): CaseResult[] {
     });
   }
 
-  // ---- E4: averages. A adds these in week 5: the five index-set means, the slice and square
-  // means, and each group's mean against the golden `mean` fields, and the FFT section. Replace this
-  // skip with the cases (keep the names `averages.*`).
-  results.push(skip('averages', 'averages', 'E4 (A, week 5): index-set, slice, square and group means; FFT fields'));
-
   return results;
 }
 
@@ -388,8 +404,11 @@ function countDiffering<T>(a: readonly T[], b: readonly T[]): number {
   return n;
 }
 
-/** Largest absolute difference relative to the largest magnitude in `want`; Infinity on a length mismatch or a missing stage. */
-function relErr(got: ComplexArray | undefined, want: GoldenComplex, sign = 1): number {
+/**
+ * Largest absolute difference relative to the largest magnitude in `want`; Infinity on a length
+ * mismatch or a missing stage. Exported for `averages.ts` (week 5).
+ */
+export function relErr(got: ComplexArray | undefined, want: GoldenComplex, sign = 1): number {
   if (got === undefined || got.re.length !== want.re.length) return Infinity;
   let scale = 0;
   let err = 0;

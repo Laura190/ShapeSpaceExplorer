@@ -205,7 +205,7 @@ describe.skipIf(!haveData)('the golden fixture against the example data', () => 
   it('equals the full golden file and the Experiment 1 bundle', () => {
     const golden = JSON.parse(readFileSync(GOLDEN, 'utf8')) as Record<string, unknown>;
     const fixture = JSON.parse(gunzipSync(readFileSync(join(FIXTURE, 'golden_exp1.subset.json.gz'))).toString('utf8')) as Record<string, unknown>;
-    for (const key of ['format', 'format_version', 'slicer', 'index_sets', 'groups']) expect(fixture[key], key).toEqual(golden[key]);
+    for (const key of ['format', 'format_version', 'slicer', 'index_sets', 'groups', 'fft']) expect(fixture[key], key).toEqual(golden[key]);
 
     const manifest = JSON.parse(readFileSync(join(BUNDLE, 'manifest.json'), 'utf8')) as {
       layers: { points: { score_dims: number; files: Record<string, { path: string }> } };
