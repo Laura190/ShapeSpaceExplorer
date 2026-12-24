@@ -24,6 +24,10 @@ The limit you agreed for an average shape is that **no point may differ by more 
 
 **Why the averages are not identical to the last digit:** the app stores outlines at half the precision MATLAB uses ("single precision", agreed at the spike review). That accounts for differences of a few millionths of a percent at most, far inside your limit. Every *choice* the engine makes is identical to MATLAB's: which shape is the reference, which strip or square a shape falls into, and how many shapes each group holds.
 
+**One average beside MATLAB's.** This is the average of all 7,845 shapes of Experiment 1. In panel A, MATLAB's average is the blue line and the web viewer's is the orange dots; they lie on top of each other. Panel B shows how far apart they are at each of the outline's 512 points. The largest gap is 0.00000013% of the shape's size, about 7,700 times below the agreed limit (the dashed line).
+
+![The web viewer's average of all 7,845 Experiment 1 shapes over MATLAB's, and the difference at each point against the 0.001% limit](m2-average-vs-matlab/average-vs-matlab.svg)
+
 The full list of 36 checks is in the appendix.
 
 ## 2. Experiment 3 in the browser: fast, and memory stays bounded
