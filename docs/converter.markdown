@@ -17,7 +17,9 @@ The web viewer shows ShapeSpaceExplorer's results in a web browser. It can't rea
 folder into a **bundle**: a folder of files that the viewer opens.
 
 - **Nothing is uploaded.** The converter runs on your computer, and the viewer opens the bundle
-  from your own disk.
+  from your own disk. But if your **Documents** folder is synced to OneDrive (common on
+  Windows 11) or iCloud, a bundle written there gets uploaded by that service: write it
+  somewhere else, as the examples do (`C:\Users\you\SSE`). (*To be confirmed in week 9.*)
 - **Your `.mat` files are not changed.** The converter only reads them.
 - **Converting again is safe.** If you convert into a bundle that already exists, the old bundle
   stays until the new one is complete.
@@ -47,3 +49,6 @@ folder into a **bundle**: a folder of files that the viewer opens.
 
 *Written by Claude (Opus 5.5, `claude-opus-5-5`), working as developer C, 2026-12-24: first
 draft of the converter pages (plan ticket P3).*
+
+*Revised 2026-12-24 by Claude (Opus 5.5, `claude-opus-5-5`) as C, after A's review of the
+guide on master: OneDrive and iCloud upload a bundle written to a synced folder.*

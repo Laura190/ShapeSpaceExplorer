@@ -102,5 +102,14 @@
   So the Windows runner's extras, which failed the report in week 5, are now just uninstalled.
 - **Records:** the install page's and the outline's sizes; the licence list loses the rows for Pillow, readline and ncurses, setuptools and pluggy, and says what replaced them. P5 should list a current run again before relying on it.
 
+### A's review of the guide on master (`1ff7b1f`) — branch `c17-guide-review`
+- **A found no errors** (every quoted message, option and figure checked against the source) and sent two new Windows points, four nits and the points still open from the #99 review. All but one are done:
+  - **OneDrive** (and iCloud on macOS): the overview says a bundle in a synced Documents folder gets uploaded; the examples now write the bundle to `C:\Users\you\SSE` (`~/SSE`), and the convert page says why; the "cannot clear" row names OneDrive's syncing. To be confirmed in week 9.
+  - **Controlled folder access:** the permission-denied row no longer says "choose a folder in your Documents"; it names controlled folder access, and says the error can also mean the analysis folder can't be read. To be confirmed in week 9.
+  - **Problems page:** three more errors (`.old` not a bundle, `.tmp` not left by sse-convert, a read-only disk) and the normal "restored … from ….old" warning; the traceback example is now `KeyError`/`IndexError`, since `convert` turns a `ValueError` into one `ERROR` line (`cli.py:129`).
+  - **Install page:** unblock the zip before Extract All (and the `.exe` if extracted first); macOS `No such xattr` means not marked; on Windows an upgrade's Extract All makes a new folder; `py -m pipx` if `pipx` is not found.
+  - **Not done:** copying text in Windows Terminal versus the old console. It stays for week 9.
+- **Run as written:** the changed Linux convert command, with a scratch `HOME` in which `~/SSE` did not exist: the converter made it, 54.3 MB in 65 s, `check` ok. I produced the `.old` and `.tmp` messages too. The read-only-disk message and the restored warning are copied from the code (`cli.py:257`, `writer.py:388`), not produced.
+
 ---
 *Log written by Claude (Opus 5.5, `claude-opus-5-5`), working as C.*

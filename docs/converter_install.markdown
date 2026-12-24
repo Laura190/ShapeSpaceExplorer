@@ -43,12 +43,13 @@ or later: Ubuntu 22.04, Debian 12, Fedora 36, or newer.
 ### Windows
 
 1. Save the zip file, for example in your **Downloads** folder.
-2. In File Explorer, right-click the zip file, choose **Extract All…**, then **Extract**. A new
-   folder opens, holding `sse-convert.exe`.
-3. *Expected; to be confirmed with screenshots in week 9:* Windows marks downloaded programs.
-   To let `sse-convert.exe` run, right-click it, choose **Properties**, tick **Unblock** at the
-   bottom of the **General** tab, then click **OK**. If there is no **Unblock** box, the file is
-   not marked, and you can go on.
+2. *Expected; to be confirmed with screenshots in week 9:* Windows marks downloaded files, and
+   passes the mark on to what you extract from them. So first, in File Explorer, right-click the
+   zip file, choose **Properties**, tick **Unblock** at the bottom of the **General** tab, then
+   click **OK**. If there is no **Unblock** box, the file is not marked, and you can go on.
+3. Right-click the zip file, choose **Extract All…**, then **Extract**. A new folder opens,
+   holding `sse-convert.exe`. (If you extracted before unblocking, open **Properties** of
+   `sse-convert.exe` and tick **Unblock** there instead.)
 4. Open **PowerShell**: click Start, type `PowerShell`, and open **Windows PowerShell** (or
    **Terminal**).
 5. Go to the folder that holds `sse-convert.exe`. Type `cd` and a space, drag the folder from
@@ -96,6 +97,9 @@ converter needs a command, so always start it from PowerShell.
    xattr -d com.apple.quarantine sse-convert
    ```
 
+   If it says `No such xattr: com.apple.quarantine`, the file is not marked (for example, you
+   downloaded it with `curl`), and you can go on.
+
    Or, without it: run the next step, and when macOS says it could not verify "sse-convert",
    click **Done** (not Move to Trash). Then open **System Settings → Privacy & Security**,
    scroll down to "sse-convert was blocked", click **Open Anyway**, and confirm with your
@@ -125,8 +129,11 @@ as `~/.local/bin`, and then run it as `sse-convert` from anywhere.
 
 ### Upgrade or remove the download
 
-- **Upgrade:** download the new zip file and unpack it in the same way, replacing the old
-  `sse-convert.exe` or `sse-convert`. Then run `--version` again: it shows the new version.
+- **Upgrade:** download the new zip file and unpack it in the same way. On Windows, **Extract
+  All** makes a new folder named after the zip, so it doesn't replace the old
+  `sse-convert.exe` by itself: use the new folder, and delete the old one. On macOS and Linux,
+  unpack it in the same folder, replacing the old `sse-convert`. Then run `--version` again: it
+  shows the new version.
 - **Remove:** delete the file. The converter leaves nothing else behind.
 
 ## Install with pipx
@@ -155,6 +162,9 @@ On **Linux**, from your package manager (`sudo apt install pipx` on Ubuntu and D
 `pipx ensurepath`.
 
 Then **close the terminal and open a new one**, so that it finds the programs pipx installs.
+On Windows, if `pipx` is still not found, type `py -m pipx` wherever these pages say `pipx`: it
+works without changing `PATH`. If `sse-convert` is then not found either, `py -m pipx list` shows
+the folder it is in (*to be confirmed in week 9*).
 
 ### Install the converter
 
@@ -185,3 +195,6 @@ there is one. If a developer asks you to try a fix that has no new version yet, 
 *Written by Claude (Opus 5.5, `claude-opus-5-5`), working as developer C, 2026-12-24: first
 draft of the converter pages (plan ticket P3), from the guide outline in
 `web/converter/docs/guide-outline.md`.*
+
+*Revised 2026-12-24 by Claude (Opus 5.5, `claude-opus-5-5`) as C, after A's review of the
+guide on master: unblock the zip before extracting; `No such xattr`; upgrading on Windows; `py -m pipx`.*
