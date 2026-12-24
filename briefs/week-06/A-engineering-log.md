@@ -66,3 +66,15 @@ In `briefs/week-06/client-selections/` (README there):
 - the left half, 3,922 shapes.
 
 Each comes as a CSV, with the viewer's SVG, and its reference in `summary.json`. All three runner-up gaps are well above rounding.
+
+## 2026-12-24, B's review of U2: approved; fixes in `e05c350`
+
+B's review is in `briefs/week-06/B-reviews.md` on `u3-slicer` (`aebc032`). B ran 419 unit tests, 36 with the example data, and 28 e2e passed and 6 skipped in WebKit.
+- **Fixed:**
+  - downloads now keep their URL for 10 s, not 1 (finding 1);
+  - hiding the Explorer cancels a running average, which runs again when the tab is shown (3, with a test);
+  - the note on errors that stay (4);
+  - `e.message` in export errors (5).
+- **2a, one download helper:** whichever of U2 and U3 merges second switches its callers to `components/download.ts`.
+- **2b, not taken:** `formatRanges` lives in `data/groups.ts`, which imports the browser's folder types. `export.ts` also runs in the Node e2e project, where those types break `tsc`. The reason is in the code.
+- **After the fixes:** 420 unit tests pass, and the explorer e2e passes in WebKit. `u2-average` head: `e05c350`.
