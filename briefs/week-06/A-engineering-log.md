@@ -200,6 +200,19 @@ The project owner asked for a second review of the guide for C. Since #99, only 
 
 Follow-up 3 above (the sizes) is done by #102. The rest of follow-ups 1 to 5 stay open.
 
+## 2026-12-24, closing the week: #103 and #104 merged; C's guide fixes (#106) approved
+
+- **#104 merged:** the week-3 follow-ups, with B's fix. In it, a spare that reports two failures is counted and replaced once (`2517179`).
+- **#103 merged:** my week-6 records, with the second guide review (`a2db873`).
+- **#106, approved (head `8f879d8`):** C's fixes from both guide reviews. All of them are done except copying text in Windows Terminal, which waits for the week-9 test. CI is green, including the Jekyll build.
+  - **Checked against the source:**
+    - the four new rows match `writer.py:385/388/400` and `cli.py:257`;
+    - "the converter makes the folders above it" matches `tmp.mkdir(parents=True)` in `_prepare_tmp`.
+  - **C ran the changed Linux command** as written, with no `~/SSE` folder. The converter created the folder, and `check` passed.
+  - **Two optional nits sent to C:**
+    - with a pipx install, controlled folder access blocks that install's `python.exe`, not `sse-convert.exe`;
+    - one source line is over 100 characters.
+
 ## End of week 6: against the brief
 
 | Item | State |
@@ -207,16 +220,17 @@ Follow-up 3 above (the sizes) is done by #102. The rest of follow-ups 1 to 5 sta
 | #93 merged | done (`cbae97b`) |
 | Week-6 briefs merged on day 1 | done (#94, `1c3f946`) |
 | PyInstaller licence in plan §3 | recorded: **not accepted yet**, stays proposed, waiting for the project owner |
-| `a-week3-docs` resolved | merged into `a-week6` (#95). Its five lost follow-ups are done on `a-week3-followups` (local, not yet a PR) |
+| `a-week3-docs` resolved | merged into `a-week6` (#95). Its five lost follow-ups are merged (#104, after B's review and one fix, `2517179`) |
 | U2: medoid and average, overlay, exports, camera | merged (#96, `1cd14c3`), after B's review |
 | `average_selection.m`, `validate --selection`, three selections | merged with U2 and #95. **Never run in MATLAB here**: the client's run is the first |
-| Reviews | B's U3 (#98) approved and merged; C's U5 reference (#100) approved and merged; C's #101 approved, waiting for its macOS build; C's guide (#99) reviewed after merge, and again after #102; follow-ups above |
+| Reviews | B's U3 (#98) approved and merged; C's U5 reference (#100) approved and merged; C's #101 approved and merged; C's guide (#99) reviewed after merge, and again after #102; C's fixes (#106) approved |
 | GitHub issues for M3 | dropped (project owner, day 1) |
 | Log, deviations into the plan | this log. The plan's U2 row has the build note (#95). No other deviation from the plan this week |
 
 **Open going into week 7:**
 - **The client's three-selection check:** U2's "done when" is met only when S has run `average_selection.m` on the three selections and `validate --selection` passes.
-- **`a-week3-followups`** to push and review.
+- **#106** (C's guide fixes, approved, CI green) and **#105** (B's records) to merge.
+- **The guide's "to be confirmed" points** (Windows steps, OneDrive, controlled folder access, copying in Windows Terminal) are checked at the week-9 test.
 - **U5** (A, week 7):
   - against `web/fixtures/u5-features/`, comparing with `Math.fround`;
   - a synthetic test for missing values;
