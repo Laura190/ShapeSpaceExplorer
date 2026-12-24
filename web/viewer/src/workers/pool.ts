@@ -368,7 +368,9 @@ export class WorkerPool {
       const drop = (): void => {
         spare.terminate();
         const at = this.spareWorkers.indexOf(spare);
-        if (at >= 0) this.spareWorkers.splice(at, 1);
+        // Already dropped (a messageerror, then an error, from the same spare): count and refill once (B's review of #104).
+        if (at < 0) return;
+        this.spareWorkers.splice(at, 1);
         if (this.mayReplaceCrashedSpare()) this.refillSpares(); // does nothing until every slot's worker is ready
       };
       spare.onmessage = (event) => {

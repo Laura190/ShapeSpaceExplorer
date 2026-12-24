@@ -387,6 +387,18 @@ describe('WorkerPool spares', () => {
     expect(await pool.run({ task: 'double', payload: 3 })).toBe(6); // the pool itself still works
   });
 
+  it('counts a spare that reports two failures once, and replaces it once (B\'s review of #104)', async () => {
+    const { pool, workers } = makePool(1, 1);
+    await tick();
+    await tick(); // the worker, then the spare, say "ready"
+    expect(workers).toHaveLength(2);
+    const spare = workers[1];
+    spare.onmessageerror?.(new MessageEvent('messageerror'));
+    spare.crash('out of memory'); // its onerror, after the drop has already terminated it
+    expect(workers).toHaveLength(3); // one replacement, not two
+    expect(pool.spares).toBe(1);
+  });
+
   it('drops a spare that crashes after it is ready, and terminate() stops the spares, new ones included', async () => {
     const { pool, workers } = makePool(1, 2);
     await tick();
