@@ -95,3 +95,25 @@ B's review is in `briefs/week-06/B-reviews.md` on `u3-slicer` (`aebc032`). B ran
 - **No blocking findings.** Two notes for week 7's polish, which B already plans:
   - "Equal axes" lives only in component state, so it is lost when the page reloads. Worth putting in the settings or the hash, like the slice counts.
   - The strips have no SVG/PNG export yet, which week 7 already includes.
+
+## 2026-12-24, A's review of C's U5 reference (#100 at `49054fd`): approved
+
+- **What I read:**
+  - `scripts/u5_reference.py`;
+  - `tests/test_u5_features.py`;
+  - the fixture's README and the JSON;
+  - the plan's U5 row.
+
+  The fixture's 0-based index is the bundle row, as `BUNDLE_FORMAT.md` §shape index says. The shape order is C2's check: `CellShapeData`, `BigCellArray` and `Morphframe` share one order.
+- **What I ran with the example data:**
+  - the 5 U5 tests pass, including the two that need the Experiment 3 bundle and the `.mat` file;
+  - the script, run again on `Morphframe.mat`, rebuilds `u5-features.json` byte-identical, in 56 s;
+  - ruff check and format are clean.
+- **CI:** two macOS jobs failed ("Converter and tools" and "Executable"). The runner was never acquired: "The job was not acquired by Runner of type hosted even after multiple attempts" (GitHub's macOS arm64 capacity). This is not a problem with the code; #101's macOS "Executable" job failed the same way. Rerun the failed jobs before merging.
+- **Non-blocking nits for C:**
+  1. `test_reference_comes_from_morphframe` compares `float(element[0])` with the file's value. A scalar NaN in a future source would read as `nan`, while the file holds `null`, so the test would fail on a correct file. Map NaN to `None` the way the script does. Experiment 3 has none, so it can't happen now.
+  2. That test reads with the same h5py method as the script. So it shows the file matches the `.mat` file, but it isn't an independent reading; the bundle test is the independent one. That's fine; it could say so in its docstring.
+- **For my U5 in week 7:**
+  - compare the bundle and viewer values against `Math.fround(value)`;
+  - test the missing-value colour with synthetic data;
+  - Orientation runs from −89.998° to +89.992°, so the cyclic map's ends must meet.
