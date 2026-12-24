@@ -64,3 +64,23 @@ Two points to fix, and one note:
 1. **A Markdown-only converter PR still asks for a macOS runner.** On #114, `code` was false, but the converter path matched, so the matrix kept macOS. The job then waited in the macOS queue only to skip every step. Week 6's review problem 5 is exactly that queue. Suggestion: test the path only when `code=true`, for example by setting `os` to the two-system list whenever `code=false`.
 2. **`docs/*.markdown` counts as code.** The guide's pages end in `.markdown`, not `.md`, so a PR that changes only the guide runs everything. Week 6's review included `docs/` pages in what should skip. Suggestion: `grep -qvE '\.(md|markdown)$'`.
 3. *Note, no change needed:* the converter tests also read `web/schema/` and `web/fixtures/` (`parents[2]` in `test_writer.py`, `test_buildinfo.py`, `test_fixture.py` and `test_u5_features.py`). A PR that changes only those gets no macOS job. That's acceptable: those files are platform-neutral JSON, and Linux and Windows still run the tests.
+- Posted on #109 as a comment (#109 is merged, so it's for A's follow-up).
+
+### Review of A's U5, #113 (head `cf026b8`): no blocking points; comment on the PR
+- **It reads `features/` as BUNDLE_FORMAT §8 says.**
+  - Names come from the manifest, never hard-coded.
+  - An item is offered only with an `f32` file of shape `[counts.shapes]`, at the manifest's path.
+  - NaN means missing, and it's left out of the percentiles.
+  - `period` gives the cyclic map.
+- **The comparison is fair, and it's the same rounding.**
+  - The converter casts float64 with `astype(np.float32)` (`writer.py:706`).
+  - `Math.fround` and numpy both round to nearest, ties to even. I checked all 300 reference values in Node against numpy: **0 differ**. The tie `1 + 2⁻²⁴` goes to 1.0 in both.
+  - The JSON's doubles are Python's shortest round-trip form, so `JSON.parse` gets the same double.
+  - The test uses exact `toBe`, so a truncating converter would fail.
+  - The reference's limit (the same file read with the same library, h5py) is the one already recorded on #100.
+  - I read the code but didn't rerun A's Experiment 3 test.
+- **Small points sent to A:**
+  1. The manifest's `min` and `max` are unused, though §8 says they set the scale before the column loads. Either use them, or change §8 to "may".
+  2. The item's `missing` isn't compared with the counted NaNs.
+  3. The column is read in the machine's byte order, an assumption `outline-cache.ts` documents and `features.ts` doesn't.
+  4. I first said my fixture's wording named only four features. That was wrong: the README already says six values per shape. I corrected the comment.
