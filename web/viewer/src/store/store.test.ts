@@ -16,8 +16,16 @@ import {
   activeTab,
   bundle,
   clearSelection,
+  applyGroups,
   filters,
+  forgetSavedGroups,
+  groupPalette,
+  hasSavedGroups,
   groups,
+  membership,
+  pointColouring,
+  saveGroupsInBrowser,
+  setColourBy,
   hiddenSelected,
   openFolder,
   select,
@@ -27,6 +35,7 @@ import {
   setFilters,
   setGroups,
   setTab,
+  updateSettings,
   settings,
   tabProblems,
   viewNote,
@@ -162,5 +171,85 @@ describe('selection and filters', () => {
 
   it('rejects indices outside the bundle', () => {
     expect(() => select([132], 'list')).toThrow(RangeError);
+  });
+});
+
+// Added 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5) as B (ticket U6).
+describe('groups: apply, save, forget, and the colours', () => {
+  it('counts the fixture\'s groups, colours them as MATLAB, and colours the points by group', async () => {
+    await openFolder(await fixtureFolder(), environment());
+    expect(membership.value?.counts).toEqual([74, 58]);
+    expect(membership.value?.nNoGroup).toBe(0);
+    expect(groupPalette.value).toEqual(['#00bfbf', '#0000ff', '#808080']);
+    const colouring = pointColouring.value!;
+    const stack = bundle.value.kind === 'ready' ? bundle.value.points.stack : new Uint16Array();
+    expect(Array.from(colouring.category).every((c, i) => c === (stack[i] <= 45 ? 0 : 1))).toBe(true);
+    setColourBy({ kind: 'stack' });
+    expect(pointColouring.value).toBeNull();
+  });
+
+  // Added 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5) as A, review of #87: a new object makes the
+  // scatter redraw every point, so it must not change when another setting does (U2 writes the camera
+  // to the settings while panning).
+  it('keeps the same point colouring when an unrelated setting changes', async () => {
+    await openFolder(await fixtureFolder(), environment());
+    const before = pointColouring.value;
+    expect(before).not.toBeNull();
+    setTab('slicer');
+    updateSettings((s) => ({ ...s, slicer: { xSlices: 7, ySlices: 3 } }));
+    expect(pointColouring.value).toBe(before);
+    applyGroups([{ name: 'early', stacks: [1, 2, 3] }]);
+    expect(pointColouring.value).not.toBe(before); // new groups do recolour
+  });
+
+  it('applies for the visit, saves for the dataset, and forgets back to the bundle\'s groups', async () => {
+    const env = environment();
+    await openFolder(await fixtureFolder(), env);
+    const one = [{ name: 'early', stacks: [1, 2, 3, 4, 5] }];
+    applyGroups(one);
+    expect(groups.value).toEqual({ groups: one, origin: 'edited', problem: null });
+    expect(membership.value?.nNoGroup).toBeGreaterThan(0);
+
+    saveGroupsInBrowser(one);
+    expect(groups.value.origin).toBe('saved');
+    // Reopened with the same storage: the saved groups come back.
+    await openFolder(await fixtureFolder(), env);
+    expect(groups.value).toEqual({ groups: one, origin: 'saved', problem: null });
+
+    forgetSavedGroups();
+    expect(groups.value.origin).toBe('bundle');
+    expect(groups.value.groups.map((g) => g.name)).toEqual(['siKif1C', 'siControl']);
+    await openFolder(await fixtureFolder(), env);
+    expect(groups.value.origin).toBe('bundle');
+  });
+
+  it('refuses to save groups that fail the checks, or where storage is blocked', async () => {
+    const env = environment();
+    await openFolder(await fixtureFolder(), env);
+    expect(() => saveGroupsInBrowser([{ name: 'a', stacks: [1] }, { name: 'a', stacks: [2] }])).toThrow('Two groups are called');
+    await openFolder(await fixtureFolder(), { ...env, storage: null });
+    expect(() => saveGroupsInBrowser([{ name: 'a', stacks: [1] }])).toThrow('does not allow saving');
+  });
+});
+
+// Added 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5) as B (A's review of #87, notes a and b).
+describe('groups: saved entries and no groups', () => {
+  it('knows saved groups are there after Save then Apply, and not after Forget', async () => {
+    await openFolder(await fixtureFolder(), environment());
+    expect(hasSavedGroups()).toBe(false);
+    saveGroupsInBrowser([{ name: 'a', stacks: [1] }]);
+    applyGroups([{ name: 'b', stacks: [2] }]);
+    expect(groups.value.origin).toBe('edited');
+    expect(hasSavedGroups()).toBe(true);
+    forgetSavedGroups();
+    expect(hasSavedGroups()).toBe(false);
+  });
+
+  it('colours by stack when every group is removed', async () => {
+    await openFolder(await fixtureFolder(), environment());
+    expect(settings.value.colourBy.kind).toBe('group');
+    applyGroups([]);
+    expect(settings.value.colourBy.kind).toBe('stack');
+    expect(pointColouring.value).toBeNull();
   });
 });
