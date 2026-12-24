@@ -14,7 +14,11 @@ is ``DIR/sse-convert`` (``sse-convert.exe`` on Windows).
 
 Only what the converter imports is bundled: numpy, h5py and ``scipy.io``. scikit-image is a
 dependency of the package for its tests' reference values, but ``src/`` never imports it, so it
-is left out; the build fails if it is found in the analysis anyway (``--exclude-module``).
+is left out (``--exclude-module``), as well as uninstalled from CI's build environment
+(``packaging/prune_build_env.py``).
+*Updated 2026-12-24 by Claude (Opus 5.5, ``claude-opus-5-5``), working as C (week 6):* Pillow,
+``readline``, setuptools and pluggy are left out too (:data:`EXCLUDED`), so that the executables
+carry fewer licences (``docs/executable-licences.md``).
 """
 
 from __future__ import annotations
@@ -27,6 +31,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 CONVERTER = HERE.parent
 BUILD_MODULE = CONVERTER / "src" / "sse_convert" / "_build.py"
+#: Modules in the build environment that the converter never imports, left out of the executable
+#: (besides scikit-image and tkinter, above). See :func:`pyinstaller_args`.
+EXCLUDED = ("PIL", "readline", "setuptools", "pkg_resources", "_distutils_hack", "pluggy")
 
 
 def head_commit() -> str:
@@ -70,6 +77,12 @@ def pyinstaller_args(dist: Path, work: Path) -> list[str]:
         "skimage",
         "--exclude-module",
         "tkinter",
+        # Also not used, but found in the build environment, and each one is a licence to ship
+        # (docs/executable-licences.md): Pillow and its 18 native libraries (scikit-image needs
+        # it for the tests), GNU readline (GPL-3.0, through Python's readline module, on Linux),
+        # setuptools and pytest's pluggy. Added 2026-12-24 by Claude (Opus 5.5,
+        # claude-opus-5-5), working as C (week 6).
+        *(arg for module in EXCLUDED for arg in ("--exclude-module", module)),
         "--noconfirm",
         "--clean",
         "--log-level",

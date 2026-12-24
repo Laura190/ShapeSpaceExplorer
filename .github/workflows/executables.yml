@@ -4,6 +4,8 @@
 # Builds sse-convert with PyInstaller on each system, runs the built file as a user would
 # (packaging/smoke_test.py: --version, a conversion of the synthetic folder with its groups.mat,
 # check, and one user mistake), and uploads it as a workflow artifact. No releases yet (P5).
+# Before the licence report and the build, packages the executable doesn't need are uninstalled
+# (packaging/prune_build_env.py).
 # Not a required check. The licence report runs on the build environment, because everything in
 # it that the converter imports goes into the executable.
 #
@@ -59,6 +61,12 @@ jobs:
             web/converter/packaging/requirements-build.txt
       - name: Install the pinned environment and PyInstaller
         run: python -m pip install -r requirements-dev.txt -r packaging/requirements-build.txt
+      # Packages the executable doesn't need (the tests' scikit-image and Pillow, ruff, anything
+      # the runner's Python brings) are uninstalled rather than allowed to fail the licence report
+      # or reach the executable. Added by Claude (Opus 5.5, claude-opus-5-5), working as C,
+      # 2026-12-24.
+      - name: Uninstall what the executable doesn't need
+        run: python packaging/prune_build_env.py --uninstall
       - name: Licence report on the build environment
         run: python ../tools/check_licences.py python
       - name: Build
