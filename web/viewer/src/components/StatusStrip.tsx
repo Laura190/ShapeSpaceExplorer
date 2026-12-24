@@ -34,7 +34,9 @@ export function CapabilityNotice() {
   const notices = capabilityNotices(deviceCapabilities());
   if (notices.length === 0) return null;
   return (
-    <p class="note" role="note" data-testid="capability-notice">
+    // No role="note": that is the view note's (`viewNote`), which tests find by role. CI's browsers show
+    // this notice (Firefox has no WebGL there; Chromium renders in software), so the two must not clash.
+    <p class="note" data-testid="capability-notice">
       {notices.join(' ')}
     </p>
   );
