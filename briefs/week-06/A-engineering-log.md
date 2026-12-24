@@ -10,6 +10,9 @@
 | 2026-12-24 | **Release 1 has no Intel macOS executable.** The macOS executable is Apple silicon only (`macos-latest`); Intel Mac users install with pipx. C need not look for an Intel runner | Project owner, asked by A | Plan P1 row |
 | 2026-12-24 | **The PyInstaller licence entries are not accepted yet.** They stay "proposed" in `web/tools/licence_policy.toml`. Nothing needs them before P5 | Project owner, asked by A | Plan §3, "Licence check" |
 | 2026-12-24 | **No GitHub issues for M2 or M3.** The logs and PRs are the record; the offer is dropped | Project owner, asked by A | This log |
+| 2026-12-24 | **One engine per open bundle, shared by U2 and U3** (`store/engine.ts`): one worker pool, the layout, E2's cache, and one `CancelSpacing`, so cancels stay 100 ms apart across views. Closing a bundle aborts jobs before terminating the pool, so views see `AbortError` (B's request) | A, agreed with B | Plan U2 row |
+| 2026-12-24 | **The overlay is aligned to the reference**, each outline by `bam` as `shapemean` aligns it, so it sits in the average's frame. MATLAB's Explorer has no overlay; raw outlines would be in arbitrary rotations | A | Plan U2 row |
+| 2026-12-24 | **Shape numbers in the panel and the CSV are 1-based**, as in MATLAB; the CSV header says so | A | Plan U2 row |
 | 2026-12-24 | **`a-week3-docs` merged into `a-week6`** (three log commits, `0b05641`, `58ea3ed`, `129d040`). Once `a-week6` is on `master`, the `a-week3` worktree can go | A; project owner told | `briefs/week-03/` |
 
 ## 2026-12-24, day 1: records
@@ -25,3 +28,41 @@
 
   None blocks U2. I'll do them as one small A PR after U2's first merge, and record it here.
 - **Licence, Intel Macs, issues (items 2 and 4, and "Throughout"):** asked the project owner; the answers are in the table above and in the plan.
+
+## 2026-12-24, U2: the Explorer (branch `u2-average`)
+
+Worktree `.claude/worktrees/a-week6` (I switch it between `a-week6` and `u2-average`). Rebased onto `master` `1c3f946` (#94, the briefs) before anything was pushed.
+
+| Commit | What |
+|---|---|
+| `75ce0e9` | `store/engine.ts`: the shared engine (see the decisions). B cherry-picked it onto `u3-slicer`; the same patch is on both branches, so git drops the duplicate when the second one rebases |
+| `b2f9cde` | B's `LatestPerFrame` (cherry-picked, unchanged). U2 uses its `isCancel`. A selection changes once per lasso, not every frame, so U2 calls the coalescer directly |
+| `dbe3f6c` | The panel: `explorer/selection-average.ts` (medoid in a worker, then E5's exact mean; the overlay through E2's cache, capped at 1,000), `explorer/average-panel.ts` (the state machine), `explorer/export.ts` and `save.ts` (SVG, PNG, CSV), `components/AverageView.tsx`, the camera in `Scatter.tsx`, `readTrackColumns` in `bundle.ts` |
+| `8a5d203`, `9963a8f`, `1d5fc36` | The legend swatches' CSS. The #65 e2e test: the engine's worker script now loads when a bundle opens. I fixed it, then took B's text instead, so both branches have the same file |
+| `a461805` | The Experiment 1 check (`explorer/experiment1.test.ts`) |
+| `2c53e0b`, `e10202a` | The client check: `average_selection.m`, `validate --selection`, `scripts/client-selections.mjs`, the run guide |
+
+- **Tests:**
+  - **Unit:** 419 pass and 8 are skipped. Typecheck, oxlint and the build are clean.
+  - **State machine:** selection, progress, a newer selection cancels the running one and only the latest is shown, clearing, errors, a filter change that keeps the selection, the hidden tab, overlay errors, and dispose.
+  - **Playwright, WebKit only** (the project owner chose WebKit; 321 MB in `~/.cache/ms-playwright`): `e2e/explorer.spec.ts` passes all three tests (the empty hint; lasso → average → CSV round trip and SVG; the camera saved in the hash and restored from it). The app's other e2e tests: 15 passed, 1 skipped (it needs Experiment 3). Chromium and Firefox are left to CI.
+  - **Experiment 1 check** (`SSE_EXAMPLE_DATA=/home/camdu/Documents/sse_example_data`): every golden index set, `first_50` to `all` (7,845), is selected in the store and averaged through the engine. Each gives the golden reference index, and a mean within the gate (1e-5). That includes `random_500`, which the store sorts.
+  - **`validate --selection`**, on Experiment 1, with MATLAB's golden results for `stack_1` and `random_500` standing in for `average_selection.m`'s output:
+    - all cases pass (mean error 8.8e-9 and 3.0e-9);
+    - a wrong reference fails;
+    - another dataset's bundle gives exit 2.
+- **A finding: BAM aligns a shape to itself with R = 511, not 0.** `fft_flip` reverses the samples, so the zero-lag peak is at the last index. MATLAB's average of one shape is therefore the same outline started one point later. It's the same shape, drawn the same. The tests expect this, and the golden cases agree, because the E5 code follows MATLAB.
+- **Not done:**
+  - `average_selection.m` has **not been run** (no MATLAB here). It uses only the four functions `export_golden.m` already ran, which `check_copied_functions.py` checks (all identical), plus plain file reading. The client's week-7 run is its first.
+  - `check_copied_functions.py` is not in CI (it never was).
+  - **Edge case:** MATLAB's `findSelectedIdx` maps a brushed point to the **last** shape with equal `SCORE(1:2)`. With duplicate scores, MATLAB could average a different shape from the one brushed. The golden file's `explorer_lookup_matches` is true for all five sets, so Experiment 1 doesn't hit this. The viewer uses indices, not coordinates.
+- **Disk:** 2.0 GB free after the WebKit install.
+
+## Three proposed selections (for week 7)
+
+In `briefs/week-06/client-selections/` (README there):
+- a small region of 60 shapes round the medoid of all;
+- stack 46;
+- the left half, 3,922 shapes.
+
+Each comes as a CSV, with the viewer's SVG, and its reference in `summary.json`. All three runner-up gaps are well above rounding.

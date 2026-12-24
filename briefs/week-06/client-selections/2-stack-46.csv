@@ -1,0 +1,48 @@
+# ShapeSpaceExplorer viewer: selected shapes
+# dataset: sse-experiment-1, revision 1 (ShapeSpaceExplorer example data, Experiment 1 (siKif1C and siControl))
+# filters: none
+# shapes: 41 listed; 0 more selected but hidden by the filters, not listed
+# indices are 1-based, as in MATLAB: index = CellShapeData.point index; track = BigCellDataStruct entry (AbsIdx); frame = position in the track, from 1
+# MATLAB: T = readtable('this-file.csv', 'CommentStyle', '#'); idx = T.index;
+index,stack,track,frame
+5010,46,80,1
+5011,46,80,2
+5012,46,80,3
+5013,46,80,4
+5014,46,80,5
+5015,46,80,6
+5016,46,80,7
+5017,46,80,8
+5018,46,80,9
+5019,46,80,10
+5020,46,80,11
+5021,46,80,12
+5022,46,80,13
+5023,46,80,14
+5024,46,80,15
+5025,46,80,16
+5026,46,80,17
+5027,46,80,18
+5028,46,80,19
+5029,46,80,20
+5030,46,80,21
+5031,46,80,22
+5032,46,80,23
+5033,46,80,24
+5034,46,80,25
+5035,46,80,26
+5036,46,80,27
+5037,46,80,28
+5038,46,80,29
+5039,46,80,30
+5040,46,80,31
+5041,46,80,32
+5042,46,80,33
+5043,46,80,34
+5044,46,80,35
+5045,46,80,36
+5046,46,80,37
+5047,46,80,38
+5048,46,80,39
+5049,46,80,40
+5050,46,80,41
