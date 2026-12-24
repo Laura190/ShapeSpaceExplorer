@@ -1,0 +1,33 @@
+{
+  "dataset": {
+    "id": "sse-experiment-1",
+    "revision": "1",
+    "title": "ShapeSpaceExplorer example data, Experiment 1 (siKif1C and siControl)",
+    "licence": "CC-BY-4.0",
+    "source": {
+      "doi": "10.5281/zenodo.14999396",
+      "url": "https://zenodo.org/records/14999396"
+    }
+  },
+  "index_base": 1,
+  "selections": {
+    "1-small-region": {
+      "rule": "SCORE(:,1:2) within 1.35893e-7 of shape 4421 (the medoid of all shapes)",
+      "shapes": 60,
+      "viewer_reference_index": 3479,
+      "runner_up_gap": 3.188653710108008e-8
+    },
+    "2-stack-46": {
+      "rule": "stack 46",
+      "shapes": 41,
+      "viewer_reference_index": 5014,
+      "runner_up_gap": 3.232644535739517e-8
+    },
+    "3-large-region": {
+      "rule": "SCORE(:,1) < -8.8470278076425017e-8 (the median)",
+      "shapes": 3922,
+      "viewer_reference_index": 3872,
+      "runner_up_gap": 0.0000012122757211412323
+    }
+  }
+}
