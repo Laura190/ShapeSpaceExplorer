@@ -174,3 +174,10 @@ Stacked on `u1-app-shell` (#81), because it uses the U1 store. Not pushed.
 - **Cause, from regl-scatterplot's source:** the lasso's `extend` is throttled to one point per `lassoMinDelay` (10 ms), and moves in between are dropped. My test fired 32 `mouse.move`s back to back. When the browser dispatches them faster than 10 ms apiece, the lasso keeps one or two points and selects nothing. WebKit is the fastest to dispatch here, hence flaky, not broken.
 - **Fix:** a `lasso()` helper paces the drag: 6 steps per side, 25 ms after each, so every corner is kept. Shift is still the modifier, read from `shiftKey` on mousedown, which Playwright sets in all three browsers. The app is unchanged.
 - Not run locally (no browsers installed); CI's WebKit job is the check. A rerun is a fair test only after a few green runs, since the failure was intermittent.
+
+## 2026-12-23: one-pass Averager, branch `averager-one-pass` (from `master` after #82)
+
+- `onePassAverager` in `validate/averages.ts` averages every set in one `streamShapeMeans` call. Each reference outline is read once per index, and empty sets read nothing. It is now the CLI's default; `perSetAverager` stays as the reference it is tested against.
+- `cli.node.ts` uses `inProcessPool(ENGINE_TASKS)`, the app's own task list, and drops `AVERAGE_TASKS`, as agreed with A. That touches the lines around `averageCases`, so expect a small conflict with A's #86 there.
+- **Same bits:** a test compares both averagers on the fixture (repeats, an empty set, a shared reference): `re` and `im` are identical. The slicer cases pass with either.
+- Experiment 1 (`--bundle`) gives the same worst errors as before: x 3.3e-9, y 1.0e-8, squares 5.1e-8; 25 passed, 2 skipped without `--group-csv`, the whole run in 2.5 s. 367 unit tests pass with the data; typecheck and lint clean.
