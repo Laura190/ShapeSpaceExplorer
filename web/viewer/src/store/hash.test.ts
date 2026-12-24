@@ -13,7 +13,7 @@ const changed = (): ViewSettings => ({
   tab: 'slicer',
   colourBy: { kind: 'feature', name: 'Solidity' },
   explorer: { camera: { x: 0.0012345678, y: -3.14159, zoom: 2.71828 }, axes: ['Area', 'Dist_ratio'] },
-  slicer: { xSlices: 7, ySlices: 3 },
+  slicer: { xSlices: 7, ySlices: 3, equalAxes: false },
   tracks: { stack: 12, cell: 4, frame: 31 },
 });
 
@@ -26,7 +26,7 @@ describe('writeHash and readHash', () => {
 
   it('round-trips every setting, the camera centre to 3 + ⌈log10 zoom⌉ decimals and the zoom to 3 figures', () => {
     const hash = writeHash(changed(), 'ab12cd34', defaults);
-    expect(hash).toBe('#v=1&b=ab12cd34&tab=slicer&colour=feature:Solidity&xs=7&ys=3&cam=0.0012,-3.1416,2.72&ax=Area,Dist_ratio&trk=12,4,31');
+    expect(hash).toBe('#v=1&b=ab12cd34&tab=slicer&colour=feature:Solidity&xs=7&ys=3&eq=0&cam=0.0012,-3.1416,2.72&ax=Area,Dist_ratio&trk=12,4,31');
     const back = readHash(hash, context).settings;
     expect(back).toEqual({ ...changed(), explorer: { camera: { x: 0.0012, y: -3.1416, zoom: 2.72 }, axes: ['Area', 'Dist_ratio'] } });
   });
@@ -69,11 +69,19 @@ describe('writeHash and readHash', () => {
   });
 
   it('falls back one setting at a time for bad values, and ignores unknown keys', () => {
-    const read = readHash('#v=1&b=ab12cd34&tab=nonsense&xs=0&ys=51&colour=purple&cam=1,2&trk=1,-2,3&zz=9', context).settings;
+    const read = readHash('#v=1&b=ab12cd34&tab=nonsense&xs=0&ys=51&eq=no&colour=purple&cam=1,2&trk=1,-2,3&zz=9', context).settings;
     expect(read).toEqual(defaults);
     const partly = readHash('#tab=tracks&xs=abc&ys=4', context).settings;
     expect([partly.tab, partly.slicer.xSlices, partly.slicer.ySlices]).toEqual(['tracks', 5, 4]);
     expect(readHash('#b=ab12cd34&cam=1,2,0', context).settings.explorer.camera).toBeNull(); // zoom must be > 0
+  });
+
+  it('keeps Equal axes (on by default, eq=0 when off), with or without a dataset key (A\'s review of #98)', () => {
+    expect(defaults.slicer.equalAxes).toBe(true);
+    expect(readHash('#eq=0', context).settings.slicer.equalAxes).toBe(false);
+    expect(readHash('#eq=1', context).settings.slicer.equalAxes).toBe(true);
+    const off = { ...defaults, slicer: { ...defaults.slicer, equalAxes: false } };
+    expect(writeHash(off, 'ab12cd34', defaults)).toBe('#v=1&b=ab12cd34&tab=explorer&eq=0');
   });
 
   it('refuses a newer format, with a note', () => {

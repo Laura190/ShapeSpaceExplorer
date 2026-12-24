@@ -196,7 +196,7 @@ describe('groups: apply, save, forget, and the colours', () => {
     const before = pointColouring.value;
     expect(before).not.toBeNull();
     setTab('slicer');
-    updateSettings((s) => ({ ...s, slicer: { xSlices: 7, ySlices: 3 } }));
+    updateSettings((s) => ({ ...s, slicer: { ...s.slicer, xSlices: 7, ySlices: 3 } }));
     expect(pointColouring.value).toBe(before);
     applyGroups([{ name: 'early', stacks: [1, 2, 3] }]);
     expect(pointColouring.value).not.toBe(before); // new groups do recolour

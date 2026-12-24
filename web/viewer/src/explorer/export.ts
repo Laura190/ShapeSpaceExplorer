@@ -17,6 +17,7 @@
  * @packageDocumentation
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-24 (ticket U2).
  */
+import { formatRanges } from '../data/ranges';
 import type { ComplexArray } from '../engine/complex';
 
 /** MATLAB's orange for the average (`InteractiveShapeSlicer.m`: `[237 94 48]/255`). */
@@ -189,23 +190,7 @@ export function figureSvg(figure: Figure, size: { width: number; height: number 
  */
 export function describeFilters(stacks: ReadonlySet<number> | null, groups: readonly string[] | null): string {
   const parts: string[] = [];
-  if (stacks !== null) parts.push(`stacks ${stacks.size === 0 ? '(none)' : ranges([...stacks].sort((a, b) => a - b))}`);
+  if (stacks !== null) parts.push(`stacks ${stacks.size === 0 ? '(none)' : formatRanges([...stacks].sort((a, b) => a - b))}`);
   if (groups !== null) parts.push(`groups ${groups.join(', ')}`);
   return parts.length === 0 ? 'none' : parts.join('; ');
-}
-
-/**
- * Sorted integers as ranges: [1, 2, 3, 7] → "1-3, 7". The same as U6's `formatRanges` in
- * `data/groups.ts`, which can't be imported here: that module pulls in the browser's folder types, and
- * this one also runs in Node (the e2e tests read CSVs with it). B's review of U2, finding 2b.
- */
-function ranges(sorted: number[]): string {
-  const out: string[] = [];
-  for (let k = 0; k < sorted.length; ) {
-    let j = k;
-    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j++;
-    out.push(j === k ? `${sorted[k]}` : `${sorted[k]}-${sorted[j]}`);
-    k = j + 1;
-  }
-  return out.join(', ');
 }
