@@ -150,3 +150,36 @@ B's review is in `briefs/week-06/B-reviews.md` on `u3-slicer` (`aebc032`). B ran
 - **Checks:**
   - 443 unit tests pass, 8 skipped; typecheck, lint and build are clean; WebKit e2e: 30 passed, 6 skipped.
   - The symlink and pool tests fail when their fix is taken out.
+
+## 2026-12-24, A's review of C's converter guide draft (#99, merged as `2431918`): good first draft; follow-ups for C
+
+The PR was merged before my review, so these are follow-ups for C, not changes asked before merge. I read the four `docs/converter*.markdown` pages against C's brief (task 1) and against the converter's source on master `f13063a`.
+
+**What holds:**
+- **The brief's list is covered:**
+  - which download, or pipx;
+  - SmartScreen and Gatekeeper, marked "to be confirmed";
+  - the one command with `--groups-mat`;
+  - output, timing and the start-up pause;
+  - `check`;
+  - the mistakes;
+  - upgrading;
+  - the whole `--version` line.
+- **The download is marked temporary.**
+- **Every message is real:** every `ERROR`/`INFO`/`WARNING` text the pages quote exists in `sse_convert` (`cli.py`, `inspection.py`, `groupsfile.py`, `writer.py`).
+- **Other facts checked:**
+  - Python 3.12 to 3.14 matches `requires-python = ">=3.12,<3.15"`;
+  - glibc 2.35 matches the distributions named;
+  - the 10 group stacks with no shapes add up;
+  - the `/viewer/` link is where `pages.yml` deploys the viewer.
+
+**Follow-ups for C (week 7 or the week-9 pass):**
+1. **Four messages are missing from "When something goes wrong":**
+   - `… .old exists and is not a bundle; remove it first` (`writer.py:385`);
+   - `… .tmp exists and was not left by sse-convert; remove it first` (`:400`);
+   - `the disk is read-only (…). Choose an output folder on another disk` (`cli.py:257`);
+   - the `WARNING restored … from ….old, left by a run that stopped while swapping` line (`writer.py:388`), which is normal and worth saying so.
+2. **"permission denied"** also says "and check that you can read the analysis folder", so the row should name both causes, not only the output folder.
+3. **Download sizes:** the install page's sizes (65 MB Windows, 84 MB Linux) change when #101 merges (57.0 and 75.4 MB in CI); update the table then.
+4. **Windows, unblocking:** suggest unblocking the **zip** (Properties → Unblock) before Extract All. Then the extracted `.exe` carries no "downloaded" mark, and step 3 becomes a check rather than a step. To confirm in week 9.
+5. **Copying from PowerShell:** "select the text and press Enter (or right-click)" depends on the console. Windows Terminal, the default on Windows 11, copies with Ctrl+C or Ctrl+Shift+C when text is selected. Mark this "to be confirmed in week 9", like the other Windows steps.
