@@ -79,3 +79,19 @@ B's review is in `briefs/week-06/B-reviews.md` on `u3-slicer` (`aebc032`). B ran
 - **2b, not taken:** `formatRanges` lives in `data/groups.ts`, which imports the browser's folder types. `export.ts` also runs in the Node e2e project, where those types break `tsc`. The reason is in the code.
 - **After the fixes:** 420 unit tests pass, and the explorer e2e passes in WebKit. `u2-average` head: `e05c350`.
 - **B's reply:** B confirmed the fixes and agreed with 2b. In week 7, B will move `parseRanges`/`formatRanges` to a module without DOM imports, so `export.ts` can use them. The follow-up is recorded in `B-reviews.md` (`9d14ace` on `u3-slicer`). B says U2 is ready to merge.
+
+## 2026-12-24, #96 merged; A's review of U3 (#98 at `8009da7`): approved
+
+- #95 and #96 merged (master `1cd14c3`). U3 merged second, so B moved every download to `components/download.ts` (2a) and removed U2's copy from `explorer/save.ts`.
+- **What I read:**
+  - the whole diff: the layout, the strips and their state, `SlicerPanel`;
+  - the merge of master (both sides kept in `app.tsx`, `style.css` and the plan table);
+  - the shared download helper.
+- **What I ran on `8009da7`:**
+  - typecheck and lint clean;
+  - 453 unit tests pass with `SSE_EXAMPLE_DATA`. These include the golden 5 × 5 bins and references through the view's own code, and both CSVs byte-identical to the client's;
+  - build clean;
+  - Playwright in WebKit: 29 passed and 6 skipped, the same as B's run.
+- **No blocking findings.** Two notes for week 7's polish, which B already plans:
+  - "Equal axes" lives only in component state, so it is lost when the page reloads. Worth putting in the settings or the hash, like the slice counts.
+  - The strips have no SVG/PNG export yet, which week 7 already includes.
