@@ -17,6 +17,8 @@
  * Updated 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as B (ticket U3): the Space Slicer tab.
  * Updated 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as A (ticket U2): the Explorer's
  * average panel beside the scatter, and the camera in the URL hash.
+ * Updated 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as A: a message is shown beside the
+ * status line, with Dismiss, rather than in its place (B's finding 3 on #48).
  */
 import { useSignal } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
@@ -128,9 +130,10 @@ export function App() {
     await refreshRecent();
   };
 
+  // A message (a drop of single files, a failed picker or recent folder) is shown beside the status,
+  // not in its place, so a loaded bundle's line stays (B's finding 3 on #48; A, 2026-12-24).
   let status: string;
-  if (message.value) status = message.value;
-  else if (state.kind === 'empty') status = 'Choose or drop a bundle folder made by sse-convert. Nothing is uploaded.';
+  if (state.kind === 'empty') status = 'Choose or drop a bundle folder made by sse-convert. Nothing is uploaded.';
   else if (state.kind === 'loading') status = `Reading ${state.folder}…`;
   else if (state.kind === 'error') status = state.message;
   else {
@@ -199,9 +202,17 @@ export function App() {
             </ul>
           </details>
         )}
-        <p role="status" class={state.kind === 'error' || message.value ? 'error' : undefined}>
+        <p role="status" class={state.kind === 'error' ? 'error' : undefined}>
           {status}
         </p>
+        {message.value !== null && (
+          <p role="alert" class="error">
+            {message.value}{' '}
+            <button type="button" class="link" onClick={() => (message.value = null)}>
+              Dismiss
+            </button>
+          </p>
+        )}
         {viewNote.value !== null && (
           <p class="note" role="note">
             {viewNote.value}

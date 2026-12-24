@@ -4,8 +4,10 @@
  * is type-checked with Node's types (`tsconfig.test.json`) only.
  *
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-23 (ticket E1).
+ * Updated 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as A: a symbolic link inside the
+ * bundle that points outside it is refused (B's finding 2 on #48, lost with `a-week3-docs`).
  */
-import { open, stat } from 'node:fs/promises';
+import { open, realpath, stat } from 'node:fs/promises';
 import { basename, resolve, sep } from 'node:path';
 import { BundleError } from './bundle';
 import { FileNotFoundError, FolderReadError, type DataSource } from './source';
@@ -16,6 +18,8 @@ export class FsSource implements DataSource {
   readonly name: string;
   /** Each file's size when it was first measured; see {@link DataSource} on files that change. */
   private readonly sizes = new Map<string, number>();
+  /** The bundle folder with every symbolic link resolved, found at the first read. */
+  private realRoot: Promise<string> | null = null;
 
   /** @param root - Absolute path of the bundle folder. */
   constructor(private readonly root: string) {
@@ -24,14 +28,14 @@ export class FsSource implements DataSource {
 
   async size(path: string, signal?: AbortSignal): Promise<number> {
     signal?.throwIfAborted();
-    const full = this.resolve(path);
+    this.resolve(path); // a bad path is refused before the cache is asked
     // Updated 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5) as B: the first size is kept, as
     // LocalDirSource keeps its listing's, so a file that got shorter gives FolderReadError when
     // read rather than RangeError (finding 1 of the E1 review).
     const known = this.sizes.get(path);
     if (known !== undefined) return known;
     try {
-      const s = await stat(full);
+      const s = await stat(await this.inside(path));
       if (!s.isFile()) throw new FileNotFoundError(path);
       // Two calls can stat the same file at once; the first to finish sets the size, and the other
       // returns it too, so every caller sees one size per path (A's review of #66).
@@ -65,7 +69,7 @@ export class FsSource implements DataSource {
     const view = new Uint8Array(out);
     let handle;
     try {
-      handle = await open(this.resolve(path), 'r');
+      handle = await open(await this.inside(path), 'r');
       let done = 0;
       while (done < view.length) {
         signal?.throwIfAborted();
@@ -88,6 +92,23 @@ export class FsSource implements DataSource {
     const parts = path.split('/');
     if (parts.some((p) => p === '' || p === '.' || p === '..' || p.includes(sep))) throw new FileNotFoundError(path);
     return resolve(this.root, ...parts);
+  }
+
+  /**
+   * The file's real path, with every symbolic link resolved; refused if that is not inside the
+   * bundle folder's real path, so a link in the bundle can't lead outside it.
+   *
+   * @param path - Path relative to the bundle root.
+   * @returns The real path, to open.
+   * @throws {@link FileNotFoundError} for a bad path or one that leads outside the bundle; what
+   *   `realpath` throws for a file that isn't there (mapped by the caller).
+   */
+  private async inside(path: string): Promise<string> {
+    const full = this.resolve(path);
+    this.realRoot ??= realpath(this.root);
+    const [root, real] = await Promise.all([this.realRoot, realpath(full)]);
+    if (!real.startsWith(root + sep)) throw new FileNotFoundError(path);
+    return real;
   }
 }
 
