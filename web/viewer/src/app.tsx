@@ -14,12 +14,14 @@
  * store, the URL hash and recently opened folders.
  * Updated 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5), working as B (ticket U6): the group editor,
  * colour by stack or group, and the legend.
+ * Updated 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as B (ticket U3): the Space Slicer tab.
  */
 import { useSignal } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
 import { GroupEditor } from './components/GroupEditor';
 import { Legend } from './components/Legend';
 import { Scatter } from './components/Scatter';
+import { SlicerPanel } from './components/SlicerPanel';
 import { folderFromDrop, folderFromFileList, folderFromHandle, pickDirectoryHandle, supportsDirectoryPicker, type LocalFolder } from './data/local-folder';
 import { TABS, type TabId } from './store/hash';
 import { listRecent, openRecentStore, rememberFolder, requestRead, type RecentFolder, type RecentStore } from './store/recent';
@@ -260,8 +262,8 @@ function Tabs({ onDrawn, onDrawError }: { onDrawn: (ms: number) => void; onDrawE
       <section id="panel-explorer" role="tabpanel" aria-labelledby="tab-explorer" class="panel" hidden={active !== 'explorer'}>
         <ExplorerPanel onDrawn={onDrawn} onDrawError={onDrawError} />
       </section>
-      <section id="panel-slicer" role="tabpanel" aria-labelledby="tab-slicer" class="panel placeholder" hidden={active !== 'slicer'}>
-        <p>The Space Slicer comes in U3 (week 6).</p>
+      <section id="panel-slicer" role="tabpanel" aria-labelledby="tab-slicer" class="panel" hidden={active !== 'slicer'}>
+        <SlicerPanel active={active === 'slicer'} />
       </section>
       <section id="panel-tracks" role="tabpanel" aria-labelledby="tab-tracks" class="panel placeholder" hidden={active !== 'tracks'}>
         <p>The Track Viewer comes in U4.</p>

@@ -18,6 +18,7 @@ import { groupMembership, groupsToJson, parseGroupsJson, GroupError, type Groups
 import { groupColours } from '../groups/colours';
 import { checkDraft, draftFromGroups, emptyRow, type DraftGroup } from '../groups/editor-model';
 import { applyGroups, forgetSavedGroups, groups, hasSavedGroups, ready, saveGroupsInBrowser } from '../store/store';
+import { download } from './download';
 
 const fmt = new Intl.NumberFormat('en-GB');
 
@@ -197,7 +198,7 @@ export function GroupEditor() {
             disabled={check.groups === null}
             onClick={() => {
               try {
-                download('groups.json', groupsToJson(check.groups!));
+                download('groups.json', groupsToJson(check.groups!), 'application/json');
               } catch (error) {
                 fail(error);
               }
@@ -225,16 +226,4 @@ export function GroupEditor() {
       </dialog>
     </>
   );
-}
-
-/** Offers text as a file to save (made in the browser; nothing is uploaded). */
-function download(name: string, text: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  a.click();
-  // Not at once: Safari and older Firefox can cancel a download whose URL is revoked straight after the
-  // click (A's review of #87).
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }

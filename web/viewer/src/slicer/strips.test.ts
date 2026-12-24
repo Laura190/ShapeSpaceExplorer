@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { readPoints } from '../data/bundle';
 import { openFsBundle } from '../data/fs-source.node';
-import { readOutlineLayout, type OutlineManifest } from '../data/outline-cache';
+import { readOutlineLayout } from '../data/outline-cache';
 import { complexArray, type ComplexArray } from '../engine/complex';
 import { slicerDisplay } from '../engine/display';
 import { SHAPEMEAN_CHUNK_TASK, shapeMeanChunk } from '../engine/stream-mean';
@@ -99,7 +99,7 @@ describe.skipIf(!haveData)('Experiment 1 at 5 × 5: strips through the view agai
   it('gives every x and y strip shape within 1e-5 of the golden display', { timeout: 120_000 }, async () => {
     const source = await openFsBundle(BUNDLE);
     const points = await readPoints(source);
-    const outlineLayout = await readOutlineLayout(source, points.manifest as unknown as OutlineManifest);
+    const outlineLayout = await readOutlineLayout(source, points.manifest);
     const pool = inProcessPool({ [SHAPEMEAN_CHUNK_TASK]: shapeMeanChunk }, 2);
     pools.push(pool);
     const golden = JSON.parse(readFileSync(GOLDEN, 'utf8')) as GoldenFile;
