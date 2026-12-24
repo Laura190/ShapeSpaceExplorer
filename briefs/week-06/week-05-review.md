@@ -8,7 +8,7 @@
 Every task in the week-5 briefs is merged, B's stretch task (the U6 editor and legend) included. **The client signed the engine off on day 4, with nothing to fix,** so M2 is closed and week 6 starts the views with no fix tasks ahead of them. A also did the lint move to oxlint with TypeScript 7 (#90, closing #56), a decision from week 3 that had been lost (problem 2).
 
 Still open:
-- **#93 is not merged.** It holds the M2 sign-off page, the client's sign-off in the plan, and A's week-5 log. It is green and mergeable.
+- ~~**#93 is not merged.** It holds the M2 sign-off page, the client's sign-off in the plan, and A's week-5 log. It is green and mergeable.~~ *Update 2026-12-24 (Claude, Opus 5.5, `claude-opus-5-5`):* #93 merged as `cbae97b`, after this review was written.
 - **B's closing log entry** (`0a57171`, on branch `week5-log-m2`) is a local commit only.
 - **C's licence entries for PyInstaller** are on `master` marked "proposed … for A and the project owner to accept". Nobody has accepted them yet.
 
@@ -19,7 +19,7 @@ Still open:
 | E7, A's half: index sets, groups, FFT fields | A | **Merged.** C's review found a crash on bundles without stored FFT fields (Experiment 3); fixed | #86 |
 | E7, B's half: slicer strips and squares | B | **Merged.** Worst error 5.1e-8 | #80 |
 | E7 "done when" | A, B | **Met: 36 passed, 0 failed, 0 skipped** on Experiment 1 | Checked today |
-| M2 sign-off | A, client | **Signed off, nothing to fix** (2026-12-24) | #93 (open) |
+| M2 sign-off | A, client | **Signed off, nothing to fix** (2026-12-24) | #93 (merged after this review, `cbae97b`) |
 | #56 note → oxlint and TypeScript 7 | A | **Merged**, #56 closed. 91 of ESLint's 92 rules mapped | #90 |
 | U1 app shell | B | **Merged**, #65 closed. A's review moved the camera to normalised coordinates | #81 |
 | U6 editor and legend (stretch) | B | **Merged.** Colours match the client's MATLAB figure exactly | #87, #88 |
@@ -36,7 +36,7 @@ Still open:
 - **CI and Pages:** green on `master`, so U1 and the group editor are live at `laura190.github.io/ShapeSpaceExplorer/viewer/`.
 
 ## Problems found
-1. **Records still end the week on unmerged branches:** #93 (the sign-off, in the plan) and B's `0a57171`. That's better than week 4, since #93 is a PR, but the plan on `master` still doesn't say M2 is signed off. **Rule (repeat):** merge a records PR the day it's written. And the briefs PR goes first: **merge this week's briefs, then #93,** in that order or the other, the same day. They don't touch the same lines of the plan.
+1. **Records still end the week on unmerged branches:** #93 (the sign-off, in the plan) and B's `0a57171`. That's better than week 4, since #93 is a PR, but the plan on `master` still doesn't say M2 is signed off. **Rule (repeat):** merge a records PR the day it's written. And the briefs PR goes first: **merge this week's briefs, then #93,** in that order or the other, the same day. They don't touch the same lines of the plan. *Update 2026-12-24 (Claude, Opus 5.5, `claude-opus-5-5`):* #93 merged as `cbae97b` before the briefs PR; the briefs branch was rebased onto it with no conflict. B's `0a57171` is still to merge.
 2. **A decision was lost for two weeks.** The oxlint decision of week 3 was recorded only in a log commit on `a-week3-docs`, which never merged (three commits are still there). A found it in time. **Rule:** a decision goes into the plan, in a PR, on the day it's made, not only into a log.
 3. **A CI check passed for the wrong reason.** #83's version guard ran from `web/converter`, so its `git diff` path matched nothing and every change passed. Its tests ran from the repository root. C fixed it in #89. **Rule:** test a CI script from the folder CI runs it in, and make a check fail at least once before trusting it.
 4. **Flaky e2e:** B's lasso test failed in WebKit now and then: regl-scatterplot keeps one lasso point per 10 ms. Fixed in #92 by pacing the drag. WebKit browser installs also timed out in CI, and macOS runners went missing again (week-4 review, problem 7).

@@ -20,7 +20,7 @@ Tickets: **U2** (4 days over weeks 6-7; most of it this week), records and the l
 Disk: 3.3 GB free (review problem 6).
 
 ## Day 1: records and decisions
-1. **Merge order:** this week's briefs PR and #93 (your M2 records), both on day 1. They change different lines of the plan. Ask B to push `0a57171` (B's closing log entry) as a small PR.
+1. **Merge order:** this week's briefs PR and #93 (your M2 records), both on day 1. They change different lines of the plan. *Update 2026-12-24 (Claude, Opus 5.5, `claude-opus-5-5`):* #93 is merged (`cbae97b`); only the briefs PR is left. Ask B to push `0a57171` (B's closing log entry) as a small PR.
 2. **The PyInstaller licence:** read C's proposed entries in `web/tools/licence_policy.toml` and C's three points in `briefs/week-05/C-engineering-log.md`, task 2. Then accept or change them with the project owner, and record the result in plan §3:
    - GPL-2.0-or-later with the bootloader exception fits;
    - the Apache-2.0 run-time hooks make the executables GPL v3 distributions;
@@ -63,7 +63,8 @@ U2's "done when" includes the client checking three selections against MATLAB. T
 - **GitHub issues for M3:** offered for the third week. Either open them on day 1 or record that the logs and PRs are the record and drop it.
 
 ## End of week 6, you should have
-- [ ] #93 and the week-6 briefs merged on day 1; the PyInstaller licence decision in plan §3; `a-week3-docs` resolved
+- [x] #93 merged (`cbae97b`)
+- [ ] the week-6 briefs merged on day 1; the PyInstaller licence decision in plan §3; `a-week3-docs` resolved
 - [ ] U2: selection → medoid and average, the outline overlay, exports and the camera, merged
 - [ ] `average_selection.m` and `validate --selection` ready, with three proposed selections
 - [ ] Your log written, with any deviation written back into the plan
