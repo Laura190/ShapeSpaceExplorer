@@ -4,9 +4,12 @@
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-21 (F2), 2026-12-22 (V1).
  * Updated 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5), working as B (ticket U1): keeps the URL
  * hash in step with the view settings.
+ * Updated 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as A (ticket U2): the open bundle's
+ * engine (one worker pool for every view).
  */
 import { render } from 'preact';
 import { App } from './app';
+import { followBundle } from './store/engine';
 import { syncHash } from './store/store';
 import './style.css';
 
@@ -16,3 +19,4 @@ if (root === null) {
 }
 render(<App />, root);
 syncHash();
+followBundle();

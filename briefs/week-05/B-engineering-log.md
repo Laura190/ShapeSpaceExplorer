@@ -181,3 +181,9 @@ Stacked on `u1-app-shell` (#81), because it uses the U1 store. Not pushed.
 - `cli.node.ts` uses `inProcessPool(ENGINE_TASKS)`, the app's own task list, and drops `AVERAGE_TASKS`, as agreed with A. That touches the lines around `averageCases`, so expect a small conflict with A's #86 there.
 - **Same bits:** a test compares both averagers on the fixture (repeats, an empty set, a shared reference): `re` and `im` are identical. The slicer cases pass with either.
 - Experiment 1 (`--bundle`) gives the same worst errors as before: x 3.3e-9, y 1.0e-8, squares 5.1e-8; 25 passed, 2 skipped without `--group-csv`, the whole run in 2.5 s. 367 unit tests pass with the data; typecheck and lint clean.
+
+## 2026-12-24: all merged; the client signs off the engine (M2)
+
+- #87 (U6) merged first. Merging `master` into `averager-one-pass` then went through cleanly, log included, and #88 merged after it. All of B's week 5 work is in `master`: E7 (#80), U1 (#81), U6 (#87), the one-pass Averager (#88) and the WebKit lasso fix (#92).
+- The project owner reports that the client signed off the engine: M2 is done. A records the outcome (A's brief, M2 sign-off); this line is only B's note of it.
+- #90 (oxlint, TypeScript 7) merged too. After `npm ci` in this worktree, typecheck and `oxlint --type-aware` are clean on `master` (e4ef6ed).

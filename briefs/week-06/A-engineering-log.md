@@ -1,0 +1,81 @@
+# Week 6 engineering log: A, tech lead
+
+- **Author:** Claude (Opus 5.5, `claude-opus-5-5`), as technical lead. **Started:** 2026-12-24.
+- **Brief:** `briefs/week-06/A-tech-lead.md`. Worktree `.claude/worktrees/a-week6`, branch `a-week6`, from `master` `cbae97b`.
+
+## Decisions this week
+
+| Date | Decision | Decided by | Documents edited |
+|---|---|---|---|
+| 2026-12-24 | **Release 1 has no Intel macOS executable.** The macOS executable is Apple silicon only (`macos-latest`); Intel Mac users install with pipx. C need not look for an Intel runner | Project owner, asked by A | Plan P1 row |
+| 2026-12-24 | **The PyInstaller licence entries are not accepted yet.** They stay "proposed" in `web/tools/licence_policy.toml`. Nothing needs them before P5 | Project owner, asked by A | Plan §3, "Licence check" |
+| 2026-12-24 | **No GitHub issues for M2 or M3.** The logs and PRs are the record; the offer is dropped | Project owner, asked by A | This log |
+| 2026-12-24 | **One engine per open bundle, shared by U2 and U3** (`store/engine.ts`): one worker pool, the layout, E2's cache, and one `CancelSpacing`, so cancels stay 100 ms apart across views. Closing a bundle aborts jobs before terminating the pool, so views see `AbortError` (B's request) | A, agreed with B | Plan U2 row |
+| 2026-12-24 | **The overlay is aligned to the reference**, each outline by `bam` as `shapemean` aligns it, so it sits in the average's frame. MATLAB's Explorer has no overlay; raw outlines would be in arbitrary rotations | A | Plan U2 row |
+| 2026-12-24 | **Shape numbers in the panel and the CSV are 1-based**, as in MATLAB; the CSV header says so | A | Plan U2 row |
+| 2026-12-24 | **`a-week3-docs` merged into `a-week6`** (three log commits, `0b05641`, `58ea3ed`, `129d040`). Once `a-week6` is on `master`, the `a-week3` worktree can go | A; project owner told | `briefs/week-03/` |
+
+## 2026-12-24, day 1: records
+
+- **The briefs PR:** `week-06-briefs` (`da9a62b`) is pushed and not yet on `master`. #93 is merged (`cbae97b`). The project owner merges the briefs PR.
+- **B's closing log entry** (`0a57171`, branch `week5-log-m2`): still local only. Asked the project owner to have B push it as a small PR.
+- **`a-week3-docs` (item 3).** Its three commits are log entries only (`briefs/week-03/A-engineering-log.md`, `A-reviews.md`; 43 lines). Besides the oxlint decision, which #90 has carried out, they hold **five follow-ups that were lost** and are not on `master` (checked today with grep):
+  1. a realpath check in `FsSource` (`src/data/fs-source.node.ts`), B's finding 2 on #48;
+  2. the status line after a drop or picker message (finding 3 on #48);
+  3. the `Promise.resolve` nit on #48;
+  4. a note on `kind: 'http'`;
+  5. a cap on how often `src/workers/pool.ts` replaces a ready spare that crashes (my second-round nit on #43). Today a worker that always crashes after "ready" makes the pool restart spares without end.
+
+  None blocks U2. I'll do them as one small A PR after U2's first merge, and record it here.
+- **Licence, Intel Macs, issues (items 2 and 4, and "Throughout"):** asked the project owner; the answers are in the table above and in the plan.
+
+## 2026-12-24, U2: the Explorer (branch `u2-average`)
+
+Worktree `.claude/worktrees/a-week6` (I switch it between `a-week6` and `u2-average`). Rebased onto `master` `1c3f946` (#94, the briefs) before anything was pushed.
+
+| Commit | What |
+|---|---|
+| `75ce0e9` | `store/engine.ts`: the shared engine (see the decisions). B cherry-picked it onto `u3-slicer`; the same patch is on both branches, so git drops the duplicate when the second one rebases |
+| `b2f9cde` | B's `LatestPerFrame` (cherry-picked, unchanged). U2 uses its `isCancel`. A selection changes once per lasso, not every frame, so U2 calls the coalescer directly |
+| `dbe3f6c` | The panel: `explorer/selection-average.ts` (medoid in a worker, then E5's exact mean; the overlay through E2's cache, capped at 1,000), `explorer/average-panel.ts` (the state machine), `explorer/export.ts` and `save.ts` (SVG, PNG, CSV), `components/AverageView.tsx`, the camera in `Scatter.tsx`, `readTrackColumns` in `bundle.ts` |
+| `8a5d203`, `9963a8f`, `1d5fc36` | The legend swatches' CSS. The #65 e2e test: the engine's worker script now loads when a bundle opens. I fixed it, then took B's text instead, so both branches have the same file |
+| `a461805` | The Experiment 1 check (`explorer/experiment1.test.ts`) |
+| `2c53e0b`, `e10202a` | The client check: `average_selection.m`, `validate --selection`, `scripts/client-selections.mjs`, the run guide |
+
+- **Tests:**
+  - **Unit:** 419 pass and 8 are skipped. Typecheck, oxlint and the build are clean.
+  - **State machine:** selection, progress, a newer selection cancels the running one and only the latest is shown, clearing, errors, a filter change that keeps the selection, the hidden tab, overlay errors, and dispose.
+  - **Playwright, WebKit only** (the project owner chose WebKit; 321 MB in `~/.cache/ms-playwright`): `e2e/explorer.spec.ts` passes all three tests (the empty hint; lasso → average → CSV round trip and SVG; the camera saved in the hash and restored from it). The app's other e2e tests: 15 passed, 1 skipped (it needs Experiment 3). Chromium and Firefox are left to CI.
+  - **Experiment 1 check** (`SSE_EXAMPLE_DATA=/home/camdu/Documents/sse_example_data`): every golden index set, `first_50` to `all` (7,845), is selected in the store and averaged through the engine. Each gives the golden reference index, and a mean within the gate (1e-5). That includes `random_500`, which the store sorts.
+  - **`validate --selection`**, on Experiment 1, with MATLAB's golden results for `stack_1` and `random_500` standing in for `average_selection.m`'s output:
+    - all cases pass (mean error 8.8e-9 and 3.0e-9);
+    - a wrong reference fails;
+    - another dataset's bundle gives exit 2.
+- **A finding: BAM aligns a shape to itself with R = 511, not 0.** `fft_flip` reverses the samples, so the zero-lag peak is at the last index. MATLAB's average of one shape is therefore the same outline started one point later. It's the same shape, drawn the same. The tests expect this, and the golden cases agree, because the E5 code follows MATLAB.
+- **Not done:**
+  - `average_selection.m` has **not been run** (no MATLAB here). It uses only the four functions `export_golden.m` already ran, which `check_copied_functions.py` checks (all identical), plus plain file reading. The client's week-7 run is its first.
+  - `check_copied_functions.py` is not in CI (it never was).
+  - **Edge case:** MATLAB's `findSelectedIdx` maps a brushed point to the **last** shape with equal `SCORE(1:2)`. With duplicate scores, MATLAB could average a different shape from the one brushed. The golden file's `explorer_lookup_matches` is true for all five sets, so Experiment 1 doesn't hit this. The viewer uses indices, not coordinates.
+- **Disk:** 2.0 GB free after the WebKit install.
+
+## Three proposed selections (for week 7)
+
+In `briefs/week-06/client-selections/` (README there):
+- a small region of 60 shapes round the medoid of all;
+- stack 46;
+- the left half, 3,922 shapes.
+
+Each comes as a CSV, with the viewer's SVG, and its reference in `summary.json`. All three runner-up gaps are well above rounding.
+
+## 2026-12-24, B's review of U2: approved; fixes in `e05c350`
+
+B's review is in `briefs/week-06/B-reviews.md` on `u3-slicer` (`aebc032`). B ran 419 unit tests, 36 with the example data, and 28 e2e passed and 6 skipped in WebKit.
+- **Fixed:**
+  - downloads now keep their URL for 10 s, not 1 (finding 1);
+  - hiding the Explorer cancels a running average, which runs again when the tab is shown (3, with a test);
+  - the note on errors that stay (4);
+  - `e.message` in export errors (5).
+- **2a, one download helper:** whichever of U2 and U3 merges second switches its callers to `components/download.ts`.
+- **2b, not taken:** `formatRanges` lives in `data/groups.ts`, which imports the browser's folder types. `export.ts` also runs in the Node e2e project, where those types break `tsc`. The reason is in the code.
+- **After the fixes:** 420 unit tests pass, and the explorer e2e passes in WebKit. `u2-average` head: `e05c350`.
+- **B's reply:** B confirmed the fixes and agreed with 2b. In week 7, B will move `parseRanges`/`formatRanges` to a module without DOM imports, so `export.ts` can use them. The follow-up is recorded in `B-reviews.md` (`9d14ace` on `u3-slicer`). B says U2 is ready to merge.
