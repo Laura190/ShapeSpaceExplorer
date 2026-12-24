@@ -136,3 +136,15 @@ Experiment 1 bundle at 5 × 5:
   where #87 settled on 10 s). Shared helpers: downloads and stack ranges are duplicated across our
   branches; we keep one each. The view job state machines (AveragePanel, StripsController) can share
   a base if a third view needs one. A hidden Explorer doesn't cancel its run (my Slicer does).
+
+### U2 merged first (#96): master merged into `u3-slicer`; one download helper
+- Merged `origin/master` `1cd14c3` into `u3-slicer` (a merge, not a rebase: #98 is pushed and open).
+  `store/engine.ts`, `latest-per-frame.ts` and the app-shell e2e fix merged with no conflict, as A
+  expected. Three "both added" conflicts, both sides kept: the update notes in `app.tsx`, the U2 and U3
+  styles in `style.css`, and the plan table (master's U2 row, my U3 row).
+- As agreed in the review (point 2a), the second to merge does the switch: one
+  `components/download.ts` with `download(data: Blob, name)` (link put in the document, 10 s revoke) and
+  `downloadText(text, name, type)`. U2's `explorer/save.ts` `download` removed; AverageView, GroupEditor
+  and SlicerPanel use the shared one.
+- Checks after the merge: typecheck, lint, build clean; `npm test` 440 passed, 8 skipped; Playwright
+  in WebKit 29 passed, 6 skipped.

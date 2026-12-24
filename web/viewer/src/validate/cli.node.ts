@@ -4,6 +4,7 @@
  * ```
  * npm run validate -- --bundle <dir> --golden <golden_exp1.json> [--group-csv <4_Table_Group_Histograms.csv>]
  * npm run validate -- --fixture <web/fixtures/golden-exp1>
+ * npm run validate -- --bundle <dir> --selection <selection.csv> --matlab <average_selection output.json>
  * ```
  *
  * With `--bundle`, the score and stacks are read through A's `FsSource` (E1), as the viewer reads
@@ -34,6 +35,10 @@
  * *Updated 2026-12-23 by Claude (Opus 5.5, `claude-opus-5-5`) as B, A's review of #73:* exit codes
  * 2 and 3 kept apart from 1.
  *
+ * *Added 2026-12-24 by Claude (Opus 5.5, `claude-opus-5-5`) as A (U2):* `--selection` with `--matlab`
+ * compares the Explorer's average of a saved selection with `average_selection.m`'s (`selection.node.ts`),
+ * for the client's three-selection check. Same exit codes.
+ *
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-23 (ticket E7).
  */
 import { readFile } from 'node:fs/promises';
@@ -49,11 +54,13 @@ import { inProcessPool } from '../workers/in-process-worker';
 import type { WorkerPool } from '../workers/pool';
 import { AVERAGE_TOLERANCE, onePassAverager, runSlicerAverageCases, type Averager, type SlicerAverageOptions } from './averages';
 import { runGoldenAverageCases } from './golden-averages';
+import { runSelection, SELECTION_USAGE } from './selection.node';
 import { allPassed, DatasetMismatchError, formatReport, runGoldenCases, type CaseResult, type GoldenFile, type ValidationInput } from './cases';
 
 const USAGE = `Usage:
   npm run validate -- --bundle <dir> --golden <golden.json[.gz]> [--group-csv <4_Table_Group_Histograms.csv>]
-  npm run validate -- --fixture <dir>`;
+  npm run validate -- --fixture <dir>
+  ${SELECTION_USAGE}`;
 
 /** The fixture's file names (`web/fixtures/golden-exp1/README.md`). */
 const FIXTURE_FILES = {
@@ -231,6 +238,7 @@ export async function main(
   run = runGoldenCases,
   makeAverager: AveragerFactory = onePassAverager,
 ): Promise<number> {
+  if (args.includes('--selection') || args.includes('--matlab')) return selectionMain(args, log);
   let read;
   try {
     read = await readInputs(args);
@@ -257,6 +265,30 @@ export async function main(
   log(formatReport(results));
   log(`(${((performance.now() - started) / 1000).toFixed(1)} s)`);
   return allPassed(results) ? 0 : 1;
+}
+
+/** The `--selection` mode (U2): the same report and exit codes as {@link main}. */
+async function selectionMain(args: string[], log: (line: string) => void): Promise<number> {
+  let outcome;
+  try {
+    outcome = await runSelection(args);
+  } catch (error) {
+    // Unreadable files or bad options are the inputs' fault; anything else is the harness's.
+    const code = (error as { code?: unknown }).code;
+    if (typeof code === 'string' && (code.startsWith('ERR_PARSE_ARGS') || code === 'ENOENT' || code === 'EACCES') || error instanceof SyntaxError) {
+      log(`validate: ${error instanceof Error ? error.message : String(error)}`);
+      return 2;
+    }
+    log(`validate: the harness crashed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
+    return 3;
+  }
+  if (outcome instanceof Error) {
+    log(`validate: ${outcome.message}`);
+    return 2;
+  }
+  log(`Validating ${outcome.from}`);
+  log(formatReport(outcome.results));
+  return allPassed(outcome.results) ? 0 : 1;
 }
 
 /** Reads a golden file, gzipped (`.gz`) or not. */
