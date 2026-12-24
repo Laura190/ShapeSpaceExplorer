@@ -137,3 +137,16 @@ B's review is in `briefs/week-06/B-reviews.md` on `u3-slicer` (`aebc032`). B ran
   1. Nothing checks that the excluded modules stay out. PyInstaller drops an excluded module silently, and a new import would bring one back unnoticed. Suggestion: list the archive after the build (PyInstaller's `ArchiveReader` / `pyi-archive_viewer`), and fail the build if `PIL`, `readline`, `skimage`, etc. are in it.
   2. The module docstring already said, before this PR, that "the build fails if [scikit-image] is found in the analysis anyway (`--exclude-module`)". `--exclude-module` doesn't fail a build, it only leaves the module out. Point 1 would make that sentence true.
 - **Merge** when the macOS build has passed its smoke test.
+
+## 2026-12-24, records and the lost week-3 follow-ups
+
+- **B's `0a57171` is on master.** B rebased it onto `1c3f946` as `95991b3` and pushed it as #97, merged at 07:47 (head `3581062`). That's why `git branch -r --contains 0a57171` finds nothing. B checked that `briefs/week-05/B-engineering-log.md` on master is identical to the file at `0a57171`. The day-1 records item is done.
+- **The five week-3 follow-ups** are on branch `a-week3-followups` (`66475ab`, from master `f13063a`; local, for the project owner to push):
+  1. `FsSource` refuses a symbolic link that leads outside the bundle; a bundle opened through a link still works. The test is skipped on Windows when links can't be made.
+  2. With a bundle open, a message is shown beside the status line, with Dismiss, rather than in its place (e2e test).
+  3. `Promise.resolve` stays, now with a comment: oxlint's type-aware `require-await` rejects `return size` in an async method with no await. The nit can't be done as written.
+  4. `DataSource.kind` says that Phase 2b's `HttpSource` adds `'http'`.
+  5. The pool replaces ready spares that crash at most `spareTarget` times a minute (unit test, with an injectable clock).
+- **Checks:**
+  - 443 unit tests pass, 8 skipped; typecheck, lint and build are clean; WebKit e2e: 30 passed, 6 skipped.
+  - The symlink and pool tests fail when their fix is taken out.
