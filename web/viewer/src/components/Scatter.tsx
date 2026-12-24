@@ -31,6 +31,8 @@
  * {@link CONTEXT_RESTORE_WAIT_MS} if it never does. A new plot gets a new renderer, so a new context. The
  * camera, colouring and selection come back as they were. More than {@link MAX_CONTEXT_LOSSES} losses in
  * a minute stop the rebuilding and ask for a reload, so a failing GPU can't loop.
+ * Updated 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as A: a camera report that arrives
+ * after the plot is destroyed is ignored (it threw now and then when a second folder replaced the first).
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import createScatterplot from 'regl-scatterplot';
@@ -242,10 +244,16 @@ export function Scatter({
       p.subscribe('select', ({ points: picked }) => onSelectRef.current?.(picked));
       p.subscribe('deselect', () => onSelectRef.current?.([]));
       // Pans and zooms: report once the camera rests, not every frame.
+      // regl-scatterplot publishes 'view' asynchronously, so one from the last frame can arrive after
+      // cleanup has destroyed the plot (its camera is then undefined, and get('cameraTarget') throws).
+      // Ignore it then, and in the timer too. Found 2026-12-24 (A): "undefined is not an object
+      // (evaluating 'Y.target')" in about 1 run in 10 of open-bundle.spec.ts's second-folder test.
       p.subscribe('view', () => {
+        if (cancelled || lost) return;
         if (cameraTimer !== null) clearTimeout(cameraTimer);
         cameraTimer = setTimeout(() => {
           cameraTimer = null;
+          if (cancelled || lost) return;
           const [x, y] = p.get('cameraTarget');
           const distance = p.get('cameraDistance');
           const now = { x, y, zoom: 1 / distance };
