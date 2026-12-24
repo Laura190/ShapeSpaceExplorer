@@ -14,7 +14,8 @@ is ``DIR/sse-convert`` (``sse-convert.exe`` on Windows).
 
 Only what the converter imports is bundled: numpy, h5py and ``scipy.io``. scikit-image is a
 dependency of the package for its tests' reference values, but ``src/`` never imports it, so it
-is left out; the build fails if it is found in the analysis anyway (``--exclude-module``).
+is left out (``--exclude-module``), as well as uninstalled from CI's build environment
+(``packaging/prune_build_env.py``).
 *Updated 2026-12-24 by Claude (Opus 5.5, ``claude-opus-5-5``), working as C (week 6):* Pillow,
 ``readline``, setuptools and pluggy are left out too (:data:`EXCLUDED`), so that the executables
 carry fewer licences (``docs/executable-licences.md``).
