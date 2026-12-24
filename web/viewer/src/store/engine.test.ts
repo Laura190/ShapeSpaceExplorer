@@ -2,6 +2,7 @@
  * Tests for the open bundle's engine (U2, U3), on the committed fixture bundle, with an in-process pool.
  *
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-24 (ticket U2).
+ * Updated 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as A (ticket R2): jobs are activities.
  */
 import { openAsBlob } from 'node:fs';
 import { readdir } from 'node:fs/promises';
@@ -13,6 +14,7 @@ import { ENGINE_TASKS } from '../engine/engine-tasks';
 import { readOutline, streamShapeMeans } from '../engine/stream-mean';
 import { inProcessPool } from '../workers/in-process-worker';
 import type { WorkerPool } from '../workers/pool';
+import { activities } from '../status/activity';
 import { coalescer, engine, followBundle, type Engine } from './engine';
 import { openFolder, type StoreEnvironment } from './store';
 
@@ -107,6 +109,29 @@ describe('engine', () => {
     expect(second).not.toBe(first);
     expect(pools).toHaveLength(made + 1);
     await expect(first.pool.run({ task: 'medoid', payload: { x: new ArrayBuffer(8), y: new ArrayBuffer(8) } })).rejects.toThrow(/terminated/);
+  });
+
+  it('names each running job on the status strip, until it ends however it ends (R2)', async () => {
+    stop = followBundle(factory);
+    await openFolder(await fixtureFolder(), env());
+    await engineReady();
+    const labels = () => activities.value.map((a) => a.label);
+    let finish: (v: number) => void = () => undefined;
+    const ok = coalescer((_p: number) => new Promise<number>((resolve) => (finish = resolve)), undefined, 'Averaging the selection');
+    const running = ok.request(1);
+    await Promise.resolve();
+    expect(labels()).toEqual(['Averaging the selection']);
+    finish(2);
+    await expect(running).resolves.toBe(2);
+    expect(labels()).toEqual([]);
+
+    const failing = coalescer((_p: number) => Promise.reject(new Error('boom')));
+    await expect(failing.request(1)).rejects.toThrow('boom');
+    const throwing = coalescer((_p: number): Promise<number> => {
+      throw new Error('at once');
+    });
+    await expect(throwing.request(1)).rejects.toThrow('at once');
+    expect(labels()).toEqual([]);
   });
 
   it('a request with no engine rejects', async () => {

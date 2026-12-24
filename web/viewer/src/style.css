@@ -88,3 +88,9 @@ button.link { background: none; border: none; padding: 0; color: #0b57d0; text-d
 .track-panels figcaption { font-size: 0.9em; color: #444; margin-bottom: 0.25rem; }
 .track-svg { flex: 1; min-height: 0; width: 100%; height: 100%; }
 .track-status { padding: 1rem; }
+
+/* R2: the status strip at the foot of the page. One line of fixed height that never wraps, so a changing
+   frame rate never resizes the plot above it. Added 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as A. */
+.status-strip { flex: 0 0 1.6rem; display: flex; align-items: center; gap: 1.25rem; padding: 0 1rem; border-top: 1px solid #ddd; font-size: 0.85em; color: #444; white-space: nowrap; overflow: hidden; }
+.status-strip .warning { color: #7a4b00; font-weight: 600; }
+.status-strip .warning:empty { display: none; }

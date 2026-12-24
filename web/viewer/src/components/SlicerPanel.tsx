@@ -15,6 +15,8 @@
  *
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-24 (ticket U3). Exports, Equal axes
  * in the store, and the geometry moved to `slicer/figure.ts`: B, 2026-12-24 (week 7).
+ * Updated 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as A (ticket R2): its strips job is
+ * named on the status strip while it runs (one argument to `coalescer`).
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
@@ -63,7 +65,7 @@ export function SlicerPanel({ active }: { active: boolean }) {
     () =>
       eng === null
         ? null
-        : new StripsController(coalescer((job: StripsJob, signal, e) => computeStrips(job.layout, onePassAverager(e.pool, e.source, e.layout), signal, job.onProgress))),
+        : new StripsController(coalescer((job: StripsJob, signal, e) => computeStrips(job.layout, onePassAverager(e.pool, e.source, e.layout), signal, job.onProgress), undefined, 'Averaging the strips')),
     [eng],
   );
   useEffect(() => () => controller?.dispose(), [controller]);

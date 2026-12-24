@@ -113,3 +113,29 @@ GitHub reported the PR **`CLEAN`, `MERGEABLE`**, so the skipped and step-skipped
   - `features.ts` states the little-endian assumption;
   - `readFeatureColumn` refuses a column whose NaN count differs from the manifest's `missing` (one new test);
   - BUNDLE_FORMAT §8 now says a reader *may* use `min` and `max` before the column loads. The viewer doesn't, because its default scale is a percentile clamp of the column.
+
+### R2 finished: status strip, frame-time monitor, long tasks, capability check (branch `a7-r2-monitoring`)
+- **Status strip** (`components/StatusStrip.tsx`): one line at the foot of the page.
+  - **Activity:** "Idle", "Loading: …", "Computing: …", or both. Engine jobs are named through `coalescer`'s new `label` argument, which marks each job as an activity until it ends however it ends; that gives "Averaging the selection" (Explorer), "Averaging the strips" (Space Slicer, a one-argument change in B's `SlicerPanel.tsx`) and "Reading the outlines" (the overlay). Loading comes from the store: the bundle, the track index, a feature column.
+  - **Frame rate** and **"slow rendering"**: `requestAnimationFrame` over a 2 s window; slow when the median frame is over 50 ms with at least 1 s of frames, cleared under 40 ms so it doesn't flicker. One long frame among fast ones doesn't count. The monitor is reset when the page is hidden, so the gap isn't read as a frame.
+  - **Long tasks** in the last 10 s, where the browser reports them (Chromium only; elsewhere the strip says nothing about them).
+  - Fixed height, no wrapping: a changing frame rate never resizes the plot (the lesson from #117, where a longer status line moved the points). The strip reports twice a second, not every frame. Only "slow rendering" is in a live region; the long-task count can change every half second.
+- **Capability check** (`status/monitor.ts`), once on load, on a throwaway canvas.
+  - It tests what the plot actually needs: WebGL **1** with the four extensions regl-scatterplot 1.16 asks for (`OES_texture_float`, `OES_element_index_uint`, `WEBGL_color_buffer_float`, `EXT_float_blend`), not WebGL 2.
+  - It also reads software rendering (reusing `softwareFromRenderer` from the drawing check), the largest texture, the cores and `deviceMemory`.
+  - The header shows a notice only for what is known to matter: no WebGL, missing extensions, software rendering, one background worker (2 cores or fewer), 4 GB or less. The strip's tooltip describes the device.
+  - **Not done here:** choosing the outline budget from `deviceMemory` (the plan's 50 MB at 4 GB or less; the cache's default is 64 MB) belongs with R1's limits. There is no documented minimum spec to compare against until R4 measures real devices.
+- **Tests:**
+  - 20 new unit tests (`status/monitor.test.ts`, `status/activity.test.ts`, one in `store/engine.test.ts`): window, threshold and hysteresis, one long frame, reset, a frozen page, the long-task window, the notices and the texts.
+  - `e2e/status-strip.spec.ts`, 5 tests: Idle and a frame rate; the Space Slicer's job named while it runs (a `MutationObserver` records every text, since the job is short on the fixture); slow frames (80 ms busy each, for 3 s) show "slow rendering", which clears afterwards; a 300 ms long task (skipped where unsupported); and without WebGL, the header says so.
+  - None needs the plot drawn, so none skips without WebGL2.
+- **Checks:** typecheck, lint and build clean; 538 unit tests passed with the example data; the whole WebKit suite gave 40 passed and 7 skipped (the long-task test is the new skip); the strip and context-loss specs passed 3 runs out of 3. Chromium and Firefox are left to CI. Locally, WebKit reports the generic "Apple GPU", so no notice appears; CI's headless Chromium may render in software and show the notice, which would be correct, so no test asserts its absence.
+- **Experiment 3 timing** (promised on #112): B measured the Track Viewer's first showing at 1.25-1.52 s, reading the track index. It's in the plan's R2 row, and the strip now says "Loading: reading the tracks" meanwhile.
+- **Schedule:** R2 had two days in week 8; it is done in week 7, so A's week 8 is free. Plan §9.1 row 8 updated.
+- **CI's first run (#118):** Chromium and Firefox each failed two `app-shell.spec.ts` tests. CI's browsers do show the capability notice, rightly: Firefox there has **no WebGL at all** ("could not start WebGL"), and headless Chromium renders in software ("drawing without the graphics chip"). The notice had `role="note"`, which the tests use to find the view note (`viewNote`), so `getByRole('note')` found two. The notice no longer has that role.
+- **A flaky test found while checking the merge with `master`:** `open-bundle.spec.ts`'s "a second folder replaces the first" failed now and then with a page error, `undefined is not an object (evaluating 'Y.target')`.
+  - **How often:** 2 of 12 runs on this branch, and 1 of 20 on `master` itself, so the cause is already there.
+  - **Cause:** regl-scatterplot publishes `view` asynchronously. One from the last frame can arrive after cleanup has destroyed the plot. `Scatter`'s handler then started a fresh camera timer, and 250 ms later `get('cameraTarget')` read `camera.target` on a plot whose `camera` is `undefined`. The camera report is mine, from U2.
+  - **Fix:** the handler and the timer return once the plot is cancelled or its context lost.
+  - **Result:** 40 runs out of 40 passed; the whole WebKit suite gave 40 passed and 7 skipped. Fixed in this PR rather than a separate one, because CI on any viewer PR could hit it.
+- **Merged `master` into this branch** (#112, #114 and #116 had landed): the log conflicted with #116's sections, and both are kept, #116's first. Rechecked after the merge: typecheck and lint clean, 539 unit tests passed with the data, and WebKit e2e as above.

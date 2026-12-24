@@ -24,6 +24,8 @@
  * @packageDocumentation
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-24 (ticket U2; interface agreed with
  * B for U3).
+ * Updated 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as A (ticket R2): each coalescer job is
+ * an activity on the status strip while it runs.
  */
 import { effect, signal, type ReadonlySignal } from '@preact/signals';
 import { OutlineCache, readOutlineLayout, type OutlineLayout, type OutlineManifest } from '../data/outline-cache';
@@ -31,6 +33,7 @@ import type { DataSource } from '../data/source';
 import { createEngineWorker } from '../engine/medoid-job';
 import { RestartCoalescer, type CancelSpacing } from '../engine/restarts';
 import { defaultPoolSize, WorkerPool } from '../workers/pool';
+import { startActivity } from '../status/activity';
 import { ready } from './store';
 
 /** What a view gets to run its jobs on. */
@@ -69,14 +72,27 @@ let closing = new AbortController();
  * @param run - Starts a job; it must reject soon after `signal` aborts. `signal` also aborts when the
  * engine closes.
  * @param gapMs - Shortest time between cancels (default 100, plan E3).
+ * @param label - What its jobs do, for the status strip while one runs (R2): "Averaging the selection".
  * @returns The coalescer. A request made while there is no engine rejects with an `Error`.
  */
-export function coalescer<P, R>(run: (params: P, signal: AbortSignal, e: Engine) => Promise<R>, gapMs?: number): RestartCoalescer<P, R> {
+export function coalescer<P, R>(
+  run: (params: P, signal: AbortSignal, e: Engine) => Promise<R>,
+  gapMs?: number,
+  label = 'Computing',
+): RestartCoalescer<P, R> {
   return new RestartCoalescer<P, R>(
     (params, signal) => {
       const e = current.value;
       if (e === null) return Promise.reject(new Error('No bundle with outlines is open'));
-      return run(params, AbortSignal.any([signal, closing.signal]), e);
+      const done = startActivity(label);
+      let job: Promise<R>;
+      try {
+        job = run(params, AbortSignal.any([signal, closing.signal]), e);
+      } catch (error) {
+        done();
+        throw error;
+      }
+      return job.finally(done);
     },
     { spacing, gapMs },
   );
