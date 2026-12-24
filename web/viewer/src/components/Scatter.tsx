@@ -16,10 +16,13 @@
  * recolours the points (by group) without rebuilding the plot, so the camera and selection stay.
  * Updated 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5) as A, review of #87: a colouring that
  * changes while the first draw is still running is drawn when it finishes, not lost.
+ * Updated 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as A (ticket U2): the camera
+ * (`camera`, `onCamera`) in normalised coordinates, for the URL hash (#81).
  */
 import { useEffect, useRef } from 'preact/hooks';
 import createScatterplot from 'regl-scatterplot';
 import { normalisePositions, stackColours, type Points } from '../data/bundle';
+import type { Camera } from '../store/hash';
 import { VIEWER_DRAWING, type DrawingSettings } from './drawing';
 
 interface Props {
@@ -38,7 +41,24 @@ interface Props {
   onSelect?: (indices: number[]) => void;
   /** Each point's category and the colours by category; by stack when not given. */
   colouring?: Colouring;
+  /**
+   * The camera (centre in normalised coordinates, and zoom), or `null` for the whole plot. Applied at
+   * the start, and again whenever it differs from what the plot last reported (a hand-edited hash).
+   */
+  camera?: Camera | null;
+  /** Called after the user pans or zooms (at most every {@link CAMERA_REPORT_MS}); `null` for the default view. */
+  onCamera?: (camera: Camera | null) => void;
 }
+
+/** How long the camera must rest before {@link Props.onCamera} is called. */
+export const CAMERA_REPORT_MS = 200;
+
+/** The library's own starting view: centre (0, 0), distance 1. */
+const isDefaultCamera = (c: Camera): boolean => Math.abs(c.x) < 1e-6 && Math.abs(c.y) < 1e-6 && Math.abs(c.zoom - 1) < 1e-6;
+
+/** Whether two cameras differ by more than rounding in the hash. */
+const sameCamera = (a: Camera | null, b: Camera | null): boolean =>
+  a === null || b === null ? a === b : Math.abs(a.x - b.x) < 1e-9 && Math.abs(a.y - b.y) < 1e-9 && Math.abs(a.zoom - b.zoom) < 1e-9 * Math.max(1, a.zoom);
 
 /** Points' categories (0, 1, …) and one `#rrggbb` per category. */
 export interface Colouring {
@@ -49,7 +69,7 @@ export interface Colouring {
 /** A regl-scatterplot instance. */
 export type Scatterplot = ReturnType<typeof createScatterplot>;
 
-export function Scatter({ points, onDrawn, onError, onPlot, drawing = VIEWER_DRAWING, selected, onSelect, colouring }: Props) {
+export function Scatter({ points, onDrawn, onError, onPlot, drawing = VIEWER_DRAWING, selected, onSelect, colouring, camera = null, onCamera }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const plotRef = useRef<Scatterplot | null>(null);
@@ -60,6 +80,12 @@ export function Scatter({ points, onDrawn, onError, onPlot, drawing = VIEWER_DRA
   selectedRef.current = selected;
   const colouringRef = useRef(colouring);
   colouringRef.current = colouring;
+  const cameraRef = useRef(camera);
+  cameraRef.current = camera;
+  const onCameraRef = useRef(onCamera);
+  onCameraRef.current = onCamera;
+  /** The camera the plot last reported (or was given), so a report coming back is not applied again. */
+  const shownCameraRef = useRef<Camera | null>(camera);
   /** The positions drawn, kept for recolouring. */
   const xyRef = useRef<{ x: Float32Array; y: Float32Array } | null>(null);
   /** The colouring last drawn (`undefined`: by stack). */
@@ -85,6 +111,7 @@ export function Scatter({ points, onDrawn, onError, onPlot, drawing = VIEWER_DRA
     let plot: Scatterplot | null = null;
     let observer: ResizeObserver | null = null;
     let cancelled = false;
+    let cameraTimer: ReturnType<typeof setTimeout> | null = null;
     try {
       const size = () => ({
         width: Math.max(1, Math.floor(container.clientWidth)),
@@ -106,7 +133,9 @@ export function Scatter({ points, onDrawn, onError, onPlot, drawing = VIEWER_DRA
         backgroundColor: '#ffffff',
         colorBy: 'valueA',
         pointColor: colours,
+        ...(camera !== null ? { cameraTarget: [camera.x, camera.y] as [number, number], cameraDistance: 1 / camera.zoom } : {}),
       });
+      shownCameraRef.current = cameraRef.current;
       const p = plot;
       p.draw({ x, y, valueA: category }, { zDataType: 'categorical' }).then(
         () => {
@@ -122,6 +151,20 @@ export function Scatter({ points, onDrawn, onError, onPlot, drawing = VIEWER_DRA
       );
       p.subscribe('select', ({ points: picked }) => onSelectRef.current?.(picked));
       p.subscribe('deselect', () => onSelectRef.current?.([]));
+      // Pans and zooms: report once the camera rests, not every frame.
+      p.subscribe('view', () => {
+        if (cameraTimer !== null) clearTimeout(cameraTimer);
+        cameraTimer = setTimeout(() => {
+          cameraTimer = null;
+          const [x, y] = p.get('cameraTarget');
+          const distance = p.get('cameraDistance');
+          const now = { x, y, zoom: 1 / distance };
+          const reported = isDefaultCamera(now) ? null : now;
+          if (sameCamera(reported, shownCameraRef.current)) return;
+          shownCameraRef.current = reported;
+          onCameraRef.current?.(reported);
+        }, CAMERA_REPORT_MS);
+      });
       let hidden = false;
       observer = new ResizeObserver(() => {
         if (!shown()) {
@@ -140,6 +183,7 @@ export function Scatter({ points, onDrawn, onError, onPlot, drawing = VIEWER_DRA
     }
     return () => {
       cancelled = true;
+      if (cameraTimer !== null) clearTimeout(cameraTimer);
       plotRef.current = null;
       if (plot !== null) onPlot?.(null);
       observer?.disconnect();
@@ -152,6 +196,15 @@ export function Scatter({ points, onDrawn, onError, onPlot, drawing = VIEWER_DRA
     const p = plotRef.current;
     if (p !== null && colouring !== drawnColouringRef.current) recolour(p);
   }, [colouring]);
+
+  // A camera from outside (a hand-edited hash): move to it.
+  useEffect(() => {
+    const p = plotRef.current;
+    if (p === null || sameCamera(camera, shownCameraRef.current)) return;
+    shownCameraRef.current = camera;
+    const c = camera ?? { x: 0, y: 0, zoom: 1 };
+    void p.set({ cameraTarget: [c.x, c.y], cameraDistance: 1 / c.zoom });
+  }, [camera]);
 
   // A new selection from the store (another tab, a cleared bundle): show it without an event back.
   useEffect(() => {

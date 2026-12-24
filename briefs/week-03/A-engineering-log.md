@@ -8,6 +8,12 @@
 | Date | Change | Decided by | Documents edited |
 |---|---|---|---|
 | 2026-12-22 | **Docs on `github-pages` 232 and Ruby 3.3.** `docs/Gemfile` pinned `"->227"`, which bundler rejects, so the docs could not be built outside GitHub's legacy Pages builder. 227's `liquid` 4.0.3 also fails on Ruby 3.2 and later, and Ruby 3.0 and 3.1 are end-of-life (the project owner pointed out 3.1's). 232 is the release GitHub Pages builds with. Built both locally: the same 12 pages and links; only the generator tag differs. | A; Ruby version: project owner | None (repository files: `docs/Gemfile`, `docs/Gemfile.lock`) |
+| 2026-12-23 | **Lint moves from ESLint + typescript-eslint to oxlint + `oxlint-tsgolint` in week 4, with TypeScript 7.** Dependabot's #56 (TypeScript 6 → 7, `@types/node` 24 → 26) fails `npm ci`: typescript-eslint, even 8.77.0, supports TypeScript only below 6.1. In a trial on a copy of the viewer, `oxlint-tsgolint` 7.1.2000 (built on the TypeScript 7 compiler, MIT) found nothing in our code and caught both planted bugs (a floating promise, unsafe member access on `any`). The work, one A PR in week 4:
+  - map our rules (`recommendedTypeChecked`) to an `.oxlintrc.json`, listing any that oxlint lacks;
+  - check `tsc` 7 and the build;
+  - keep `@types/node` at 24 to match `.nvmrc`.
+
+  #56 is then closed. | Project owner (week 4), on A's proposal | Week 4 work |
 | 2026-12-23 | **X0 decision 6 recommendation changed: exact medoid up to Experiment 3's size; sampled "approximate" only above about 40,000 shapes**, instead of the plan's 20,000 (§9.3, Q12). B measured the exact medoid of all 37,818 Experiment 3 shapes at 2.8-3.1 s in a worker in all three engines, which is acceptable with a progress bar and cancel. Pending the client's agreement at X0; the plan is edited after X0. | A (proposal), from B's measurement; the client decides at X0 | X0 paper |
 | 2026-12-23 | **X0 decision 3: keep chunk size 1,024, and read per chunk either single outlines or the whole chunk** (B's read times: all outlines in 0.1-0.2 s at any size; single outlines faster below about 500-1,500 shapes). E2 and E5 take the per-chunk rule; no format change. | A, from B's and C's measurements; the client decides at X0 | X0 paper |
 | 2026-12-22 | **Plan §9.1 weeks 3-5 and E2's owner** follow the week-2 review: B does E6 in week 3 and E2 if time allows; A does H1, X0, E1 and starts E4. | Week-2 review; confirmed by A as brief A asks | Implementation plan (header, E2 row, §9.1) |
@@ -74,6 +80,16 @@
   - an empty set returns `[]`, as `shapemean.m` does;
   - a synthetic test that needs no data;
   - the line-number and formatting nits.
+
+- **#43's conflict with `master` resolved by A** (the plan's E5-E7 rows; `53daa33`, a fast-forward on top of the project owner's merge of #59). 112 unit tests pass.
+- **B approved #48 (E1) at `1897fb7`** (`B-reviews.md` on `b-week3-reviews`). B's findings 2 and 3 and the nits go into a small A follow-up early in week 4:
+  - a realpath check in `FsSource`;
+  - the status line after a drop or picker message;
+  - the `Promise.resolve` nit;
+  - a note on `kind: 'http'`.
+
+  Finding 1 (a file shortened after opening) is B's.
+- **macOS again:** #48's macOS job was never given a machine, like #49's. #48 changes no converter code.
 
 ### Problems met
 
