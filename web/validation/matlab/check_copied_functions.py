@@ -1,10 +1,10 @@
-"""Check that the MATLAB functions copied into ``export_golden.m`` and ``average_selection.m`` match their sources.
+"""Check that the MATLAB functions copied into the validation scripts match their sources.
 
-``export_golden.m`` (and, for four functions, ``average_selection.m``) contains copies of ShapeSpaceExplorer functions so that it runs
-without the repository on the MATLAB path. Each copy may differ from its source only
-by an added first comment line naming the source, an added ``end`` closing the
-function, and removed progress-bar lines. This script removes those allowed
-differences and compares the rest line by line, so a copy cannot drift unnoticed.
+``export_golden.m`` (and, for four functions, ``average_selection.m``) contains copies of
+ShapeSpaceExplorer functions so that it runs without the repository on the MATLAB path. Each
+copy may differ from its source only by an added first comment line naming the source, an
+added ``end`` closing the function, and removed progress-bar lines. This script removes those
+allowed differences and compares the rest line by line, so a copy cannot drift unnoticed.
 
 Run from the repository root::
 
@@ -15,8 +15,8 @@ status 1 if any copy differs.
 
 :Author: Claude (Opus 5.5, ``claude-opus-5-5``), working as developer A, 2026-12-21.
 :Ticket: F5 (issue #7).
-:Updated: 2026-12-24 by Claude (Opus 5.5, ``claude-opus-5-5``), working as A (ticket U2): also checks
-    the four functions copied into ``average_selection.m``.
+:Updated: 2026-12-24 by Claude (Opus 5.5, ``claude-opus-5-5``), working as A (ticket U2):
+    also checks the four functions copied into ``average_selection.m``.
 """
 
 from __future__ import annotations
@@ -38,7 +38,9 @@ ADDED_COMMENT = re.compile(
     r"\s*% (From |InteractiveShapeSlicer\.m lines 366|\(progress bar\)|it assigns every)"
 )
 #: Lines removed from calculateGravityTrackFrom on purpose (the waitbar progress bar).
-REMOVED_FROM_SOURCE = re.compile(r"\s*(h=waitbar|msg =\['prepare shape track|waitbar\(i/N|close\(h\);)")
+REMOVED_FROM_SOURCE = re.compile(
+    r"\s*(h=waitbar|msg =\['prepare shape track|waitbar\(i/N|close\(h\);)"
+)
 
 
 class CopiedFunction(NamedTuple):
@@ -114,7 +116,9 @@ def source_lines(copied: CopiedFunction) -> list[str]:
     """
     lines = (REPO_ROOT / copied.source).read_text(encoding="utf-8").splitlines()
     selected = lines[copied.first_line - 1 : copied.last_line]
-    return strip_trailing_blank_lines([line for line in selected if not REMOVED_FROM_SOURCE.match(line)])
+    return strip_trailing_blank_lines(
+        [line for line in selected if not REMOVED_FROM_SOURCE.match(line)]
+    )
 
 
 def differences(copied: CopiedFunction, script_lines: list[str]) -> list[str]:
@@ -159,7 +163,8 @@ def main() -> int:
                 continue
             diff = differences(copied, script_lines)
             status = "IDENTICAL" if not diff else f"{len(diff)} differing lines"
-            print(f"  {copied.name} ({copied.source}:{copied.first_line}-{copied.last_line}): {status}")
+            where = f"{copied.source}:{copied.first_line}-{copied.last_line}"
+            print(f"  {copied.name} ({where}): {status}")
             for line in diff:
                 print(f"    {line}")
             failed += bool(diff)
