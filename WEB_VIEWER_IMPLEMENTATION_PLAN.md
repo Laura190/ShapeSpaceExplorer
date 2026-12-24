@@ -83,7 +83,7 @@ Assumed team; adjust the calendar if it differs.
 | MATLAB reference runs | **S** (the client) | about 1-2 days total | Runs the golden-output script on Experiment 1 (and a few Experiment 3 cases) and returns the output file. A supports by call |
 | Scientist / client | **S** | about 1 hour a week, plus acceptance | Answers data questions, checks results visually, signs off |
 
-Working rules: all work happens in the fork `Laura190/ShapeSpaceExplorer`, on feature branches with a PR to the fork's `master`; nothing goes to `cmcb-warwick` before P6. One reviewer per PR, and CI must be green. The format spec (`web/schema/BUNDLE_FORMAT.md`) changes only by a PR that bumps its version. Decisions taken in tickets go back into the architecture plan as a D-entry.
+Working rules: all work happens in the fork `Laura190/ShapeSpaceExplorer`, on feature branches with a PR to the fork's `master`; nothing goes to `cmcb-warwick` before P6. One reviewer per PR, and CI must be green. The format spec (`web/schema/BUNDLE_FORMAT.md`) changes only by a PR that bumps its version. Decisions taken in tickets go back into the architecture plan as a D-entry. *Changed 2026-12-24 by Claude (Opus 5.5, `claude-opus-5-5`) as technical lead (week-6 review), decided by the project owner:* each team member **pushes their own branches and opens their own PRs**; the project owner merges. `master` no longer requires branches to be up to date before merging, so a merge doesn't force the other open PRs to update and rerun CI; the eleven required checks stay, CI runs on every `master` push, and a failing `master` run is fixed first by the author of the last merge. Log entries go in the PR of the work they describe, or in one records PR per person at the end of the week. A PR that names a reviewer waits for that review.
 
 ## 5. Bundle format v1 (the contract both halves code against)
 
@@ -232,7 +232,7 @@ Outlines are stored as Float32 while MATLAB averages in double precision. The ga
 | 5 | Only Python 3.12 is tested, while `pyproject.toml` accepts any later version | A user with Python 3.13 or later installs an untested combination. Either add the newest version the pinned packages support to the matrix, or cap `requires-python` | A with C | Before P1. *Done 2026-12-23 (C), both:* a fourth `python` job, "Converter and tools (Python 3.14, ubuntu-24.04)", runs the converter and tools tests on 3.14 (all 197 passed locally on 3.14 first). 3.14 is the newest Python with wheels for every pinned package on all three systems; h5py 3.16.0 has none for 3.15, so `requires-python` is now `>=3.12,<3.15`, and pip on 3.15 says which Python is needed instead of failing to compile h5py. Lift the cap and add 3.15 once h5py ships its wheels. The three existing check names are unchanged. *Merged 2026-12-23 (#70); the project owner added "Converter and tools (Python 3.14, ubuntu-24.04)" to `master`'s required checks the same day.* |
 | 6 | Real-data tests never run in CI (by design: §7.1, no data in CI) | The MATLAB golden comparison and the real-bundle checks are skipped silently in CI | C, for every converter PR | Now: converter PRs state "tests run on the development machine with data" |
 
-CI also runs on brief-only PRs (about a minute, no cost on a public repository): left as it is.
+CI also runs on brief-only PRs (about a minute, no cost on a public repository): left as it is. *Changed 2026-12-24 by Claude (Opus 5.5, `claude-opus-5-5`) as technical lead (week-6 review):* with many records PRs open at once, each rerun was 2-2.5 minutes of waiting, and the macOS job could sit 15 minutes for a runner. A's week-7 task: PRs that change only Markdown skip the heavy jobs (skipped jobs satisfy the required checks), and the macOS converter job runs only when `web/converter/` changes or on `master`. `check_copied_functions.py` joins the Linux job.
 
 ## 8. Release 1 acceptance checklist
 
@@ -261,8 +261,8 @@ Each line traces to a client decision in architecture §0.
 | 4 | X0, E4, E5 started (done) | E2, U6 data layer, E7 scaffold (done) | ~~C3 fixes~~ CI gap 5, `--groups-mat`, pipx groundwork (done) |
 | 5 | ~~E4,~~ E5, E7 (index sets, groups, FFT fields) (**M2 sign-off**, day 4), lint to oxlint with TypeScript 7 (after E5; closes #56) | ~~U6~~ E7 (slicer strips and squares), **U1** (from A), U6 editor (stretch) | P1 started (versioning, executables) |
 | 6 | ~~U1,~~ U2 | U6 editor (if not done), U3 | P1 |
-| 7 | U2, U5 | U3 | (light) |
-| 8 | U5, R2 | U3, U4 | (light) |
+| 7 | U2 (client's check), U5, CI for docs-only PRs, R2 started | U3 (finished), U4 started | (light: week-9 hand-over, executables check) |
+| 8 | ~~U5,~~ R2 | ~~U3,~~ U4 | (light) |
 | 9 | R3, review | U4, R1 | P1 tested by a non-developer |
 | 10 | Experiment 3 performance pass | R4, R5 | P3 (converter guide) |
 | 11 | P3, P4 | P4 | P3, P4 |
@@ -271,6 +271,8 @@ Each line traces to a client decision in architecture §0.
 *Changed 2026-12-23 by Claude (Opus 5.5, `claude-opus-5-5`) as technical lead (week-4 review):* week 4 did more than planned. A finished E4 and started E5; B did E2 plus the U6 data layer and the E7 scaffold. So in week 5 **U1 moves from A to B**, and B adds the E7 slicer averages. A keeps E5, E7's index-set, group and FFT cases, and the M2 sign-off. In week 6 A starts U2 on B's U1, and B builds U3. Briefs: `briefs/week-05/`.
 
 *Changed 2026-12-23 by Claude (Opus 5.5, `claude-opus-5-5`) as technical lead:* A's week 5 also takes the move from ESLint + typescript-eslint to oxlint + `oxlint-tsgolint`, with TypeScript 7. The project owner decided it on 2026-12-23 (week 3), but the record stayed on an unmerged branch (`a-week3-docs`), so no brief carried it. It's done after E5, so that B isn't waiting, and Dependabot's #56 then closes. Reasons and the trial: `briefs/week-05/A-engineering-log.md`.
+
+*Changed 2026-12-24 by Claude (Opus 5.5, `claude-opus-5-5`) as technical lead (week-6 review):* week 6 merged U2 and U3's working view, so both A and B are about half a week ahead. In week 7 A closes U2 with the client's check, builds U5 and starts R2; B finishes U3 and starts U4. Week 8 is left with R2 for A and U4 for B. Briefs: `briefs/week-07/`.
 
 ### 9.2 External dependencies (blocking questions)
 
