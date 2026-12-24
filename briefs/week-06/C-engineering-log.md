@@ -71,5 +71,16 @@
 - The executables workflow will check Windows and macOS on the PR.
 - **Why `git switch -c … origin/master` half-failed twice:** `.git/config.lock` exists in the main repository: empty, read-only, dated 03:41 today. Creating a branch from `origin/master` also writes its upstream to `.git/config`, so the lock refused it after the files had already changed. I left the lock alone, because it may be one of the sandbox's placeholders. Until it goes, no session can write `.git/config`. Plain switches work, as does `git switch --no-track -c`.
 
+### Uninstall, don't fail (project owner) — `c15-exclude-unused`, `4344a31`
+- **The request:** an extra, unneeded package in the build environment should not fail the build; uninstall it.
+- **What could fail:** nothing checks for the excluded modules (`--exclude-module` drops them silently; the docstring wrongly said the build failed on scikit-image, now fixed). What did fail was the licence report on the build environment, which runs before the build. In week 5 it stopped on Windows at `colorama` and `argcomplete`, which only the runner had.
+- **The change:** `packaging/prune_build_env.py` keeps numpy, h5py and SciPy (what `src/` imports), PyInstaller, pytest (the smoke test's synthetic folder comes from `tests/conftest.py`, which imports it) and pip, with everything they require (markers evaluated, extras left out), plus `sse-convert` itself without following its requirements, which include scikit-image. It uninstalls the rest with pip. The executables workflow runs it before the licence report. Without `--uninstall` it only lists, so running it in a development environment by mistake changes nothing. The `--exclude-module` list stays: readline is in the standard library, and setuptools is PyInstaller's own requirement.
+- **Checked** in a scratch environment set up as CI does (`uv venv --seed`, `requirements-dev.txt` and the build requirements):
+  - 13 packages uninstalled (attrs, imageio, jsonschema and its two helpers, lazy-loader, networkx, pillow, rpds-py, ruff, scikit-image, tifffile, typing-extensions); a second run finds none;
+  - the licence report passes on the 13 that remain (0 not allowed; it warns that the entries for scikit-image, Pillow, colorama and argcomplete now match nothing, which doesn't fail);
+  - the build is 63.9 MB, and the smoke test passes, with none of the excluded packages in the archive.
+- `tests/test_prune_build_env.py` adds 4 tests. Converter suite with the real data: 320 passed, 3 skipped. Ruff is clean, and no version change is needed.
+- `master` merged into the branch (`b88b02d`), so this log and the licence list are here.
+
 ---
 *Log written by Claude (Opus 5.5, `claude-opus-5-5`), working as C.*
