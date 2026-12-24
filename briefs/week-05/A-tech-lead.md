@@ -21,11 +21,13 @@ Tickets: **E5** (finish), **E7** (averages: index sets, groups, FFT fields), the
 Disk: 4.1 GB free. The heap profile needs a Chromium build (about 720 MB): put it in your scratch folder and delete it the same day.
 
 ## Day 1: records, the date, and the briefs PR
-1. **The M2 sign-off date:** fix it with the client through the project owner, for day 4 or 5 (half an hour). Put it in the plan's Q12 row.
+1. **The M2 sign-off date:** fix it with the client through the project owner, for day 4 or 5 (half an hour). Put it in the plan's Q12 row. *Set 2026-12-23:* **day 4**.
 2. **Ask the project owner to open the PR for `week-05-briefs`,** and review and merge it before the week's other PRs (review problem 1). It also brings the week-4 briefs and the X0 outcome table to `master`.
 3. **Plan §9.1** is adjusted on `week-05-briefs`: U1 moves to B in week 5, and U2 starts your week 6. Check the rows and change them if you disagree.
 4. **#56 (TypeScript 7):** run the typecheck once on its branch and note in your log what breaks. Leave the PR blocked.
 5. **The client's folder check:** the week-4 brief asked for Chrome, Edge, Firefox and Safari. Only Chrome and Firefox (on the laptop) are recorded. Ask the project owner whether the client sent the rest. If not, it waits for R4 (the client's Mac).
+   *Answered 2026-12-23 (project owner):* the client sent no other browser results, so Edge and Safari wait for R4.
+6. *Added 2026-12-23 (A, project owner's decision):* **move lint to oxlint with TypeScript 7, after E5,** so B isn't waiting. Replace ESLint + typescript-eslint with oxlint + `oxlint-tsgolint`; map `recommendedTypeChecked` to `.oxlintrc.json` and list any rule oxlint lacks; TypeScript 7 for `tsc` and the build; `@types/node` stays at 24, to match `.nvmrc`. Then close #56. The week-3 decision and this week's trial are in the log.
 
 ## Days 1-3: E5 finish
 Your list from last week:
@@ -65,4 +67,5 @@ In `cases.ts`, where the `averages` place is marked:
 - [ ] E7: every Experiment 1 case passing, averages and FFT fields included, nothing skipped on the full data
 - [ ] M2 sign-off held, with the outcome recorded (or the fixes listed for week 6)
 - [ ] `week-05-briefs` merged; the #56 note in your log
+- [ ] Lint moved to oxlint with TypeScript 7, and #56 closed
 - [ ] Your log written, with any deviation written back into the plan
