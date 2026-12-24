@@ -68,3 +68,12 @@ I read it line by line against `InteractiveShapeSlicer.m` (`open_ClickedCallback
 
   - Reading the 151 kB column costs about 100-300 ms. The rest is the colouring and the redraw of 37,818 points, plus Playwright's round trips.
   - Plan §7.1's weekly check has no target for recolouring; under a second, it's fine to use. If R4's integrated-GPU laptop is much slower, the first thing to try is computing the colour steps without re-sorting on every clamp change.
+
+### Day 1, the Markdown-only test PR (#115, closed)
+After #109 merged, #115 changed one line of `briefs/week-07/A-tech-lead.md`. Run 51630920270 took **19 s** (17:05:47 to 17:06:06 UTC):
+- `What changed`, `docs` and `large-files` ran;
+- `viewer`, `contract` and `licences` were skipped;
+- the three Linux and Windows `python` jobs and the three browsers passed in 2-6 s, every step skipped;
+- macOS did not run.
+
+GitHub reported the PR **`CLEAN`, `MERGEABLE`**, so the skipped and step-skipped jobs satisfy all 11 required checks. Closed without merging, and its branch deleted.
