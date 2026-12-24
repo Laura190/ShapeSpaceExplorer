@@ -128,3 +128,11 @@ Experiment 1 bundle at 5 × 5:
   slicer: 7 passed. A's `u2-average` has the same failure; I sent A the identical change.
 - Whole suite in WebKit after the fix: **26 passed, 6 skipped**. A applied the same text by hand as `1d5fc36` on `u2-average`; the file is byte-identical on both branches.
 - Not run locally: Chromium and Firefox (CI runs them).
+
+### Review of A's U2 (`u2-average` at `e10202a`)
+- Written up in `briefs/week-06/B-reviews.md`. Ran it detached in my own worktree (A's worktree is on
+  another branch; left alone): typecheck and lint clean, 419 unit tests, 36 with the data, e2e in
+  WebKit 28 passed. Verdict: good to merge. One small fix first (the download URL revoked after 1 s,
+  where #87 settled on 10 s). Shared helpers: downloads and stack ranges are duplicated across our
+  branches; we keep one each. The view job state machines (AveragePanel, StripsController) can share
+  a base if a third view needs one. A hidden Explorer doesn't cancel its run (my Slicer does).
