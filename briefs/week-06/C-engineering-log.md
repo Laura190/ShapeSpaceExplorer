@@ -90,5 +90,17 @@
 - `master` merged into the branch (`b88b02d`), so this log and the licence list are here.
 - **#100 merged** (`f13063a`). Merging `master` into #101 again gave one conflict, in this log, where both branches had added a section; I kept both, in order. On #101's last run, the macOS executable job was cancelled without running a step: no runner again, like A's finding on #100. The push starts a fresh run.
 
+### #101 merged (`842e471`); records — branch `c16-records-101`
+- **Before the merge, #101's last executables run** (51563736656, `6f45fb2`) passed on all three systems:
+
+  | System | Uninstalled | Licence report | Size (was) | First start |
+  |---|---|---|---|---|
+  | Windows | 19, including the runner's `argcomplete`, `pipx`, `click`, `filelock`, `platformdirs`, `userpath` | 16 packages, 0 not allowed | 56.9 MB (65.4) | 2.65 s |
+  | macOS | 14 (with `certifi`) | 14, 0 not allowed | 33.4 MB (39.6) | 0.78 s |
+  | Linux | 13 | 13, 0 not allowed | 75.3 MB (84.0) | 1.13 s |
+
+  So the Windows runner's extras, which failed the report in week 5, are now just uninstalled.
+- **Records:** the install page's and the outline's sizes; the licence list loses the rows for Pillow, readline and ncurses, setuptools and pluggy, and says what replaced them. P5 should list a current run again before relying on it.
+
 ---
 *Log written by Claude (Opus 5.5, `claude-opus-5-5`), working as C.*
