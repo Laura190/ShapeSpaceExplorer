@@ -258,10 +258,14 @@ jobs:
         run: bundle exec jekyll build --destination "$RUNNER_TEMP/site"
         env:
           JEKYLL_ENV: production
+      # The converter pages (P3's first draft) added by Claude (Opus 5.5, claude-opus-5-5),
+      # working as C, 2026-12-24.
       - name: Check that every page is there
         run: |
           for page in index.html 404.html about/index.html getting_started/index.html \
-            cell_segmentation/index.html shape_manifold_embedding/index.html; do
+            cell_segmentation/index.html shape_manifold_embedding/index.html \
+            converter/index.html converter/install/index.html converter/convert/index.html \
+            converter/problems/index.html; do
             test -s "$RUNNER_TEMP/site/$page" || { echo "missing: $page"; exit 1; }
           done
 
