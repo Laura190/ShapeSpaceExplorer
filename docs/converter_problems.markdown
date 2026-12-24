@@ -47,7 +47,7 @@ where MATLAB saved `CellShapeData_slim.mat`.
 | Message | What it means |
 |---|---|
 | `ERROR … exists and is not a bundle; choose another output folder` | the second folder already holds other files. The converter only replaces a bundle, or fills an empty folder, so it never deletes your files: give a new folder name |
-| `ERROR permission denied (…). Choose an output folder you can write to, and check that you can read the analysis folder` | if the file named is in the output folder, you can't write there, for example in `Program Files` or a read-only network share: choose a folder of your own, such as `C:\Users\you\SSE`. If it is in **Documents**, Windows' **controlled folder access** (Windows Security → Ransomware protection) may be on: choose a folder outside Documents, or allow `sse-convert.exe` there (*to be confirmed in week 9*). If the file named is one of the `.mat` files, your account can't read the analysis folder |
+| `ERROR permission denied (…). Choose an output folder you can write to, and check that you can read the analysis folder` | if the file named is in the output folder, you can't write there, for example in `Program Files` or a read-only network share: choose a folder of your own, such as `C:\Users\you\SSE`. If it is in **Documents**, Windows' **controlled folder access** (Windows Security → Ransomware protection) may be on: choose a folder outside Documents, or allow `sse-convert.exe` there (with a pipx install, the program to allow is the `python.exe` that Windows Security names) (*to be confirmed in week 9*). If the file named is one of the `.mat` files, your account can't read the analysis folder |
 | `ERROR the disk is read-only (…). Choose an output folder on another disk` | the output folder is on a disk that can't be written, such as a locked USB stick or a mounted disk image: choose a folder on another disk |
 | `ERROR the disk is full (…). Free some space, or write to another disk, and run again` | the unfinished bundle has been removed: free some space, or write to another disk |
 | `ERROR cannot clear …; close any program using it and try again` | (Windows) a program has a file of the old bundle open: for example the viewer, File Explorer's preview, or OneDrive syncing the folder. Close it (or pause OneDrive's syncing) and run again. The old bundle is kept |
@@ -79,8 +79,8 @@ where MATLAB saved `CellShapeData_slim.mat`.
 ## Anything else: please report it
 
 Any other message, and above all a long message ending in a line such as `KeyError: …` or
-`IndexError: …` (a "traceback"), is a fault in the converter. Please report it to the person who gave you the
-converter, or open an issue on
+`IndexError: …` (a "traceback"), is a fault in the converter. Please report it to the person
+who gave you the converter, or open an issue on
 [GitHub](https://github.com/Laura190/ShapeSpaceExplorer/issues). Send:
 
 1. **The whole line that `--version` prints**, for example
@@ -100,4 +100,5 @@ draft of the converter pages (plan ticket P3). The messages are copied from the 
 version 0.2.0.*
 
 *Revised 2026-12-24 by Claude (Opus 5.5, `claude-opus-5-5`) as C, after A's review of the
-guide on master: four more messages, controlled folder access and OneDrive, a better traceback example.*
+guide on master: four more messages, controlled folder access and OneDrive, a better traceback
+example.*

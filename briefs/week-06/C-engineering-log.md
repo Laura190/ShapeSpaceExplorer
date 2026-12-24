@@ -108,6 +108,7 @@
   - **Controlled folder access:** the permission-denied row no longer says "choose a folder in your Documents"; it names controlled folder access, and says the error can also mean the analysis folder can't be read. To be confirmed in week 9.
   - **Problems page:** three more errors (`.old` not a bundle, `.tmp` not left by sse-convert, a read-only disk) and the normal "restored … from ….old" warning; the traceback example is now `KeyError`/`IndexError`, since `convert` turns a `ValueError` into one `ERROR` line (`cli.py:129`).
   - **Install page:** unblock the zip before Extract All (and the `.exe` if extracted first); macOS `No such xattr` means not marked; on Windows an upgrade's Extract All makes a new folder; `py -m pipx` if `pipx` is not found.
+  - **A approved `8f879d8`**, with two optional nits, both fixed: with pipx, the program controlled folder access blocks is that install's `python.exe`; two source lines over 100 characters rewrapped.
   - **Not done:** copying text in Windows Terminal versus the old console. It stays for week 9.
 - **Run as written:** the changed Linux convert command, with a scratch `HOME` in which `~/SSE` did not exist: the converter made it, 54.3 MB in 65 s, `check` ok. I produced the `.old` and `.tmp` messages too. The read-only-disk message and the restored warning are copied from the code (`cli.py:257`, `writer.py:388`), not produced.
 

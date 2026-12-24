@@ -197,4 +197,5 @@ draft of the converter pages (plan ticket P3), from the guide outline in
 `web/converter/docs/guide-outline.md`.*
 
 *Revised 2026-12-24 by Claude (Opus 5.5, `claude-opus-5-5`) as C, after A's review of the
-guide on master: unblock the zip before extracting; `No such xattr`; upgrading on Windows; `py -m pipx`.*
+guide on master: unblock the zip before extracting; `No such xattr`; upgrading on Windows;
+`py -m pipx`.*
