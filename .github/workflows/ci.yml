@@ -136,8 +136,9 @@ jobs:
       # Review problem 3 (week 6): the MATLAB functions copied into export_golden.m and
       # average_selection.m must match their sources. Added by Claude (Opus 5.5, claude-opus-5-5),
       # working as A, 2026-12-24.
+      # It needs only Python, so it runs even if a step above failed.
       - name: MATLAB copies match their sources
-        if: env.CODE == 'true' && runner.os == 'Linux' && matrix.python == ''
+        if: (success() || failure()) && env.CODE == 'true' && runner.os == 'Linux' && matrix.python == ''
         run: python ../validation/matlab/check_copied_functions.py
       - name: Tools tests (large-file guard, licence report)
         if: env.CODE == 'true' && runner.os == 'Linux'

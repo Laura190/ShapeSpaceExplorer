@@ -371,7 +371,7 @@ function [cx, cy, idx] =getCenterCoordinate(x,y)
 % From 4-Shape_Averaging/SpaceSlicer.m lines 195-211 (a nested function there).
 % InteractiveShapeSlicer.m lines 366-380 has the same loop without the idx output.
 cDist = Inf;
-idx=0;
+idx=-1;
 for i=1:length(x)
     cd=0;
     for j=1:length(x)
