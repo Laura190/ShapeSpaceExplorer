@@ -126,4 +126,5 @@ Experiment 1 bundle at 5 × 5:
   shared pool, and each worker fetches `assets/engine.worker-*.js` (3 requests). That's the app's own
   code, not bundle data, so the test now ignores built `/assets/*.js`. After that, app-shell and
   slicer: 7 passed. A's `u2-average` has the same failure; I sent A the identical change.
+- Whole suite in WebKit after the fix: **26 passed, 6 skipped**. A applied the same text by hand as `1d5fc36` on `u2-average`; the file is byte-identical on both branches.
 - Not run locally: Chromium and Firefox (CI runs them).
