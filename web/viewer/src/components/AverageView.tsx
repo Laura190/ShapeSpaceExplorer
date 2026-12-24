@@ -4,6 +4,8 @@
  * `explorer/average-panel.ts` and `explorer/selection-average.ts`; this draws it.
  *
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-24 (ticket U2).
+ * Updated 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as A (ticket R2): the average and the
+ * outline reading are named on the status strip while they run.
  */
 import { useSignal, useSignalEffect } from '@preact/signals';
 import { useEffect, useMemo } from 'preact/hooks';
@@ -13,6 +15,7 @@ import { describeFilters, figureSvg, selectionCsv } from '../explorer/export';
 import { svgToPng } from '../explorer/save';
 import { download, downloadText } from './download';
 import { averageSelection, overlayOutlines, type SelectionAverage } from '../explorer/selection-average';
+import { startActivity } from '../status/activity';
 import { coalescer, engine } from '../store/engine';
 import { activeTab, filters, groups, hiddenSelected, ready, selectedVisible } from '../store/store';
 
@@ -37,14 +40,15 @@ export function AverageView() {
         signal,
         onProgress: request.onProgress,
       });
-    });
+    }, undefined, 'Averaging the selection');
     return new AveragePanel({
       average: (request) => averages.request(request),
       cancel: () => averages.cancel(),
       overlay: (average: SelectionAverage, indices, signal) => {
         const e = engine.peek();
         if (e === null) return Promise.reject(new Error('No bundle is open'));
-        return overlayOutlines(e.outlines, average.referenceOutline, indices, { signal });
+        const done = startActivity('Reading the outlines');
+        return overlayOutlines(e.outlines, average.referenceOutline, indices, { signal }).finally(done);
       },
     });
   }, []);

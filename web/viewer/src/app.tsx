@@ -25,6 +25,8 @@
  * feature in the bundle, with its legend.
  * Updated 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as B (ticket U4): the Track Viewer
  * tab, and the Explorer's "Open its track" for a single selected shape.
+ * Updated 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as A (ticket R2): the status strip at
+ * the foot of the page, and the capability check's notice in the header.
  */
 import { useSignal } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
@@ -34,6 +36,7 @@ import { GroupEditor } from './components/GroupEditor';
 import { Legend } from './components/Legend';
 import { Scatter } from './components/Scatter';
 import { SlicerPanel } from './components/SlicerPanel';
+import { CapabilityNotice, StatusStrip } from './components/StatusStrip';
 import { unitLabel } from './features/features';
 import { OpenTrackButton } from './components/OpenTrack';
 import { TrackPanel } from './components/TrackPanel';
@@ -237,6 +240,7 @@ export function App() {
             {viewNote.value}
           </p>
         )}
+        <CapabilityNotice />
       </header>
       {state.kind === 'ready' && (
         <Tabs
@@ -249,6 +253,7 @@ export function App() {
           onDrawError={(m) => (drawError.value = m)}
         />
       )}
+      <StatusStrip />
     </>
   );
 }
