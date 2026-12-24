@@ -25,13 +25,13 @@ line**: it is long, so copy it into a text editor first and change the two folde
 **Windows (PowerShell):**
 
 ```powershell
-.\sse-convert.exe convert "C:\Users\you\Documents\Experiment1" "C:\Users\you\Documents\Experiment1-bundle" --dataset-id sse-experiment-1 --dataset-revision 1 --title "Experiment 1 (siKif1C and siControl)" --licence CC-BY-4.0 --pixel-size-um 0.322 --frame-interval-min 5 --image-size-px 1024 1024 --groups-mat
+.\sse-convert.exe convert "C:\Users\you\Documents\Experiment1" "C:\Users\you\SSE\Experiment1-bundle" --dataset-id sse-experiment-1 --dataset-revision 1 --title "Experiment 1 (siKif1C and siControl)" --licence CC-BY-4.0 --pixel-size-um 0.322 --frame-interval-min 5 --image-size-px 1024 1024 --groups-mat
 ```
 
 **macOS and Linux:**
 
 ```bash
-./sse-convert convert ~/Documents/Experiment1 ~/Documents/Experiment1-bundle --dataset-id sse-experiment-1 --dataset-revision 1 --title "Experiment 1 (siKif1C and siControl)" --licence CC-BY-4.0 --pixel-size-um 0.322 --frame-interval-min 5 --image-size-px 1024 1024 --groups-mat
+./sse-convert convert ~/Documents/Experiment1 ~/SSE/Experiment1-bundle --dataset-id sse-experiment-1 --dataset-revision 1 --title "Experiment 1 (siKif1C and siControl)" --licence CC-BY-4.0 --pixel-size-um 0.322 --frame-interval-min 5 --image-size-px 1024 1024 --groups-mat
 ```
 
 If you installed with pipx, type `sse-convert` in place of `.\sse-convert.exe` or
@@ -42,7 +42,7 @@ If you installed with pipx, type `sse-convert` in place of `.\sse-convert.exe` o
 | Part | Example | What it is |
 |---|---|---|
 | first folder | `C:\Users\you\Documents\Experiment1` | your **analysis folder**, where MATLAB saved `CellShapeData_slim.mat` and the other files |
-| second folder | `C:\Users\you\Documents\Experiment1-bundle` | the **bundle** to create. It must not exist yet, or be an empty folder, or be a bundle made earlier (which is then replaced) |
+| second folder | `C:\Users\you\SSE\Experiment1-bundle` | the **bundle** to create. It must not exist yet, or be an empty folder, or be a bundle made earlier (which is then replaced). The converter makes the folders above it if needed. Keep it out of a folder that OneDrive or iCloud syncs (often **Documents**): the service would upload it, and on Windows its syncing can hold files open, so a later conversion stops with "cannot clear" |
 | `--dataset-id` | `sse-experiment-1` | a short name for the data set, in lower case with hyphens. Keep it the same each time you convert the same data |
 | `--dataset-revision` | `1` | the data's own version. Raise it when the data change, for example after you re-run part of the MATLAB analysis |
 | `--title` | `"Experiment 1 (siKif1C and siControl)"` | the title the viewer shows. Put it in quotes |
@@ -105,7 +105,7 @@ INFO shapes ...
 INFO tracks ...
 INFO 169 tracks in 23 blocks
 INFO checks (BUNDLE_FORMAT section 11) ...
-INFO wrote C:\Users\you\Documents\Experiment1-bundle: points+features+groups+shapes+tracks layers, 54.3 MB, in 68 s
+INFO wrote C:\Users\you\SSE\Experiment1-bundle: points+features+groups+shapes+tracks layers, 54.3 MB, in 68 s
 ```
 
 The last line, starting `INFO wrote`, means the bundle is complete. Two kinds of line look like
@@ -128,14 +128,14 @@ unfinished bundle.
 ## Check the bundle
 
 ```powershell
-.\sse-convert.exe check "C:\Users\you\Documents\Experiment1-bundle"
+.\sse-convert.exe check "C:\Users\you\SSE\Experiment1-bundle"
 ```
 
-On macOS and Linux: `./sse-convert check ~/Documents/Experiment1-bundle`. It takes a second or
+On macOS and Linux: `./sse-convert check ~/SSE/Experiment1-bundle`. It takes a second or
 two, and prints:
 
 ```text
-ok   C:\Users\you\Documents\Experiment1-bundle passes every check
+ok   C:\Users\you\SSE\Experiment1-bundle passes every check
 ```
 
 `check` reads the whole bundle again and makes sure its files are complete and agree with each
@@ -153,3 +153,6 @@ the viewer will follow.
 *Written by Claude (Opus 5.5, `claude-opus-5-5`), working as developer C, 2026-12-24: first
 draft of the converter pages (plan ticket P3). The output above is from a real run of
 Experiment 1, with only the folder names changed.*
+
+*Revised 2026-12-24 by Claude (Opus 5.5, `claude-opus-5-5`) as C, after A's review of the
+guide on master: the example bundle goes in `SSE`, outside Documents, and why.*
