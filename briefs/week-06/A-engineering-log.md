@@ -117,3 +117,23 @@ B's review is in `briefs/week-06/B-reviews.md` on `u3-slicer` (`aebc032`). B ran
   - compare the bundle and viewer values against `Math.fround(value)`;
   - test the missing-value colour with synthetic data;
   - Orientation runs from −89.998° to +89.992°, so the cyclic map's ends must meet.
+
+## 2026-12-24, A's review of C's #101 (`3d88237`, executables leave out Pillow, readline, setuptools and pluggy): approved, once macOS builds
+
+- **The change:** six `--exclude-module` arguments, in `packaging/build_executable.py` only. The converter imports none of these modules; numpy 2, h5py and `scipy.io` don't need setuptools or `pkg_resources` at run time. The fewer licences shipped, the better for P5. GNU readline is GPL-3.0.
+- **CI on `3d88237`:**
+  - CI: all 12 jobs pass.
+  - "Converter executables": Linux and Windows built, and their smoke tests pass, including `convert` and `check`. The macOS build's second attempt is still waiting for a runner (GitHub's macOS arm64 capacity; see #100).
+- **Sizes against the last build without this PR** (`6ada955`, on `c14-u5-reference`):
+
+  | System | Before | With #101 |
+  |---|---|---|
+  | Linux | 84.0 MB | 75.4 MB |
+  | Windows | 65.4 MB | 57.0 MB |
+  | macOS | 39.6 MB | waiting for a runner |
+
+  The PR's own 64.0 MB is a local build, so it shouldn't be compared with CI's figures.
+- **Not blocking:**
+  1. Nothing checks that the excluded modules stay out. PyInstaller drops an excluded module silently, and a new import would bring one back unnoticed. Suggestion: list the archive after the build (PyInstaller's `ArchiveReader` / `pyi-archive_viewer`), and fail the build if `PIL`, `readline`, `skimage`, etc. are in it.
+  2. The module docstring already said, before this PR, that "the build fails if [scikit-image] is found in the analysis anyway (`--exclude-module`)". `--exclude-module` doesn't fail a build, it only leaves the module out. Point 1 would make that sentence true.
+- **Merge** when the macOS build has passed its smoke test.
