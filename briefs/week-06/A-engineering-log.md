@@ -184,6 +184,22 @@ The PR was merged before my review, so these are follow-ups for C, not changes a
 4. **Windows, unblocking:** suggest unblocking the **zip** (Properties → Unblock) before Extract All. Then the extracted `.exe` carries no "downloaded" mark, and step 3 becomes a check rather than a step. To confirm in week 9.
 5. **Copying from PowerShell:** "select the text and press Enter (or right-click)" depends on the console. Windows Terminal, the default on Windows 11, copies with Ctrl+C or Ctrl+Shift+C when text is selected. Mark this "to be confirmed in week 9", like the other Windows steps.
 
+## 2026-12-24, A's second review of the converter guide (master `1ff7b1f`, after #102): accurate; two new Windows points for C
+
+The project owner asked for a second review of the guide for C. Since #99, only the sizes in the download table changed (#102: 57, 33 and 75 MB, which match #101). I checked the four pages again against master's source and found no error. The quoted messages, the convert command's options, the group-conflict wording, the Ctrl-C clean-up (`writer.py:330`), the Python cap and the Experiment 1 output all agree with the source. Sent to C, with the open follow-ups above.
+
+**New follow-ups for C, all to be confirmed in week 9:**
+1. **OneDrive.** On many Windows 11 computers, Documents is synced to OneDrive. A bundle written there is uploaded, which contradicts "Nothing is uploaded" on the overview page. Sync can also hold files open, which ends the swap with "cannot clear …". The examples should use a folder outside OneDrive, and the overview page should say so in one line.
+2. **Controlled folder access** (Windows Security, ransomware protection). When it is on, an unknown program can't write into Documents, so the converter gets "permission denied". The problems page's advice for that error is to choose a folder in Documents, which then fails too. The row should name this cause.
+
+**Nits:**
+- The "Anything else" example `ValueError: …` can't appear, because `cli.py:129` reports a ValueError as one `ERROR` line. Use, for example, `KeyError: …`.
+- On macOS, `xattr -d` prints "No such xattr" when the file isn't marked. Say to carry on.
+- On Windows, Extract All makes a new folder, so an upgrade doesn't replace the old `.exe`.
+- On Windows, `py -m pipx install …` works if `pipx` isn't found after `ensurepath`.
+
+Follow-up 3 above (the sizes) is done by #102. The rest of follow-ups 1 to 5 stay open.
+
 ## End of week 6: against the brief
 
 | Item | State |
@@ -194,7 +210,7 @@ The PR was merged before my review, so these are follow-ups for C, not changes a
 | `a-week3-docs` resolved | merged into `a-week6` (#95). Its five lost follow-ups are done on `a-week3-followups` (local, not yet a PR) |
 | U2: medoid and average, overlay, exports, camera | merged (#96, `1cd14c3`), after B's review |
 | `average_selection.m`, `validate --selection`, three selections | merged with U2 and #95. **Never run in MATLAB here**: the client's run is the first |
-| Reviews | B's U3 (#98) approved and merged; C's U5 reference (#100) approved and merged; C's #101 approved, waiting for its macOS build; C's guide (#99) reviewed after merge, follow-ups above |
+| Reviews | B's U3 (#98) approved and merged; C's U5 reference (#100) approved and merged; C's #101 approved, waiting for its macOS build; C's guide (#99) reviewed after merge, and again after #102; follow-ups above |
 | GitHub issues for M3 | dropped (project owner, day 1) |
 | Log, deviations into the plan | this log. The plan's U2 row has the build note (#95). No other deviation from the plan this week |
 
