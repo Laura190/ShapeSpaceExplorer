@@ -10,7 +10,7 @@
  * the slots' workers are ready, and ready spares are used first.
  */
 import { afterEach, describe, expect, it } from 'vitest';
-import { WorkerJobError, WorkerPool, WorkerStartError, defaultPoolSize, type WorkerLike } from './pool';
+import { SPARE_CRASH_WINDOW_MS, WorkerJobError, WorkerPool, WorkerStartError, defaultPoolSize, type WorkerLike } from './pool';
 import type { JobMessage, ReplyMessage } from './protocol';
 import { serveTasks, type TaskHandler, type WorkerScope } from './worker-runtime';
 
@@ -347,6 +347,44 @@ describe('WorkerPool spares', () => {
     expect(pool.spares).toBe(2);
     await tick();
     expect(pool.readySpares).toBe(2);
+  });
+
+  it('replaces crashed spares at most spareTarget times a minute, then again once the minute has passed (A, week 6)', async () => {
+    let clock = 0;
+    const workers: FakeWorker[] = [];
+    const pool = new WorkerPool({
+      size: 1,
+      spares: 2,
+      now: () => clock,
+      createWorker: () => {
+        const worker = new FakeWorker(HANDLERS);
+        workers.push(worker);
+        return worker;
+      },
+    });
+    pools.push(pool);
+    await tick();
+    await tick(); // the worker, then the spares, say "ready"
+    /** Crashes the newest live spare once it is ready, as a worker that always runs out of memory would. */
+    const crashNewestSpare = async (): Promise<void> => {
+      await tick();
+      const live = workers.slice(1).filter((w) => !w.terminated);
+      live[live.length - 1].crash('out of memory');
+    };
+    await crashNewestSpare();
+    clock += 1_000;
+    await crashNewestSpare();
+    expect(workers).toHaveLength(5); // the worker, two spares, two replacements
+    expect(pool.spares).toBe(2);
+    clock += 1_000;
+    await crashNewestSpare(); // a third crash within the minute: not replaced
+    expect(workers).toHaveLength(5);
+    expect(pool.spares).toBe(1);
+    clock += SPARE_CRASH_WINDOW_MS; // the first two crashes are now older than a minute
+    await crashNewestSpare();
+    expect(workers).toHaveLength(7); // replaced, and the missing spare with it
+    expect(pool.spares).toBe(2);
+    expect(await pool.run({ task: 'double', payload: 3 })).toBe(6); // the pool itself still works
   });
 
   it('drops a spare that crashes after it is ready, and terminate() stops the spares, new ones included', async () => {

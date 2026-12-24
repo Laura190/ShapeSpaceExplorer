@@ -8,7 +8,7 @@
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-23 (ticket E1).
  */
 import { readFileSync, statSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, readdir, rm, stat, truncate, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, truncate, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join, relative } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -21,18 +21,22 @@ import { FileNotFoundError, FolderReadError, openLocalBundle, type DataSource } 
 let tmp: string;
 /** Bundles the shorter-file test changes; apart from `tmp`, whose bundles openLocalBundle counts. */
 let shrinkTmp: string;
+/** Bundles with symbolic links: apart from `tmp` too, whose folders openLocalBundle's tests walk. */
+let linkTmp: string;
 /** The bundle every source reads: 300 shapes with outline chunks of 128 (each chunk 512 KiB). */
 let bundleDir: string;
 
 beforeAll(async () => {
   tmp = await mkdtemp(join(tmpdir(), 'sse-e1-'));
   shrinkTmp = await mkdtemp(join(tmpdir(), 'sse-e1-shrink-'));
+  linkTmp = await mkdtemp(join(tmpdir(), 'sse-e1-links-'));
   bundleDir = join(tmp, 'exp-test');
   await makeTestBundle(bundleDir, { points: 300, stacks: 6, shapes: true, chunkSize: 128 });
 });
 afterAll(async () => {
   await rm(tmp, { recursive: true, force: true });
   await rm(shrinkTmp, { recursive: true, force: true });
+  await rm(linkTmp, { recursive: true, force: true });
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -303,5 +307,39 @@ describe('openLocalBundle', () => {
 describe('openFsBundle', () => {
   it('says so when the folder has no manifest.json', async () => {
     await expect(openFsBundle(tmp)).rejects.toThrow(/has no manifest\.json/);
+  });
+
+  // B's finding 2 on #48 (added 2026-12-24 by Claude, Opus 5.5, claude-opus-5-5, as A). Windows
+  // makes symbolic links only with developer mode or as administrator, so there the test is skipped.
+  it('refuses a symbolic link that leads outside the bundle, and follows one that stays inside', async (context) => {
+    const links = linkTmp;
+    const dir = join(links, 'linked');
+    await makeTestBundle(dir, { points: 10 });
+    await writeFile(join(links, 'outside.bin'), 'not the bundle');
+    try {
+      await symlink(join(links, 'outside.bin'), join(dir, 'points', 'outside.bin'));
+      await symlink(links, join(dir, 'up'), 'dir');
+      await symlink(join(dir, 'points', 'score.f64'), join(dir, 'points', 'inside.f64'));
+    } catch (error) {
+      if (process.platform === 'win32') context.skip();
+      throw error;
+    }
+    const source = await openFsBundle(dir);
+    await expect(source.size('points/outside.bin')).rejects.toBeInstanceOf(FileNotFoundError);
+    await expect(source.readFile('points/outside.bin')).rejects.toBeInstanceOf(FileNotFoundError);
+    await expect(source.readFile('up/outside.bin')).rejects.toBeInstanceOf(FileNotFoundError);
+    expect(new Uint8Array(await source.readFile('points/inside.f64'))).toEqual(new Uint8Array(await readFile(join(dir, 'points', 'score.f64'))));
+  });
+
+  it('opens a bundle reached through a symbolic link', async (context) => {
+    const link = join(linkTmp, 'bundle-link');
+    try {
+      await symlink(bundleDir, link, 'dir');
+    } catch (error) {
+      if (process.platform === 'win32') context.skip();
+      throw error;
+    }
+    const source = await openFsBundle(link);
+    expect(await source.size(SCORE)).toBe((await stat(join(bundleDir, SCORE))).size);
   });
 });

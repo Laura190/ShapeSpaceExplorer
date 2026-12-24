@@ -28,7 +28,10 @@
  *   `2 × size` threads in the steady state: 16 on a machine with 9 or more logical processors, per
  *   pool. Just after every job has been cancelled there are briefly about `3 × size`, while the
  *   cancelled threads are torn down. Pass a smaller `spares` for pools whose jobs are rarely
- *   cancelled. A ready spare that crashes is replaced, like a used one.
+ *   cancelled. A ready spare that crashes is replaced, like a used one, but at most
+ *   {@link WorkerPool.spareTarget} times a minute ({@link SPARE_CRASH_WINDOW_MS}): a worker that always
+ *   crashes soon after "ready" (out of memory on a small machine, say) would otherwise be restarted
+ *   without end. Past the cap the pool runs with fewer spares until the next replacement refills them.
  * - **Spares wait for the slots.** New spares are started only once every slot's worker is ready, at
  *   creation and after a replacement, and a replacement takes a ready spare before one still loading.
  *   Starting spares while a slot's replacement is still loading made them compete for the processors:
@@ -44,6 +47,8 @@
  * Updated by Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-22 (week 3): spares wait
  * for the slots' workers to be ready, and ready spares are used first. 2026-12-23, after A's review:
  * a ready spare that crashes is replaced.
+ * Updated 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as A: those replacements are capped
+ * per minute (A's second-round nit on #43, lost with `a-week3-docs`; week-6 log).
  */
 import type { JobMessage, ReplyMessage } from './protocol';
 
@@ -66,7 +71,12 @@ export interface PoolOptions {
   size?: number;
   /** Number of started workers kept in reserve to replace cancelled or crashed ones; defaults to `size`. */
   spares?: number;
+  /** The clock, in milliseconds, for the cap on replacing crashed spares; `performance.now` by default. */
+  now?: () => number;
 }
+
+/** The window of the cap on replacing ready spares that crash: at most `spareTarget` replacements in it. */
+export const SPARE_CRASH_WINDOW_MS = 60_000;
 
 /** One job for the pool. */
 export interface Job {
@@ -146,6 +156,9 @@ export class WorkerPool {
   /** Number of spare workers the pool keeps ready. */
   readonly spareTarget: number;
   private readonly createWorker: () => WorkerLike;
+  private readonly now: () => number;
+  /** When ready spares crashed and were replaced, within the last {@link SPARE_CRASH_WINDOW_MS}. */
+  private readonly spareCrashes: number[] = [];
   private readonly slots: Slot[] = [];
   private readonly spareWorkers: WorkerLike[] = [];
   /** Workers that have said "ready". */
@@ -168,6 +181,7 @@ export class WorkerPool {
       throw new RangeError(`Spares must be 0 or more, not ${this.spareTarget}`);
     }
     this.createWorker = options.createWorker;
+    this.now = options.now ?? (() => performance.now());
     for (let i = 0; i < this.size; i++) this.slots.push(this.startSlot());
     this.refillSpares();
   }
@@ -344,7 +358,8 @@ export class WorkerPool {
    * Starts spare workers until there are {@link WorkerPool.spareTarget}, but only once every slot's
    * worker is ready, so spares never slow down the loading of a worker that has jobs to run. Called
    * again whenever a slot's worker says "ready". A spare that crashes before it is ready stops the pool,
-   * as a slot's worker would; one that crashes later is dropped and replaced.
+   * as a slot's worker would; one that crashes later is dropped and replaced, within the cap
+   * ({@link WorkerPool.mayReplaceCrashedSpare}).
    */
   private refillSpares(): void {
     if (!this.slots.every((s) => this.readyWorkers.has(s.worker))) return;
@@ -354,7 +369,7 @@ export class WorkerPool {
         spare.terminate();
         const at = this.spareWorkers.indexOf(spare);
         if (at >= 0) this.spareWorkers.splice(at, 1);
-        this.refillSpares(); // does nothing until every slot's worker is ready
+        if (this.mayReplaceCrashedSpare()) this.refillSpares(); // does nothing until every slot's worker is ready
       };
       spare.onmessage = (event) => {
         if (event.data.kind === 'ready') this.readyWorkers.add(spare);
@@ -367,6 +382,18 @@ export class WorkerPool {
       spare.onmessageerror = drop;
       this.spareWorkers.push(spare);
     }
+  }
+
+  /**
+   * Whether a ready spare that crashed may be replaced now: at most {@link WorkerPool.spareTarget}
+   * times in {@link SPARE_CRASH_WINDOW_MS}. Counts the replacement when it allows one.
+   */
+  private mayReplaceCrashedSpare(): boolean {
+    const t = this.now();
+    while (this.spareCrashes.length > 0 && this.spareCrashes[0] <= t - SPARE_CRASH_WINDOW_MS) this.spareCrashes.shift();
+    if (this.spareCrashes.length >= this.spareTarget) return false;
+    this.spareCrashes.push(t);
+    return true;
   }
 
   private settle(pending: Pending, finish: () => void): void {
