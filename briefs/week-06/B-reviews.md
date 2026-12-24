@@ -61,3 +61,16 @@ camera in `components/Scatter.tsx`, `data/bundle.ts` (`readTrackColumns`), `vali
 - Noted for U3 (from A): an average of one shape is its outline started one point later (BAM aligns a
   shape to itself with R = 511). A one-shape slicer square or strip will show that. It's correct, as
   MATLAB does the same.
+
+### Follow-up: A's fixes in `e05c350` (checked in the diff)
+- 1 fixed: `save.ts` revokes after 10 s.
+- 2a agreed: whoever merges second moves its callers to one `components/download.ts`
+  (`download(data: Blob, name)`, link appended to the document, 10 s). If U2 merges first, that's me.
+- 2b not taken, for a good reason: `export.ts` also runs in the Node e2e project, and importing
+  `data/groups.ts` brings in `local-folder.ts`'s DOM types, which that project's `tsc` refuses. `ranges()`
+  stays, with a comment naming `formatRanges`. Moving `formatRanges` (and `parseRanges`) into a module
+  without DOM imports would let both use it: a small job for week 7.
+- 3 fixed: hiding cancels a running average and forgets it was started; showing runs it again; a
+  finished result is kept. Tested. (A running overlay isn't cancelled on hide; it reads through the
+  cache on the main thread, not the pool, so that's fine.)
+- 4 and 5 fixed.
