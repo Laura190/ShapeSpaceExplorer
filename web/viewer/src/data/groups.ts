@@ -25,8 +25,11 @@ export interface Group {
   colour?: string;
 }
 
-/** Where a set of groups came from (see {@link initialGroups}). */
-export type GroupsOrigin = 'saved' | 'bundle' | 'defaults' | 'none';
+/**
+ * Where a set of groups came from (see {@link initialGroups}). `edited`: changed in the editor and
+ * applied, not saved. *`edited` added 2026-12-23 by Claude (Opus 5.5, `claude-opus-5-5`) as B (U6 editor).*
+ */
+export type GroupsOrigin = 'saved' | 'bundle' | 'defaults' | 'none' | 'edited';
 
 /** Bad group input, worded for the person who typed or imported it. */
 export class GroupError extends Error {
