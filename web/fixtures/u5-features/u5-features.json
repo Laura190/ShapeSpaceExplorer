@@ -1,0 +1,655 @@
+{
+ "about": "U5 reference: four priority features of Experiment 3, read from MATLAB's Morphframe.mat with h5py (not through sse_convert). Written by web/converter/scripts/u5_reference.py; see README.md.",
+ "author": "Claude (Opus 5.5, claude-opus-5-5), working as C, 2026-12-24",
+ "dataset": "sse-experiment-3",
+ "source": {
+  "file": "Morphframe.mat",
+  "variable": "morphframe",
+  "bytes": 1715052670,
+  "sha256": "302e22cc3add0b39e8486be300aa737b6b4f5fa59dcd58a67303ce1274a27396",
+  "shapes": 37818
+ },
+ "index": "0-based position in morphframe (MATLAB index - 1), the shape's bundle row",
+ "features": [
+  "Dist_ratio",
+  "Solidity",
+  "Eccentricity",
+  "Orientation"
+ ],
+ "missing_in_source": {
+  "Dist_ratio": 0,
+  "Solidity": 0,
+  "Eccentricity": 0,
+  "Orientation": 0,
+  "Dist_min": 0,
+  "Dist_max": 0
+ },
+ "range_in_source": {
+  "Dist_ratio": [
+   0.00034636312086566636,
+   0.78715396028384
+  ],
+  "Solidity": [
+   0.21755666182245448,
+   0.9682251475261008
+  ],
+  "Eccentricity": [
+   0.047153419248964316,
+   0.9982690742436026
+  ],
+  "Orientation": [
+   -89.998121546677,
+   89.9915781627759
+  ]
+ },
+ "dist_ratio_check": {
+  "shapes": 37818,
+  "compared": 37818,
+  "exactly_equal": 37818,
+  "largest_difference": 0.0
+ },
+ "shapes": [
+  {
+   "index": 0,
+   "why": [
+    "first shape"
+   ],
+   "Dist_ratio": 0.19275229487313442,
+   "Solidity": 0.8543710251158779,
+   "Eccentricity": 0.9206723183980818,
+   "Orientation": 32.09507247937396,
+   "Dist_min": 20.97725562226082,
+   "Dist_max": 108.83012125000958
+  },
+  {
+   "index": 772,
+   "why": [
+    "evenly spaced"
+   ],
+   "Dist_ratio": 0.2745802650730469,
+   "Solidity": 0.8113428638387626,
+   "Eccentricity": 0.8970826878651605,
+   "Orientation": 28.964298495198072,
+   "Dist_min": 15.066286987731786,
+   "Dist_max": 54.87024707956955
+  },
+  {
+   "index": 1544,
+   "why": [
+    "evenly spaced"
+   ],
+   "Dist_ratio": 0.3678119746738117,
+   "Solidity": 0.8598914652195363,
+   "Eccentricity": 0.8826314823265512,
+   "Orientation": 2.078896480347168,
+   "Dist_min": 27.769738067288017,
+   "Dist_max": 75.49982050452591
+  },
+  {
+   "index": 1970,
+   "why": [
+    "Orientation near -90"
+   ],
+   "Dist_ratio": 0.41825127106435633,
+   "Solidity": 0.8660316350607358,
+   "Eccentricity": 0.7906218813926663,
+   "Orientation": -89.98892903489916,
+   "Dist_min": 35.01861469314728,
+   "Dist_max": 83.7262600637954
+  },
+  {
+   "index": 2265,
+   "why": [
+    "Orientation largest",
+    "Orientation near +90"
+   ],
+   "Dist_ratio": 0.2608393522889447,
+   "Solidity": 0.7607061911010378,
+   "Eccentricity": 0.8912694489865265,
+   "Orientation": 89.9915781627759,
+   "Dist_min": 21.164921612177174,
+   "Dist_max": 81.14159702686172
+  },
+  {
+   "index": 2315,
+   "why": [
+    "evenly spaced"
+   ],
+   "Dist_ratio": 0.4114301113885305,
+   "Solidity": 0.9068402976531197,
+   "Eccentricity": 0.8059584483102283,
+   "Orientation": 72.27156751019699,
+   "Dist_min": 29.235985952669814,
+   "Dist_max": 71.05942210695673
+  },
+  {
+   "index": 3087,
+   "why": [
+    "evenly spaced"
+   ],
+   "Dist_ratio": 0.46889622870551145,
+   "Solidity": 0.7529227259766182,
+   "Eccentricity": 0.6458732152209382,
+   "Orientation": 60.47266135324954,
+   "Dist_min": 28.24935497702355,
+   "Dist_max": 60.246496447651005
+  },
+  {
+   "index": 3859,
+   "why": [
+    "evenly spaced"
+   ],
+   "Dist_ratio": 0.5106233795784934,
+   "Solidity": 0.9007841800204569,
+   "Eccentricity": 0.6527825566336003,
+   "Orientation": -24.116488222735207,
+   "Dist_min": 21.48105584575891,
+   "Dist_max": 42.06829672290168
+  },
+  {
+   "index": 4011,
+   "why": [
+    "Orientation smallest",
+    "Orientation near -90"
+   ],
+   "Dist_ratio": 0.34267345692556067,
+   "Solidity": 0.8710456411494808,
+   "Eccentricity": 0.8854073132235505,
+   "Orientation": -89.998121546677,
+   "Dist_min": 18.30744545348584,
+   "Dist_max": 53.42533856499655
+  },
+  {
+   "index": 4248,
+   "why": [
+    "Orientation near -90"
+   ],
+   "Dist_ratio": 0.515271689692073,
+   "Solidity": 0.9091901728844404,
+   "Eccentricity": 0.719309485118808,
+   "Orientation": -89.98274306102948,
+   "Dist_min": 26.955923875341103,
+   "Dist_max": 52.31400136003978
+  },
+  {
+   "index": 4631,
+   "why": [
+    "evenly spaced"
+   ],
+   "Dist_ratio": 0.5856790634922878,
+   "Solidity": 0.942226255293406,
+   "Eccentricity": 0.7426417686892965,
+   "Orientation": 46.66747416064473,
+   "Dist_min": 23.159597228230208,
+   "Dist_max": 39.54315370287293
+  },
+  {
+   "index": 5274,
+   "why": [
+    "Dist_ratio largest"
+   ],
+   "Dist_ratio": 0.78715396028384,
+   "Solidity": 0.9598404255319148,
+   "Eccentricity": 0.4943372478089956,
+   "Orientation": 0.2734235091390455,
+   "Dist_min": 29.829502980604715,
+   "Dist_max": 37.89538576398509
+  },
+  {
+   "index": 5402,
+   "why": [
+    "evenly spaced"
+   ],
+   "Dist_ratio": 0.38613588404128535,
+   "Solidity": 0.9321766561514195,
+   "Eccentricity": 0.8881160353856867,
+   "Orientation": 63.01179566538851,
+   "Dist_min": 31.21818239215885,
+   "Dist_max": 80.84765928882442
+  },
+  {
+   "index": 6174,
+   "why": [
+    "evenly spaced"
+   ],
+   "Dist_ratio": 0.37033481420449493,
+   "Solidity": 0.8175318961724594,
+   "Eccentricity": 0.7343189237394434,
+   "Orientation": -31.570590214766593,
+   "Dist_min": 27.76468098530081,
+   "Dist_max": 74.97183608011925
+  },
+  {
+   "index": 6946,
+   "why": [
+    "evenly spaced"
+   ],
+   "Dist_ratio": 0.40372545286686784,
+   "Solidity": 0.8865664032628091,
+   "Eccentricity": 0.8502451245476713,
+   "Orientation": -63.40683282601034,
+   "Dist_min": 20.486963099626763,
+   "Dist_max": 50.744789445768546
+  },
+  {
+   "index": 7718,
+   "why": [
+    "evenly spaced"
+   ],
+   "Dist_ratio": 0.44369843234034956,
+   "Solidity": 0.7945856581938417,
+   "Eccentricity": 0.6293153320636883,
+   "Orientation": 79.99716064037477,
+   "Dist_min": 23.664580225671493,
+   "Dist_max": 53.33482947156101
+  },
+  {
+   "index": 8490,
+   "why": [
+    "evenly spaced"
+   ],
+   "Dist_ratio": 0.12210643758817487,
+   "Solidity": 0.6769064942064134,
+   "Eccentricity": 0.9592832623379771,
+   "Orientation": 21.93280254883496,
+   "Dist_min": 9.925532289561861,
+   "Dist_max": 81.28590503178415
+  },
+  {
+   "index": 9261,
+   "why": [
+    "evenly spaced"
+   ],
+   "Dist_ratio": 0.2583305747210095,
+   "Solidity": 0.8890668802563075,
+   "Eccentricity": 0.9173999196814963,
+   "Orientation": 44.49719208908395,
+   "Dist_min": 16.543616875812194,
+   "Dist_max": 64.04049111754922
+  },
+  {
+   "index": 10033,
+   "why": [
+    "evenly spaced"
+   ],
+   "Dist_ratio": 0.1482781085501385,
+   "Solidity": 0.5954922894424673,
+   "Eccentricity": 0.9082840137804392,
+   "Orientation": 84.66183067044112,
+   "Dist_min": 25.328252131636155,
+   "Dist_max": 170.8158566311338
+  },
+  {
+   "index": 10805,
+   "why": [
+    "evenly spaced"
+   ],
+   "Dist_ratio": 0.4225611814090565,
+   "Solidity": 0.8674626865671642,
+   "Eccentricity": 0.8187157404021236,
+   "Orientation": -86.6002191239742,
+   "Dist_min": 28.95028373949573,
+   "Dist_max": 68.51146061964143
+  },
+  {
+   "index": 11577,
+   "why": [
+    "evenly spaced"
+   ],
+   "Dist_ratio": 0.5800343415142096,
+   "Solidity": 0.9065031242767878,
+   "Eccentricity": 0.6126962455042823,
+   "Orientation": -82.9865997948548,
+   "Dist_min": 27.469749209450235,
+   "Dist_max": 47.3588324748825
+  },
+  {
+   "index": 11851,
+   "why": [
+    "Dist_ratio smallest"
+   ],
+   "Dist_ratio": 0.00034636312086566636,
+   "Solidity": 0.24982144679114376,
+   "Eccentricity": 0.8876584212917701,
+   "Orientation": 38.62463925270928,
+   "Dist_min": 0.06929680021595995,
+   "Dist_max": 200.0697997025961
+  },
+  {
+   "index": 12348,
+   "why": [
+    "evenly spaced"
+   ],
+   "Dist_ratio": 0.008163117773267942,
+   "Solidity": 0.532688651954707,
+   "Eccentricity": 0.9929168373193236,
+   "Orientation": 80.75956012387604,
+   "Dist_min": 1.5309782872165303,
+   "Dist_max": 187.54822970092144
+  },
+  {
+   "index": 12417,
+   "why": [
+    "Orientation nearest 0"
+   ],
+   "Dist_ratio": 0.3465868080118879,
+   "Solidity": 0.8385475765926407,
+   "Eccentricity": 0.8663896014419634,
+   "Orientation": -0.0024540311057600836,
+   "Dist_min": 22.315385418080595,
+   "Dist_max": 64.38613617779468
+  },
+  {
+   "index": 12457,
+   "why": [
+    "Eccentricity largest"
+   ],
+   "Dist_ratio": 0.00045344853906858953,
+   "Solidity": 0.37881043298168404,
+   "Eccentricity": 0.9982690742436026,
+   "Orientation": 24.420872781387956,
+   "Dist_min": 0.15476271010747103,
+   "Dist_max": 341.3015960429885
+  },
+  {
+   "index": 13120,
+   "why": [
+    "evenly spaced"
+   ],
+   "Dist_ratio": 0.5519853019896064,
+   "Solidity": 0.8064005626868296,
+   "Eccentricity": 0.4585927119931148,
+   "Orientation": 7.874515671418563,
+   "Dist_min": 30.812346517873358,
+   "Dist_max": 55.82095466457464
+  },
+  {
+   "index": 13892,
+   "why": [
+    "evenly spaced"
+   ],
+   "Dist_ratio": 0.3514644665451974,
+   "Solidity": 0.7616326530612245,
+   "Eccentricity": 0.8198267905021893,
+   "Orientation": -27.1775966968584,
+   "Dist_min": 26.785735354870795,
+   "Dist_max": 76.21178783211707
+  },
+  {
+   "index": 14664,
+   "why": [
+    "evenly spaced"
+   ],
+   "Dist_ratio": 0.29960049732093713,
+   "Solidity": 0.816679188580015,
+   "Eccentricity": 0.6710024403110044,
+   "Orientation": 83.2367424753403,
+   "Dist_min": 15.815874813774386,
+   "Dist_max": 52.789881709816235
+  },
+  {
+   "index": 14973,
+   "why": [
+    "Solidity smallest"
+   ],
+   "Dist_ratio": 0.023349719578115612,
+   "Solidity": 0.21755666182245448,
+   "Eccentricity": 0.9509287652965446,
+   "Orientation": 57.25350974289349,
+   "Dist_min": 6.754625954173694,
+   "Dist_max": 289.280816909871
+  },
+  {
+   "index": 15436,
+   "why": [
+    "evenly spaced"
+   ],
+   "Dist_ratio": 0.35200236781498456,
+   "Solidity": 0.8615708696960578,
+   "Eccentricity": 0.7866089727986977,
+   "Orientation": -8.598831050365497,
+   "Dist_min": 14.54633851574616,
+   "Dist_max": 41.32454734904465
+  },
+  {
+   "index": 16207,
+   "why": [
+    "evenly spaced"
+   ],
+   "Dist_ratio": 0.1708552570126426,
+   "Solidity": 0.7912425045321434,
+   "Eccentricity": 0.9674029428300518,
+   "Orientation": -8.414216814418952,
+   "Dist_min": 15.25719381180774,
+   "Dist_max": 89.29894273419266
+  },
+  {
+   "index": 16979,
+   "why": [
+    "evenly spaced"
+   ],
+   "Dist_ratio": 0.3852429441601337,
+   "Solidity": 0.8206398640996603,
+   "Eccentricity": 0.7545413178751094,
+   "Orientation": -64.78414033007232,
+   "Dist_min": 26.206452413745037,
+   "Dist_max": 68.0257816814208
+  },
+  {
+   "index": 17751,
+   "why": [
+    "evenly spaced"
+   ],
+   "Dist_ratio": 0.4436272101593904,
+   "Solidity": 0.8723441309648207,
+   "Eccentricity": 0.6184622536389641,
+   "Orientation": -55.39319255631132,
+   "Dist_min": 25.90424319465138,
+   "Dist_max": 58.39191691002062
+  },
+  {
+   "index": 18523,
+   "why": [
+    "evenly spaced"
+   ],
+   "Dist_ratio": 0.3043038570367635,
+   "Solidity": 0.6217462932454695,
+   "Eccentricity": 0.7618506888717128,
+   "Orientation": 43.440398778719036,
+   "Dist_min": 26.63213572775104,
+   "Dist_max": 87.51823255573643
+  },
+  {
+   "index": 19294,
+   "why": [
+    "evenly spaced"
+   ],
+   "Dist_ratio": 0.2897120308763962,
+   "Solidity": 0.7540756690249154,
+   "Eccentricity": 0.8862519006159886,
+   "Orientation": 19.01807460809943,
+   "Dist_min": 19.69545316111309,
+   "Dist_max": 67.98286250499562
+  },
+  {
+   "index": 20023,
+   "why": [
+    "Orientation near +90"
+   ],
+   "Dist_ratio": 0.2352186965449082,
+   "Solidity": 0.5708502024291497,
+   "Eccentricity": 0.8126241824190724,
+   "Orientation": 89.9740782100295,
+   "Dist_min": 30.005502497592268,
+   "Dist_max": 127.56427502719191
+  },
+  {
+   "index": 20066,
+   "why": [
+    "evenly spaced"
+   ],
+   "Dist_ratio": 0.3190823011557165,
+   "Solidity": 0.8040957687095317,
+   "Eccentricity": 0.7817341665447776,
+   "Orientation": -10.30948297129722,
+   "Dist_min": 24.395471097843295,
+   "Dist_max": 76.45510581277266
+  },
+  {
+   "index": 20455,
+   "why": [
+    "Orientation near -90"
+   ],
+   "Dist_ratio": 0.14671665808690892,
+   "Solidity": 0.38226385199683116,
+   "Eccentricity": 0.22727992061910576,
+   "Orientation": -89.97423785229374,
+   "Dist_min": 21.961519911931866,
+   "Dist_max": 149.68661499175346
+  },
+  {
+   "index": 20838,
+   "why": [
+    "evenly spaced"
+   ],
+   "Dist_ratio": 0.11692861041323142,
+   "Solidity": 0.47411556603773586,
+   "Eccentricity": 0.9188688666967225,
+   "Orientation": -15.766946439029,
+   "Dist_min": 24.693400072821003,
+   "Dist_max": 211.18355880184774
+  },
+  {
+   "index": 21610,
+   "why": [
+    "evenly spaced"
+   ],
+   "Dist_ratio": 0.24901577683036563,
+   "Solidity": 0.7710532488857612,
+   "Eccentricity": 0.8560158475170252,
+   "Orientation": 59.72364192952448,
+   "Dist_min": 17.924591159033586,
+   "Dist_max": 71.98174905698511
+  },
+  {
+   "index": 22381,
+   "why": [
+    "evenly spaced"
+   ],
+   "Dist_ratio": 0.3598091205951278,
+   "Solidity": 0.815922920892495,
+   "Eccentricity": 0.8541946618216779,
+   "Orientation": -57.68213113141506,
+   "Dist_min": 21.369761116728746,
+   "Dist_max": 59.39193837383264
+  },
+  {
+   "index": 23153,
+   "why": [
+    "evenly spaced"
+   ],
+   "Dist_ratio": 0.2989279073744358,
+   "Solidity": 0.7977953550992931,
+   "Eccentricity": 0.8625495323846303,
+   "Orientation": -88.60702635734609,
+   "Dist_min": 26.822352549870107,
+   "Dist_max": 89.72849937450819
+  },
+  {
+   "index": 23925,
+   "why": [
+    "evenly spaced"
+   ],
+   "Dist_ratio": 0.44803785784760375,
+   "Solidity": 0.8416967750568713,
+   "Eccentricity": 0.7881491017115219,
+   "Orientation": -52.51049208625778,
+   "Dist_min": 31.3491400559899,
+   "Dist_max": 69.96984631297171
+  },
+  {
+   "index": 25429,
+   "why": [
+    "Orientation near +90"
+   ],
+   "Dist_ratio": 0.36848908640328926,
+   "Solidity": 0.936544167998174,
+   "Eccentricity": 0.8998450980368268,
+   "Orientation": 89.96703063497941,
+   "Dist_min": 23.01411882866702,
+   "Dist_max": 62.45536076332921
+  },
+  {
+   "index": 27030,
+   "why": [
+    "Orientation near +90"
+   ],
+   "Dist_ratio": 0.6227082666667377,
+   "Solidity": 0.8800693703308431,
+   "Eccentricity": 0.5459477832243476,
+   "Orientation": 89.9551355722417,
+   "Dist_min": 36.840275532111,
+   "Dist_max": 59.16137219329265
+  },
+  {
+   "index": 28854,
+   "why": [
+    "Orientation near -90"
+   ],
+   "Dist_ratio": 0.3357082668273329,
+   "Solidity": 0.8377714051618189,
+   "Eccentricity": 0.8313949397158097,
+   "Orientation": -89.9742585798323,
+   "Dist_min": 33.070760212877204,
+   "Dist_max": 98.51041359635839
+  },
+  {
+   "index": 29886,
+   "why": [
+    "Solidity largest"
+   ],
+   "Dist_ratio": 0.6807274634459909,
+   "Solidity": 0.9682251475261008,
+   "Eccentricity": 0.5563443652471658,
+   "Orientation": -6.493973932653382,
+   "Dist_min": 20.957644482765,
+   "Dist_max": 30.787129369913817
+  },
+  {
+   "index": 32213,
+   "why": [
+    "Orientation near +90"
+   ],
+   "Dist_ratio": 0.374431752219316,
+   "Solidity": 0.7788167595756159,
+   "Eccentricity": 0.8227732142242083,
+   "Orientation": 89.97511702429021,
+   "Dist_min": 22.836163110875077,
+   "Dist_max": 60.988853043369154
+  },
+  {
+   "index": 35821,
+   "why": [
+    "Eccentricity smallest"
+   ],
+   "Dist_ratio": 0.43540866069999146,
+   "Solidity": 0.7846129135881786,
+   "Eccentricity": 0.047153419248964316,
+   "Orientation": -19.71127613904343,
+   "Dist_min": 25.045963834128745,
+   "Dist_max": 57.52288848334623
+  },
+  {
+   "index": 37817,
+   "why": [
+    "last shape"
+   ],
+   "Dist_ratio": 0.48456373448778234,
+   "Solidity": 0.8905560458958517,
+   "Eccentricity": 0.6455545001688026,
+   "Orientation": -56.55755668053862,
+   "Dist_min": 28.468697133851805,
+   "Dist_max": 58.75119227390222
+  }
+ ]
+}
