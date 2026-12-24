@@ -32,3 +32,35 @@
   - `docs/executable-licences.md` doesn't list these packages. I added a note there: pytest (MIT), Pygments (BSD-2-Clause), iniconfig (MIT) and packaging (Apache-2.0 OR BSD-2-Clause) belong in the table until they are left out.
   - **Proposed to the project owner:** exclude `pytest`, `_pytest`, `pygments`, `iniconfig` and `py`, and add them to `FORBIDDEN`. That needs a smoke test and a conversion of Experiment 1 with the executable, as for #101.
 - **Checks:** with `SSE_EXAMPLE_DATA` set, the converter tests give **349 passed, 4 skipped** (3 Windows-only, and the `SSE_EXECUTABLE` test). Ruff check and format are clean. `check_converter_version.py origin/master` says no version change is needed: only `packaging/`, `tests/` and `docs/` changed.
+
+### #111 on GitHub: the check runs on all three systems
+- **PR #111** (`c18-archive-check`). All 15 checks passed on the first run, macOS included (it got a runner at once).
+- The "Converter executables" run 51628775830 shows the check after each build. None of the forbidden entries were found:
+
+  | System | Size | Entries checked |
+  |---|---|---|
+  | Windows | 56.9 MB | 1744 |
+  | macOS | 33.4 MB | 1729 |
+  | Linux | 75.3 MB | 1742 |
+
+  The sizes are the same as #101's.
+
+### Task 1: the week-9 hand-over: PR #114 (`c19-week9-handover`)
+- **The project owner chose** (2026-12-24, asked by me) the **university file share**. A GitHub pre-release and the workflow artifact itself were not chosen. The client converts on **day 5 of week 9**, so the fresh executables run is on day 4.
+- `web/converter/docs/week9-handover.md` holds the three options and what each commits us to, the day-4 build, what to send, what to ask back, and what counts as done. Plan P1 records the decision. The guide's address is the fork's Pages site, `https://laura190.github.io/ShapeSpaceExplorer/converter/`: it answered 200, and the upstream site has no converter pages yet (404).
+- This log is created in #111, so #114 carries no log change; this entry rides in #111.
+
+### Executables: no builds for a Markdown-only change (in #111)
+- #114 changes one Markdown file under `web/converter/docs/`, and it built all three executables, because `executables.yml`'s `web/converter/**` filter has no exception for Markdown.
+- Fixed: `"!web/converter/**/*.md"` follows that pattern, so such a PR builds nothing. A PR that also changes anything else still builds.
+
+### Review of A's CI change, #109 (merged before I read it; converter side)
+Checked against the brief:
+- **The macOS converter job runs whenever `web/converter/` changes: yes.** The `changes` job keeps macOS when a path matches `^(web/converter/|\.github/workflows/ci\.yml$)`. #111 got it.
+- **A converter PR still gets the Windows job and the Python 3.14 job: yes.** `windows-latest` is in both lists. The 3.14 entry comes from `include`, and an include whose `python` differs from the base value becomes a new combination. #111 and #114 both got it.
+- **Safe when it breaks: yes.** An empty `python-os` falls back to all three systems, and an empty `code` counts as code.
+
+Two points to fix, and one note:
+1. **A Markdown-only converter PR still asks for a macOS runner.** On #114, `code` was false, but the converter path matched, so the matrix kept macOS. The job then waited in the macOS queue only to skip every step. Week 6's review problem 5 is exactly that queue. Suggestion: test the path only when `code=true`, for example by setting `os` to the two-system list whenever `code=false`.
+2. **`docs/*.markdown` counts as code.** The guide's pages end in `.markdown`, not `.md`, so a PR that changes only the guide runs everything. Week 6's review included `docs/` pages in what should skip. Suggestion: `grep -qvE '\.(md|markdown)$'`.
+3. *Note, no change needed:* the converter tests also read `web/schema/` and `web/fixtures/` (`parents[2]` in `test_writer.py`, `test_buildinfo.py`, `test_fixture.py` and `test_u5_features.py`). A PR that changes only those gets no macOS job. That's acceptable: those files are platform-neutral JSON, and Linux and Windows still run the tests.
