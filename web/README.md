@@ -115,7 +115,7 @@ From `web/viewer`:
 | Command | What it does |
 |---|---|
 | `npm test` | Unit tests (Vitest) |
-| `npm run lint` | ESLint, with type-aware rules |
+| `npm run lint` | oxlint, with type-aware rules (`oxlint --type-aware`; the rules are in `.oxlintrc.json`) |
 | `npm run typecheck` | TypeScript strict check of `src/` and of the Node-side files |
 | `npm run build` | Production build into `dist/` |
 | `npm run dev` | Development server with live reload; open the address it prints |
@@ -152,7 +152,7 @@ how to run the same checks locally (from the repository root):
 | Job | What it checks | Locally |
 |---|---|---|
 | Converter and tools | ruff, then pytest for `converter/` and `tools/` | `cd web/converter`, then `.venv/bin/ruff check . ../tools`, `.venv/bin/pytest` and `.venv/bin/pytest ../tools` |
-| Viewer | ESLint, TypeScript, Vitest, build | steps 6 and 7 above |
+| Viewer | oxlint, TypeScript, Vitest, build | steps 6 and 7 above |
 | Viewer in chromium / firefox / webkit | Playwright, one job per browser | `npm run test:e2e -- --project=webkit` in `web/viewer` |
 | Large-file guard | No committed file over 5 MB, except under `web/fixtures/` and the exemptions listed in the script | `web/converter/.venv/bin/python web/tools/check_file_sizes.py` |
 | Licence report | Every Python and npm dependency, development tools included, has an allowed licence | `web/converter/.venv/bin/python web/tools/check_licences.py python`, and the same with `npm web/viewer` |
