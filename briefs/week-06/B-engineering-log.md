@@ -115,3 +115,15 @@ Experiment 1 bundle at 5 × 5:
   path by hand in the browser pane (counts, a slider, 50 slices with empty ones), but not the
   downloads.
 - After the rebase the commit SHAs changed: A's engine is `1dc16a4` here, LatestPerFrame `d9b3e90`.
+
+### Playwright, in WebKit (A's install)
+- The project owner: use the WebKit that A downloaded (`~/.cache/ms-playwright/webkit-2413`, 316 MB,
+  complete), not a Chromium of my own. Ran with a scratch config (WebKit only, port 4318, so A's server
+  on 4173 isn't touched; not committed).
+- `e2e/slicer.spec.ts`: **passed** in WebKit (3.8 s), downloads included.
+- Whole suite in WebKit: 25 passed, 6 skipped, **1 failed**: `app-shell.spec.ts` "no request for
+  bundle data (#65)". The cause is A's engine (`1dc16a4`), not U3: opening a bundle now starts the
+  shared pool, and each worker fetches `assets/engine.worker-*.js` (3 requests). That's the app's own
+  code, not bundle data, so the test now ignores built `/assets/*.js`. After that, app-shell and
+  slicer: 7 passed. A's `u2-average` has the same failure; I sent A the identical change.
+- Not run locally: Chromium and Firefox (CI runs them).
