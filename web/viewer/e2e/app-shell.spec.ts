@@ -61,8 +61,10 @@ test('opens the committed fixture bundle, with no request for bundle data (#65)'
   await openFixture(page);
   if (await hasWebGL2(page)) await expect(page.getByRole('status')).toContainText(/drawn in \d+ ms/);
   else test.info().annotations.push({ type: 'no WebGL2', description: 'drawing not tested in this browser here' });
-  // replaceState writes the hash; that is not a request.
-  expect(requests).toEqual([]);
+  // replaceState writes the hash; that is not a request. The engine's workers start once a bundle is
+  // open (U2), and load the app's own worker script: that is app code from /assets/, not bundle data.
+  // *Changed 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5) as A (ticket U2).*
+  expect(requests.filter((url) => !/\/assets\/engine\.worker-[\w-]+\.js$/.test(url))).toEqual([]);
   expect(errors).toEqual([]);
 });
 

@@ -52,7 +52,7 @@ button.link { background: none; border: none; padding: 0; color: #0b57d0; text-d
 .average progress { width: 100%; }
 .average .toolbar { padding: 0.4rem 0; gap: 0.5rem; }
 .legend-row { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin-top: 0.4rem; }
-.swatch.average { background: #ed5e30; border-radius: 0; height: 0.3em; vertical-align: 0.2em; }
-.swatch.reference { background: none; border-radius: 0; height: 0; border-top: 2px dashed #1f4e79; vertical-align: 0.2em; }
-.swatch.overlay { background: #c8c8c8; border-radius: 0; height: 0.15em; vertical-align: 0.25em; }
+.swatch.line-average { background: #ed5e30; border-radius: 0; width: 1.4em; height: 0.3em; vertical-align: 0.2em; }
+.swatch.line-reference { background: none; border-radius: 0; height: 0; width: 1.4em; border-top: 2px dashed #1f4e79; vertical-align: 0.2em; }
+.swatch.line-overlay { background: #c8c8c8; width: 1.4em; border-radius: 0; height: 0.15em; vertical-align: 0.25em; }
 @media (max-width: 900px) { .explorer { flex-direction: column; } .average { width: auto; border-left: none; border-top: 1px solid #ddd; } }

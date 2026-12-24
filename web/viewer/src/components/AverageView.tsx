@@ -148,13 +148,13 @@ export function AverageView() {
       <div class="figure" role="img" aria-label={figure.title} dangerouslySetInnerHTML={{ __html: svg }} />
       <div class="legend-row">
         <label>
-          <input type="checkbox" checked={showAverage.value} onChange={(e) => (showAverage.value = e.currentTarget.checked)} /> <span class="swatch average" /> Average
+          <input type="checkbox" checked={showAverage.value} onChange={(e) => (showAverage.value = e.currentTarget.checked)} /> <span class="swatch line-average" /> Average
         </label>
         <label>
-          <input type="checkbox" checked={showReference.value} onChange={(e) => (showReference.value = e.currentTarget.checked)} /> <span class="swatch reference" /> Reference
+          <input type="checkbox" checked={showReference.value} onChange={(e) => (showReference.value = e.currentTarget.checked)} /> <span class="swatch line-reference" /> Reference
         </label>
         <label>
-          <input type="checkbox" checked={showOverlay.value} onChange={(e) => (showOverlay.value = e.currentTarget.checked)} /> <span class="swatch overlay" /> Selected
+          <input type="checkbox" checked={showOverlay.value} onChange={(e) => (showOverlay.value = e.currentTarget.checked)} /> <span class="swatch line-overlay" /> Selected
           outlines
         </label>
       </div>
