@@ -30,7 +30,7 @@ About 5 days. Read `week-06-review.md` first.
 | R2 | Plan R2 row; architecture plan 3.5 |
 | Your log | `briefs/week-07/A-engineering-log.md` (create it) |
 
-Disk: 2.0 GB free. Don't install another browser (review problem 6).
+Disk: 3.6 GB free, after the old worktrees were removed. Don't install another browser (review problem 6).
 
 ## Day 1
 1. **Merges:** ask the project owner to merge #106 (C's guide fixes, which you approved) and #107 (your log). Then the week-7 briefs PR.

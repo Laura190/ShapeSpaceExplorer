@@ -22,7 +22,7 @@ Tickets: P1 (the week-9 hand-over, and the check on what the executables contain
 | Executables | `.github/workflows/executables.yml` (artifacts kept **14 days**), `web/converter/packaging/build_executable.py`, `prune_build_env.py`, `smoke_test.py`; `web/converter/docs/executable-licences.md` |
 | Your log | `briefs/week-07/C-engineering-log.md` (create it) |
 
-Disk: 2.0 GB free. Delete any executables you download the same day.
+Disk: 3.6 GB free. Delete any executables you download the same day.
 
 ## Tasks
 

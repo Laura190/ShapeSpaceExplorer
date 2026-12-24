@@ -32,7 +32,7 @@ Tickets: **U3**, finished (its last of 6 days); **U4** (4 days over weeks 7-9; a
 | MATLAB | `3-ShapeFeatures/CellTrackViewer.m`: contours `:151-170`, centre of mass (`poly2mask`, mean pixel) `:223-244`, the shape-space path `:211`. Plan §2, G1 and the C2 note: MATLAB's path is wrong for 829 of 836 Experiment 3 tracks, and five (stack, cell) pairs have two entries. The viewer maps by entry and offers both; these are known differences, on purpose |
 | Your log | `briefs/week-07/B-engineering-log.md` (create it) |
 
-Disk: 2.0 GB free. Use A's WebKit for Playwright (`~/.cache/ms-playwright/webkit-2413`); don't download Chromium.
+Disk: 3.6 GB free. Use A's WebKit for Playwright (`~/.cache/ms-playwright/webkit-2413`); don't download Chromium.
 
 ## Days 1-2: U3, finished
 1. **Equal axes in the store and the URL,** next to `xs`/`ys` (A's review of #98). A reload keeps it.
