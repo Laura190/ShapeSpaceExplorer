@@ -1,6 +1,6 @@
-"""Check that the MATLAB functions copied into ``export_golden.m`` match their sources.
+"""Check that the MATLAB functions copied into ``export_golden.m`` and ``average_selection.m`` match their sources.
 
-``export_golden.m`` contains copies of ShapeSpaceExplorer functions so that it runs
+``export_golden.m`` (and, for four functions, ``average_selection.m``) contains copies of ShapeSpaceExplorer functions so that it runs
 without the repository on the MATLAB path. Each copy may differ from its source only
 by an added first comment line naming the source, an added ``end`` closing the
 function, and removed progress-bar lines. This script removes those allowed
@@ -15,6 +15,8 @@ status 1 if any copy differs.
 
 :Author: Claude (Opus 5.5, ``claude-opus-5-5``), working as developer A, 2026-12-21.
 :Ticket: F5 (issue #7).
+:Updated: 2026-12-24 by Claude (Opus 5.5, ``claude-opus-5-5``), working as A (ticket U2): also checks
+    the four functions copied into ``average_selection.m``.
 """
 
 from __future__ import annotations
@@ -27,6 +29,9 @@ from typing import NamedTuple
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 GOLDEN_SCRIPT = REPO_ROOT / "web" / "validation" / "matlab" / "export_golden.m"
+SELECTION_SCRIPT = REPO_ROOT / "web" / "validation" / "matlab" / "average_selection.m"
+#: The functions ``average_selection.m`` copies (U2's client check).
+SELECTION_FUNCTIONS = ("shapemean", "BAM", "getCenterCoordinate", "getScoreFrom")
 
 #: Comment lines added to the copies (source references), which the comparison ignores.
 ADDED_COMMENT = re.compile(
@@ -145,15 +150,19 @@ def main() -> int:
 
     :returns: Exit status: 0 if all copies match, 1 otherwise.
     """
-    script_lines = GOLDEN_SCRIPT.read_text(encoding="utf-8").splitlines()
     failed = 0
-    for copied in COPIED_FUNCTIONS:
-        diff = differences(copied, script_lines)
-        status = "IDENTICAL" if not diff else f"{len(diff)} differing lines"
-        print(f"{copied.name} ({copied.source}:{copied.first_line}-{copied.last_line}): {status}")
-        for line in diff:
-            print(f"    {line}")
-        failed += bool(diff)
+    for script, names in ((GOLDEN_SCRIPT, None), (SELECTION_SCRIPT, SELECTION_FUNCTIONS)):
+        script_lines = script.read_text(encoding="utf-8").splitlines()
+        print(f"{script.name}:")
+        for copied in COPIED_FUNCTIONS:
+            if names is not None and copied.name not in names:
+                continue
+            diff = differences(copied, script_lines)
+            status = "IDENTICAL" if not diff else f"{len(diff)} differing lines"
+            print(f"  {copied.name} ({copied.source}:{copied.first_line}-{copied.last_line}): {status}")
+            for line in diff:
+                print(f"    {line}")
+            failed += bool(diff)
     return 1 if failed else 0
 
 
