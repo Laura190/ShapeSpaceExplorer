@@ -70,6 +70,14 @@ describe('featureItems and readFeatureColumn, on the fixture', () => {
     expect(featureItems({ ...manifest, layers: { points: manifest.layers.points } })).toEqual([]);
   });
 
+  it("refuses a column whose missing values differ from the manifest's count (C's review of #113)", async () => {
+    const source = await openFsBundle(FIXTURE);
+    const manifest = parseManifest(new TextDecoder().decode(await source.readFile('manifest.json')));
+    const area = featureItems(manifest)[0];
+    expect(area.missing).toBe(0);
+    await expect(readFeatureColumn(source, { ...area, missing: 2 })).rejects.toThrow('has 0 missing values, but the manifest says 2');
+  });
+
   it('writes units for the legend', () => {
     expect(['px^2', 'px', 'deg', ''].map(unitLabel)).toEqual(['px²', 'px', '°', '']);
   });

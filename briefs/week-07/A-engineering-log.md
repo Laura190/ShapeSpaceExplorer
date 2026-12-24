@@ -77,3 +77,22 @@ After #109 merged, #115 changed one line of `briefs/week-07/A-tech-lead.md`. Run
 - macOS did not run.
 
 GitHub reported the PR **`CLEAN`, `MERGEABLE`**, so the skipped and step-skipped jobs satisfy all 11 required checks. Closed without merging, and its branch deleted.
+
+### Reviews
+- **C's #111** (the executables keep out excluded modules): **approved**, in a comment, since every session uses one GitHub account. The matching, `FORBIDDEN` ⊇ `EXCLUDED`, the archive reading, the failures shown on purpose, pytest left out (64.0 to 61.2 MB, Experiment 1 byte-identical), and the `executables.yml` order are all good. One gap, fine to leave: a vendored copy (`pip._vendor.pygments`) wouldn't match. The macOS jobs were still queued: read them before merging.
+- **B's #112** (U4): **one bug to fix before merging.**
+  - `TrackBlocks` caches one read promise per block, holding the first caller's `AbortSignal`. Switching to another track in the same block before the read finishes aborts the shared read, so the second track fails with `AbortError`.
+  - Reproduced with a throwaway test against the branch's `reader.ts`: a fake source honouring `signal`; A's read, then B's, then A aborted; B rejects.
+  - Small points:
+    - the index is keyed by the dataset key, not the opened bundle (a reopened folder keeps the old source);
+    - `readTrackIndex` doesn't check the shape ranges;
+    - the byte order should be stated;
+    - opening the Track Viewer on Experiment 3 needs timing.
+  - The PR also conflicts with `master` after #113 (`hash.ts`).
+
+### C's review of #109 and #113: follow-ups (PR `a7-review-followups`)
+- **CI:** Markdown now means `*.md` or `*.markdown`, and macOS is asked for only when `code=true` and the converter or workflow changed. The step's script was run outside GitHub on eight cases (briefs, a guide `.markdown`, converter docs, converter code, viewer code, mixed, `ci.yml`, a push); all gave the intended `code` and `python-os`.
+- **U5:**
+  - `features.ts` states the little-endian assumption;
+  - `readFeatureColumn` refuses a column whose NaN count differs from the manifest's `missing` (one new test);
+  - BUNDLE_FORMAT §8 now says a reader *may* use `min` and `max` before the column loads. The viewer doesn't, because its default scale is a percentile clamp of the column.
