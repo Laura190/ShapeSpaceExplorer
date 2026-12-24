@@ -78,3 +78,4 @@ B's review is in `briefs/week-06/B-reviews.md` on `u3-slicer` (`aebc032`). B ran
 - **2a, one download helper:** whichever of U2 and U3 merges second switches its callers to `components/download.ts`.
 - **2b, not taken:** `formatRanges` lives in `data/groups.ts`, which imports the browser's folder types. `export.ts` also runs in the Node e2e project, where those types break `tsc`. The reason is in the code.
 - **After the fixes:** 420 unit tests pass, and the explorer e2e passes in WebKit. `u2-average` head: `e05c350`.
+- **B's reply:** B confirmed the fixes and agreed with 2b. In week 7, B will move `parseRanges`/`formatRanges` to a module without DOM imports, so `export.ts` can use them. The follow-up is recorded in `B-reviews.md` (`9d14ace` on `u3-slicer`). B says U2 is ready to merge.
