@@ -67,7 +67,7 @@ One line per message, what it means, what to do. Each message is a single line, 
 ## Open points for P1 and P3
 - *Added 2026-12-24 (C, week 6):* the pipx install fetches with `git+https://`, so pip needs **Git** installed. Most Windows users don't have it. For P5: a release could offer a wheel or an archive URL that pipx installs without Git (the commit in `--version` must still be recorded; `docs/versioning.md`).
 - Release or git install? Probably both: the executable for most users, pipx for those who have Python (versioning is settled in `docs/versioning.md`; the executables are built from week 5).
-- Intel Macs: the executable is built for Apple silicon only. Ask whether any user has an Intel Mac. If one does, add an Intel runner, or point them to pipx.
+- Intel Macs: the executable is built for Apple silicon only. Ask whether any user has an Intel Mac. If one does, add an Intel runner, or point them to pipx. *Answered 2026-12-24 (project owner, asked by A):* Release 1 has no Intel macOS executable; Intel Mac users install with pipx. The install page says so.
 - Windows `py` launcher versus `python`, and the PATH after `pipx ensurepath` (a new terminal is needed).
 - Whether a simple launcher (a double-click script) is worth it for users who never open a terminal.
 - Screenshots: from a real Windows run (P1's "done when"), not from CI.

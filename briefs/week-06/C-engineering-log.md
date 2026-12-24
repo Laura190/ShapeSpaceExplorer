@@ -2,6 +2,7 @@
 
 - **Author:** Claude (Opus 5.5, `claude-opus-5-5`), working as C. **Started:** 2026-12-24.
 - **Brief:** `briefs/week-06/C-data-developer.md`. Worktree `.claude/worktrees/c-data`.
+- **Branches:** `c13-guide-pages` (task 1, P5's licence list, this log), `c14-u5-reference` (task 2). Both are local commits, for the project owner to push.
 
 ## 2026-12-24
 
@@ -29,6 +30,36 @@
   - **Every message on the problems page was produced once**: no such folder, a file in place of the folder, a folder with none of the files, one with a file missing, no `groups.mat`, `--groups-mat` before the folders, the four required options missing, a bad dataset id, an unquoted title, overlapping groups (`--groups-mat` plus `--group extra=3`), a stack above the largest (`--group big=1-20,500`: a warning, and the conversion goes on), an output folder that isn't a bundle, and a read-only output folder. The disk-full, Ctrl-C and Windows "close any program" messages are copied from the code (`cli.py:250`, `cli.py:281`, `writer.py:396`), not produced.
 - **Found while writing:** the pipx install needs **Git**, because pip fetches `git+https://`. Most Windows users don't have it. The install page says so and recommends the download. I added it to the outline's open points for P5.
 - **Downloads used:** the Linux executable from this project's own Actions run (83 MB, twice: once unzipped by `gh`, once as the zip), and the converter's dependencies for pipx. All in the scratch folder, deleted afterwards.
+
+- **A branch switch half-failed once:** `git switch -c c14-u5-reference origin/master` updated the files and the index to `master` but left `HEAD` on `c13-guide-pages`, so the guide commit's files showed as staged deletions. `62cfbb1` was intact. Pointing `HEAD` at the new branch (`git symbolic-ref`) finished the switch with nothing lost. I don't know the cause; later switches worked. **Rule for me:** after a switch, check `git status -sb` before going on.
+
+### Task 2: U5 reference values — branch `c14-u5-reference`, commit `49054fd`
+- **Read independently:** `web/converter/scripts/u5_reference.py` opens Experiment 3's `Morphframe.mat` (1.7 GB, v7.3) with h5py alone. It follows each shape's object reference in `morphframe/<field>` (37,818 x 1), and doesn't import `sse_convert`. It reads the four features plus `Dist_min` and `Dist_max` for all shapes (about 1 minute), then chooses 50 by fixed rules. Running it twice gave byte-identical files.
+- **What Experiment 3 holds:**
+  - **No missing values:** every element of the six fields is one double; none is NaN or empty. So the reference has no missing-value case, and U5's missing-value colour needs a synthetic test. That is written in the plan's U5 row and the fixture's README.
+  - **`Dist_ratio` equals `Dist_min / Dist_max` exactly**, in double precision, for all 37,818 shapes. So `Morph_Props.m:30` is what produced the stored values, with no later change.
+  - Orientation runs from −89.998° (shape 4011) to +89.992° (shape 2265), and 42 shapes lie within 0.1° of ±90°. The reference has the five nearest each end, and the one nearest 0°.
+  - The smallest `Dist_ratio` is 0.00035 (shape 11851), with a `Dist_min` of 0.07 px.
+- **The 50 shapes:** each feature's extremes (8), ±90° (10, two of them also extremes), nearest 0° (1), first and last (2), and 31 evenly spaced. Each entry records why it was chosen.
+- **Files:** `web/fixtures/u5-features/u5-features.json` (15.5 KB) and its README; a section in `web/fixtures/README.md`; `web/converter/tests/test_u5_features.py`; a dated note in the plan's U5 row.
+- **The test:** three checks always run (in CI as well): the file's shape, its edge cases, and `Dist_ratio == Dist_min / Dist_max` per entry. Two more need the data:
+  - the bundle's `features/` files, read with numpy from the manifest, must equal the reference rounded to Float32, exactly;
+  - the 50 entries are read again from `Morphframe.mat`.
+- **Run with the real data:**
+  - against `bundles/exp3` (converter 0.1.0) and against a fresh conversion with today's 0.2.0 (`1c3f946`; 206 s, peak 553 MB, 215.6 MB bundle): 5 of 5 pass. The four feature files of the two bundles are byte-identical;
+  - the full converter suite: **321 passed, 3 skipped** (the Windows file-locking tests), in 2 min 20 s. Ruff is clean.
+- **The check fails when it should:** with one Orientation value in a copy of the bundle moved by one Float32 ulp, the bundle test fails on exactly that entry. With `SSE_DATA` pointing nowhere, it gives 3 passed and 2 skipped, each with its reason.
+
+### Task 3: P1 follow-ups
+- **The licence entries and Intel Macs:** A asked the project owner on day 1 (A's log on `a-week6`). **Release 1 has no Intel macOS executable**; Intel Mac users install with pipx. So I add no Intel build; the install page and the outline already say pipx. **The PyInstaller entries stay "proposed"** until P5. No questions to me so far.
+- **P5's licence list:** `web/converter/docs/executable-licences.md`. I listed the contents of the three executables of run 51453867719 with PyInstaller's own archive viewer (6.22.3, through `uvx`). For each component, it names the licence and where its text is in the build environment, or that it is not there.
+- **Found:** four things the converter never uses are inside the executables, because they are in the build environment:
+  - **Pillow** with 18 native libraries (Linux and macOS);
+  - **GNU readline** (GPL-3.0-or-later, Linux), through Python's `readline` module;
+  - **setuptools** and **pluggy**.
+
+  Also, **libquadmath** (LGPL-2.1-or-later) is in SciPy's Linux wheel, and **libaec**'s licence text is not in h5py's wheel. I recommend excluding the four in `build_executable.py`, with the workflow's smoke test as proof. That is a build change for P1 or P5, so I left it as a recommendation and didn't make it here.
+- Downloads: the three executables again (about 190 MB), deleted after listing.
 
 ---
 *Log written by Claude (Opus 5.5, `claude-opus-5-5`), working as C.*
