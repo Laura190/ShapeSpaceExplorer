@@ -2,7 +2,7 @@
 
 - **Author:** Claude (Opus 5.5, `claude-opus-5-5`), working as C. **Started:** 2026-12-24.
 - **Brief:** `briefs/week-06/C-data-developer.md`. Worktree `.claude/worktrees/c-data`.
-- **Branches:** `c13-guide-pages` (task 1, P5's licence list, this log), `c14-u5-reference` (task 2). Both are local commits, for the project owner to push.
+- **Branches:** `c13-guide-pages` (task 1, P5's licence list, this log), `c14-u5-reference` (task 2), `c15-exclude-unused` (the executables leave out unused packages). Both are local commits, for the project owner to push.
 
 ## 2026-12-24
 
@@ -31,7 +31,7 @@
 - **Found while writing:** the pipx install needs **Git**, because pip fetches `git+https://`. Most Windows users don't have it. The install page says so and recommends the download. I added it to the outline's open points for P5.
 - **Downloads used:** the Linux executable from this project's own Actions run (83 MB, twice: once unzipped by `gh`, once as the zip), and the converter's dependencies for pipx. All in the scratch folder, deleted afterwards.
 
-- **A branch switch half-failed once:** `git switch -c c14-u5-reference origin/master` updated the files and the index to `master` but left `HEAD` on `c13-guide-pages`, so the guide commit's files showed as staged deletions. `62cfbb1` was intact. Pointing `HEAD` at the new branch (`git symbolic-ref`) finished the switch with nothing lost. I don't know the cause; later switches worked. **Rule for me:** after a switch, check `git status -sb` before going on.
+- **A branch switch half-failed once:** `git switch -c c14-u5-reference origin/master` updated the files and the index to `master` but left `HEAD` on `c13-guide-pages`, so the guide commit's files showed as staged deletions. `62cfbb1` was intact. Pointing `HEAD` at the new branch (`git symbolic-ref`) finished the switch with nothing lost. I don't know the cause; later switches worked. **Rule for me:** after a switch, check `git status -sb` before going on. *Cause found later:* a stale `.git/config.lock` (see the exclusions below).
 
 ### Task 2: U5 reference values — branch `c14-u5-reference`, commit `49054fd`
 - **Read independently:** `web/converter/scripts/u5_reference.py` opens Experiment 3's `Morphframe.mat` (1.7 GB, v7.3) with h5py alone. It follows each shape's object reference in `morphframe/<field>` (37,818 x 1), and doesn't import `sse_convert`. It reads the four features plus `Dist_min` and `Dist_max` for all shapes (about 1 minute), then chooses 50 by fixed rules. Running it twice gave byte-identical files.
@@ -60,6 +60,16 @@
 
   Also, **libquadmath** (LGPL-2.1-or-later) is in SciPy's Linux wheel, and **libaec**'s licence text is not in h5py's wheel. I recommend excluding the four in `build_executable.py`, with the workflow's smoke test as proof. That is a build change for P1 or P5, so I left it as a recommendation and didn't make it here.
 - Downloads: the three executables again (about 190 MB), deleted after listing.
+
+### The exclusions (project owner: yes) — branch `c15-exclude-unused`, commit `3d88237`
+- `build_executable.py` now leaves out `PIL`, `readline`, `setuptools`, `pkg_resources`, `_distutils_hack` and `pluggy`. setuptools reaches the build environment as PyInstaller's own dependency.
+- **Checked with a local Linux build:** PyInstaller 6.22.3 went into the dev `.venv` for the build and was removed afterwards.
+  - The file is 64.0 MB; CI's last Linux build was 84.0 MB, but that came from another machine and Python. The archive has 232 entries, against 295, and none of the six modules, Pillow's libraries, `libreadline` or `libtinfo`.
+  - `packaging/smoke_test.py` passes.
+  - Experiment 1 converted by this executable (73 s) and by the dev install (64 s): the data files are byte-identical, and the manifests differ only in `created` and the commit. `check` passes.
+  - `check_converter_version.py` says no version change is needed (only `packaging/` changed).
+- The executables workflow will check Windows and macOS on the PR.
+- **Why `git switch -c … origin/master` half-failed twice:** `.git/config.lock` exists in the main repository: empty, read-only, dated 03:41 today. Creating a branch from `origin/master` also writes its upstream to `.git/config`, so the lock refused it after the files had already changed. I left the lock alone, because it may be one of the sandbox's placeholders. Until it goes, no session can write `.git/config`. Plain switches work, as does `git switch --no-track -c`.
 
 ---
 *Log written by Claude (Opus 5.5, `claude-opus-5-5`), working as C.*

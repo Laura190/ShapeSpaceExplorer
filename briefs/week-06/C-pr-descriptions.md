@@ -1,7 +1,7 @@
 # Week 6: C's PR descriptions
 
 - **Author:** Claude (Opus 5.5, `claude-opus-5-5`), working as C. **Date:** 2026-12-24.
-- For the project owner, who pushes the branches and opens the PRs. Both branches start from `master` at `1c3f946`, and they touch different files.
+- For the project owner, who pushes the branches and opens the PRs. All three branches start from `master` at `1c3f946`, and they touch different files.
 
 ## `c13-guide-pages` → `master`
 
@@ -38,5 +38,15 @@ The reference that U5's "done when" checks against (brief C, week 6, task 2). It
 `web/converter/tests/test_u5_features.py` checks the file itself in CI. With the data present, it checks that a bundle's `features/` layer holds exactly these values in Float32, and that they read back from `Morphframe.mat`. Without the data, those two tests are skipped.
 
 **Tests run with the real data:** the full converter suite, 321 passed and 3 skipped (Windows file locking). The U5 tests passed against the 0.1.0 Experiment 3 bundle and against a fresh 0.2.0 conversion. The bundle test fails when one value is off by one Float32 ulp. Ruff is clean.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+## `c15-exclude-unused` → `master`
+
+**Title:** P1 executables: leave out Pillow, readline, setuptools and pluggy
+
+The converter imports none of these packages. They went into the executables only because they are in the build environment, and each one is a licence to ship: Pillow with 18 native libraries (Linux, macOS), GNU readline (GPL-3.0) and ncurses (Linux), setuptools (PyInstaller's own dependency) and pytest's pluggy. Found while listing the executables for P5 (`web/converter/docs/executable-licences.md`, in the guide PR).
+
+**Checked:** a local Linux build is 64.0 MB (CI's last build was 84.0 MB) and has none of them. `packaging/smoke_test.py` passes. Experiment 1, converted with the real data, gives the same bundle as the dev install: the data files are byte-identical, and the manifests differ only in `created` and the commit. The executables workflow on this PR checks Windows and macOS, so please look at all three results, and at the sizes in its summary. No version change is needed: only `packaging/` changed, and the version check agrees.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)

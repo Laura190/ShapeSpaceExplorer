@@ -36,7 +36,7 @@ Four of these come along only because they are in the build environment. The con
 - **GNU readline** comes with Python's `readline` module on Linux. Shipping its binary under GPL-3.0 means also offering its source. The executable as a whole is already a GPL distribution, so it is allowed, but it is an obligation for nothing.
 - **setuptools and pluggy** come from the build environment (pluggy from pytest).
 
-**Recommendation** (a P1 or P5 build change, not done here): add `--exclude-module` for `PIL`, `readline`, `setuptools` and `pluggy` in `build_executable.py`, and let the executables workflow's smoke test show that conversion still works on all three systems. That also makes the files smaller. Then shorten this list.
+**Recommendation** (a P1 or P5 build change, not done here): add `--exclude-module` for `PIL`, `readline`, `setuptools` and `pluggy` in `build_executable.py`, and let the executables workflow's smoke test show that conversion still works on all three systems. That also makes the files smaller. Then shorten this list. *Done 2026-12-24 (C), on branch `c15-exclude-unused` (`3d88237`): a local Linux build has none of the four (64.0 MB), passes the smoke test, and converts Experiment 1 to the same bundle as the dev install. Once it merges and the workflow has built all three systems, remove those rows from this list.*
 
 ## For P5
 
