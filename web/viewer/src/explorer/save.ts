@@ -1,9 +1,11 @@
 /**
- * Saving the Explorer's exports in the browser (ticket U2): the PNG drawn from the SVG, and downloads.
+ * Saving the Explorer's exports in the browser (ticket U2): the PNG drawn from the SVG (downloads go through `components/download.ts`).
  * Kept apart from `export.ts`, which also runs in Node.
  *
  * @packageDocumentation
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-24 (ticket U2).
+ * Updated 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as B: `download` moved to
+ * `components/download.ts`, shared by every view (B's review of U2, point 2a).
  */
 
 /**
@@ -34,23 +36,5 @@ export async function svgToPng(svg: string, width: number, height: number, scale
   } finally {
     URL.revokeObjectURL(url);
   }
-}
-
-/**
- * Saves a file through the browser's download.
- *
- * @param data - The contents.
- * @param name - The file name.
- */
-export function download(data: Blob, name: string): void {
-  const url = URL.createObjectURL(data);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  // 10 s, not 1: Safari and older Firefox can cancel a download whose URL is revoked sooner (A's review of #87).
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 

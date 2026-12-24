@@ -18,7 +18,7 @@ import { groupMembership, groupsToJson, parseGroupsJson, GroupError, type Groups
 import { groupColours } from '../groups/colours';
 import { checkDraft, draftFromGroups, emptyRow, type DraftGroup } from '../groups/editor-model';
 import { applyGroups, forgetSavedGroups, groups, hasSavedGroups, ready, saveGroupsInBrowser } from '../store/store';
-import { download } from './download';
+import { downloadText } from './download';
 
 const fmt = new Intl.NumberFormat('en-GB');
 
@@ -198,7 +198,7 @@ export function GroupEditor() {
             disabled={check.groups === null}
             onClick={() => {
               try {
-                download('groups.json', groupsToJson(check.groups!), 'application/json');
+                downloadText(groupsToJson(check.groups!), 'groups.json', 'application/json');
               } catch (error) {
                 fail(error);
               }

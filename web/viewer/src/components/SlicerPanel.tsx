@@ -23,7 +23,7 @@ import { coalescer, engine } from '../store/engine';
 import { MAX_SLICES } from '../store/hash';
 import { groupPalette, groups, membership, ready, settings, updateSettings } from '../store/store';
 import { onePassAverager } from '../validate/averages';
-import { download } from './download';
+import { downloadText } from './download';
 import { Legend } from './Legend';
 
 const fmt = new Intl.NumberFormat('en-GB');
@@ -78,14 +78,14 @@ export function SlicerPanel({ active }: { active: boolean }) {
           {stripStatus(stripState, eng !== null, layout)}
         </span>
         <span class="downloads">
-          <button type="button" onClick={() => download(SQUARE_CSV, squareHistogramsCsv(layout.squareCounts), 'text/csv')}>
+          <button type="button" onClick={() => downloadText(squareHistogramsCsv(layout.squareCounts), SQUARE_CSV, 'text/csv')}>
             Download square counts (CSV)
           </button>{' '}
           <button
             type="button"
             disabled={names.length === 0 || m === null}
             title={names.length === 0 ? 'Add groups with "Edit groups…" first' : undefined}
-            onClick={() => m !== null && download(GROUP_CSV, groupHistogramsCsvFor(layout, names, m), 'text/csv')}
+            onClick={() => m !== null && downloadText(groupHistogramsCsvFor(layout, names, m), GROUP_CSV, 'text/csv')}
           >
             Download group counts (CSV)
           </button>
