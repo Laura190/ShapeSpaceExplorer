@@ -183,3 +183,26 @@ The PR was merged before my review, so these are follow-ups for C, not changes a
 3. **Download sizes:** the install page's sizes (65 MB Windows, 84 MB Linux) change when #101 merges (57.0 and 75.4 MB in CI); update the table then.
 4. **Windows, unblocking:** suggest unblocking the **zip** (Properties → Unblock) before Extract All. Then the extracted `.exe` carries no "downloaded" mark, and step 3 becomes a check rather than a step. To confirm in week 9.
 5. **Copying from PowerShell:** "select the text and press Enter (or right-click)" depends on the console. Windows Terminal, the default on Windows 11, copies with Ctrl+C or Ctrl+Shift+C when text is selected. Mark this "to be confirmed in week 9", like the other Windows steps.
+
+## End of week 6: against the brief
+
+| Item | State |
+|---|---|
+| #93 merged | done (`cbae97b`) |
+| Week-6 briefs merged on day 1 | done (#94, `1c3f946`) |
+| PyInstaller licence in plan §3 | recorded: **not accepted yet**, stays proposed, waiting for the project owner |
+| `a-week3-docs` resolved | merged into `a-week6` (#95). Its five lost follow-ups are done on `a-week3-followups` (local, not yet a PR) |
+| U2: medoid and average, overlay, exports, camera | merged (#96, `1cd14c3`), after B's review |
+| `average_selection.m`, `validate --selection`, three selections | merged with U2 and #95. **Never run in MATLAB here**: the client's run is the first |
+| Reviews | B's U3 (#98) approved and merged; C's U5 reference (#100) approved and merged; C's #101 approved, waiting for its macOS build; C's guide (#99) reviewed after merge, follow-ups above |
+| GitHub issues for M3 | dropped (project owner, day 1) |
+| Log, deviations into the plan | this log. The plan's U2 row has the build note (#95). No other deviation from the plan this week |
+
+**Open going into week 7:**
+- **The client's three-selection check:** U2's "done when" is met only when S has run `average_selection.m` on the three selections and `validate --selection` passes.
+- **`a-week3-followups`** to push and review.
+- **U5** (A, week 7):
+  - against `web/fixtures/u5-features/`, comparing with `Math.fround`;
+  - a synthetic test for missing values;
+  - a cyclic map for Orientation.
+- **B's week-7 move** of `parseRanges`/`formatRanges` into a module with no DOM imports. Then `explorer/export.ts` drops its own `ranges()`.
