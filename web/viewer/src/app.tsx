@@ -23,6 +23,8 @@
  * when the scatter's WebGL context is lost, and when the plot is redrawn after it.
  * Updated 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as A (ticket U5): colour by any
  * feature in the bundle, with its legend.
+ * Updated 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as B (ticket U4): the Track Viewer
+ * tab, and the Explorer's "Open its track" for a single selected shape.
  */
 import { useSignal } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
@@ -33,6 +35,8 @@ import { Legend } from './components/Legend';
 import { Scatter } from './components/Scatter';
 import { SlicerPanel } from './components/SlicerPanel';
 import { unitLabel } from './features/features';
+import { OpenTrackButton } from './components/OpenTrack';
+import { TrackPanel } from './components/TrackPanel';
 import { folderFromDrop, folderFromFileList, folderFromHandle, pickDirectoryHandle, supportsDirectoryPicker, type LocalFolder } from './data/local-folder';
 import { TABS, type ColourBy, type TabId } from './store/hash';
 import { listRecent, openRecentStore, rememberFolder, requestRead, type RecentFolder, type RecentStore } from './store/recent';
@@ -299,8 +303,8 @@ function Tabs({ onDrawn, onDrawError, onRestored }: { onDrawn: (ms: number) => v
       <section id="panel-slicer" role="tabpanel" aria-labelledby="tab-slicer" class="panel" hidden={active !== 'slicer'}>
         <SlicerPanel active={active === 'slicer'} />
       </section>
-      <section id="panel-tracks" role="tabpanel" aria-labelledby="tab-tracks" class="panel placeholder" hidden={active !== 'tracks'}>
-        <p>The Track Viewer comes in U4.</p>
+      <section id="panel-tracks" role="tabpanel" aria-labelledby="tab-tracks" class="panel" hidden={active !== 'tracks'}>
+        <TrackPanel active={active === 'tracks'} />
       </section>
     </>
   );
@@ -366,6 +370,7 @@ function ExplorerPanel({ onDrawn, onDrawError, onRestored }: { onDrawn: (ms: num
         </label>
         {colourBy.kind === 'group' && <Legend />}
         {colourBy.kind === 'feature' && <FeatureLegend />}
+        <OpenTrackButton />
       </div>
       <div class="explorer">
         <Scatter
