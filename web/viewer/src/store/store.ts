@@ -16,12 +16,17 @@
  * @packageDocumentation
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-23 (ticket U1). Grew out of A's
  * `state.ts` (V1, E1), which re-exports the bundle loading from here for the check pages.
+ * Updated 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as A (ticket U5): colour by a
+ * feature. The column is read the first time the feature is chosen and kept while the bundle is open
+ * ({@link featureColumn}, {@link featureView}).
  */
-import { batch, computed, effect, signal } from '@preact/signals';
+import { batch, computed, effect, signal, untracked } from '@preact/signals';
 import { BundleError, readPoints, type Points } from '../data/bundle';
 import { forgetGroups, groupMembership, initialGroups, readBundleGroups, saveGroups, savedGroupsOrNull, storageKey, type Group, type GroupsOrigin } from '../data/groups';
 import type { LocalFolder } from '../data/local-folder';
 import { openLocalBundle, type DataSource } from '../data/source';
+import { featureColouring, featureScale, type FeatureColouring, type FeatureScale } from '../features/colour-scale';
+import { featureItems, readFeatureColumn, type FeatureItem } from '../features/features';
 import { groupCategories, groupColours, NO_GROUP_COLOUR } from '../groups/colours';
 import { datasetKey } from './dataset-key';
 import { defaultSettings, readHash, TABS, writeHash, type TabId, type ViewSettings } from './hash';
@@ -43,6 +48,10 @@ export type LoadState =
       key: string;
       /** The bundle's feature column names. */
       features: string[];
+      /** The bundle's features, as the manifest describes them (U5). */
+      featureItems: FeatureItem[];
+      /** Feature columns read so far, by name (U5): each is read once per opened bundle. */
+      columns: Map<string, Float32Array>;
       /** The bundle's own `groups.json`, or `null`; what "Forget saved groups" falls back to. */
       bundleGroups: Group[] | null;
     }
@@ -128,13 +137,95 @@ const colourKind = computed(() => settings.value.colourBy.kind);
 
 /**
  * The points' colouring when colouring by group (category = the last group listing the shape's stack,
- * as MATLAB paints; "no group" last), or `null` for the scatter's own stack colours.
+ * as MATLAB paints; "no group" last) or by a feature (U5), or `null` for the scatter's own stack
+ * colours.
  */
-export const pointColouring = computed(() => {
+export const pointColouring = computed<{ category: Float32Array; colours: string[] } | null>(() => {
   const b = ready.value;
-  if (b === null || colourKind.value !== 'group') return null;
+  if (b === null) return null;
+  // A feature: its colours once the column is read (stack colours until then).
+  if (colourKind.value === 'feature') return featureView.value?.colouring ?? null;
+  if (colourKind.value !== 'group') return null;
   return groupCategories(b.points.stack, groups.value.groups);
 });
+
+/** The feature the points are coloured by, or `null` (U5). */
+export const featureName = computed(() => {
+  const c = settings.value.colourBy;
+  return c.kind === 'feature' ? c.name : null;
+});
+
+/** The clamp setting alone, so a camera move doesn't recompute the colours. */
+const featureClamp = computed(() => settings.value.featureClamp);
+
+/** The chosen feature's column: being read, read, or failed (U5). `of` is the bundle it belongs to. */
+export type FeatureColumnState =
+  | { of: Extract<LoadState, { kind: 'ready' }>; name: string; state: 'loading' }
+  | { of: Extract<LoadState, { kind: 'ready' }>; name: string; state: 'ready'; values: Float32Array }
+  | { of: Extract<LoadState, { kind: 'ready' }>; name: string; state: 'error'; message: string };
+
+/** The chosen feature's column, or `null` before one is chosen. */
+export const featureColumn = signal<FeatureColumnState | null>(null);
+
+/** What the feature colouring shows (U5): the feature, its values, the scale and the points' colours. */
+export interface FeatureView {
+  item: FeatureItem;
+  values: Float32Array;
+  scale: FeatureScale;
+  colouring: FeatureColouring;
+}
+
+/** The feature colouring, once the chosen feature's column is read; otherwise `null`. */
+export const featureView = computed<FeatureView | null>(() => {
+  const b = ready.value;
+  const name = featureName.value;
+  const column = featureColumn.value;
+  if (b === null || name === null || column === null || column.of !== b || column.name !== name || column.state !== 'ready') return null;
+  const item = b.featureItems.find((i) => i.name === name);
+  if (item === undefined) return null;
+  const scale = featureScale(column.values, item.period, featureClamp.value);
+  return { item, values: column.values, scale, colouring: featureColouring(column.values, scale) };
+});
+
+// Reads the chosen feature's column the first time it is chosen (from the menu or a URL), and keeps it.
+effect(() => {
+  const b = ready.value;
+  const name = featureName.value;
+  if (b === null || name === null) return;
+  untracked(() => void loadFeature(b, name));
+});
+
+/**
+ * Makes {@link featureColumn} hold a feature's column, reading it if this bundle hasn't yet.
+ *
+ * @param b - The open bundle.
+ * @param name - The feature.
+ */
+async function loadFeature(b: Extract<LoadState, { kind: 'ready' }>, name: string): Promise<void> {
+  const shown = featureColumn.peek();
+  if (shown !== null && shown.of === b && shown.name === name && shown.state !== 'error') return;
+  const kept = b.columns.get(name);
+  if (kept !== undefined) {
+    featureColumn.value = { of: b, name, state: 'ready', values: kept };
+    return;
+  }
+  const item = b.featureItems.find((i) => i.name === name);
+  if (item === undefined) {
+    featureColumn.value = { of: b, name, state: 'error', message: `This bundle has no feature ${name}.` };
+    return;
+  }
+  featureColumn.value = { of: b, name, state: 'loading' };
+  let next: FeatureColumnState;
+  try {
+    const values = await readFeatureColumn(b.source, item);
+    b.columns.set(name, values);
+    next = { of: b, name, state: 'ready', values };
+  } catch (error) {
+    next = { of: b, name, state: 'error', message: describeError(error) };
+  }
+  // Still wanted? Another bundle or feature may have been chosen while it was read.
+  if (ready.peek() === b && featureName.peek() === name) featureColumn.value = next;
+}
 
 /** Why each tab is disabled, or `null` when it can be used. */
 export const tabProblems = computed<Record<TabId, string | null>>(() => {
@@ -199,12 +290,24 @@ export function setFilters(change: Partial<Omit<Filters, 'clusters'>>): void {
 }
 
 /**
- * Colours the points by stack or group (features come with U5).
+ * Colours the points by stack, group or a feature (U5: the feature's column is read the first time).
  *
  * @param colourBy - What to colour by.
  */
 export function setColourBy(colourBy: ViewSettings['colourBy']): void {
   settings.value = { ...settings.value, colourBy };
+}
+
+/**
+ * Sets the percentiles a feature's colours are clamped to (U5).
+ *
+ * @param clamp - Low and high percentile, 0 ≤ low < high ≤ 100.
+ * @throws `RangeError` for any other pair.
+ */
+export function setFeatureClamp(clamp: [number, number]): void {
+  const [lo, hi] = clamp;
+  if (!(lo >= 0 && lo < hi && hi <= 100)) throw new RangeError(`A clamp needs 0 ≤ low < high ≤ 100, not ${lo} and ${hi}`);
+  settings.value = { ...settings.value, featureClamp: [lo, hi] };
 }
 
 /**
@@ -339,10 +442,11 @@ export async function openFolder(folder: LocalFolder, env: StoreEnvironment = br
     if (signal.aborted) return null;
     const saved = env.storage === null ? { groups: null, problem: null } : savedGroupsOrNull(env.storage, manifest.dataset.id);
     const start = initialGroups(manifest, bundleGroups, saved.groups);
-    const features = featureNames(manifest.layers.features);
+    const items = featureItems(manifest);
+    const features = items.map((i) => i.name);
     const openDefaults = defaultSettings(start.groups.length > 0);
     const fromHash = readHash(env.location.hash, { key, features, defaults: openDefaults });
-    const state = { kind: 'ready' as const, folder: folder.name, source, points, readMs: performance.now() - started, key, features, bundleGroups };
+    const state = { kind: 'ready' as const, folder: folder.name, source, points, readMs: performance.now() - started, key, features, featureItems: items, columns: new Map<string, Float32Array>(), bundleGroups };
     storage = env.storage;
     batch(() => {
       clearSelection();
@@ -413,14 +517,6 @@ export function describeError(error: unknown): string {
     return `Could not read the bundle: ${error.message}`;
   }
   return `Could not read the bundle: ${String(error)}`;
-}
-
-/** The feature column names in a manifest's features layer (`items[].name`). */
-function featureNames(layer: unknown): string[] {
-  if (typeof layer !== 'object' || layer === null || !Array.isArray((layer as { items?: unknown }).items)) return [];
-  return (layer as { items: unknown[] }).items.flatMap((item) =>
-    typeof item === 'object' && item !== null && typeof (item as { name?: unknown }).name === 'string' ? [(item as { name: string }).name] : [],
-  );
 }
 
 /** `localStorage`, or `null` where reading it throws (blocked storage). */

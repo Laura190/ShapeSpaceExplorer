@@ -1,7 +1,7 @@
 /**
  * The URL hash (ticket U1): view settings only, never data (the store design note, §3, and A's review).
  *
- * `#v=1&b=<dataset key>&tab=slicer&xs=5&ys=5&eq=0&colour=group&cam=<x>,<y>,<zoom>&ax=<f1>,<f2>&trk=<stack>,<cell>,<frame>`
+ * `#v=1&b=<dataset key>&tab=slicer&xs=5&ys=5&eq=0&colour=group&clamp=<lo>,<hi>&cam=<x>,<y>,<zoom>&ax=<f1>,<f2>&trk=<stack>,<cell>,<frame>`
  *
  * - **Never here:** shape indices, selections, group definitions, feature values, file or folder
  *   names, or the dataset's id or title.
@@ -12,11 +12,14 @@
  * - Unknown keys are ignored. A bad value falls back to that setting's default, and the others still
  *   apply.
  * - Settings equal to their default are left out, so the hash stays short.
+ * - `clamp` is the feature colouring's percentile clamp (U5), two numbers with 0 ≤ lo < hi ≤ 100.
+ *   It is not dataset-bound: percentiles mean the same for any bundle.
  * - `cam` and `ax` are reserved for U2 (A): parsed and written here, used there. `cam` is the centre in
  *   the scatter's normalised coordinates, with decimals that grow with the zoom, and the zoom.
  *
  * @packageDocumentation
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-23 (ticket U1).
+ * Updated 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as A (ticket U5): `clamp`.
  */
 
 /** The hash format's version. */
@@ -45,6 +48,8 @@ export interface Camera {
 export interface ViewSettings {
   tab: TabId;
   colourBy: ColourBy;
+  /** The percentiles a feature's colours are clamped to (U5): the 1st and 99th by default. */
+  featureClamp: [number, number];
   explorer: { camera: Camera | null; axes: [string, string] | null };
   /**
    * `equalAxes`: one scale for both scatter axes (MATLAB's `axes_equal`), hash `eq`. *Added 2026-12-24
@@ -67,6 +72,7 @@ export function defaultSettings(hasGroups: boolean): ViewSettings {
   return {
     tab: 'explorer',
     colourBy: hasGroups ? { kind: 'group' } : { kind: 'stack' },
+    featureClamp: [1, 99],
     explorer: { camera: null, axes: null },
     slicer: { xSlices: 5, ySlices: 5, equalAxes: true },
     tracks: null,
@@ -128,6 +134,9 @@ export function readHash(hash: string, context: HashContext): ReadHash {
     if (known(name)) settings.colourBy = { kind: 'feature', name };
   }
 
+  const clamp = numbers(params.get('clamp'), 2);
+  if (clamp !== null && clamp[0] >= 0 && clamp[0] < clamp[1] && clamp[1] <= 100) settings.featureClamp = [clamp[0], clamp[1]];
+
   settings.slicer.xSlices = intIn(params.get('xs'), 1, MAX_SLICES) ?? defaults.slicer.xSlices;
   settings.slicer.ySlices = intIn(params.get('ys'), 1, MAX_SLICES) ?? defaults.slicer.ySlices;
   const eq = params.get('eq');
@@ -159,6 +168,8 @@ export function writeHash(settings: ViewSettings, key: string, defaults: ViewSet
   const colour = settings.colourBy.kind === 'feature' ? `feature:${settings.colourBy.name}` : settings.colourBy.kind;
   const defaultColour = defaults.colourBy.kind === 'feature' ? `feature:${defaults.colourBy.name}` : defaults.colourBy.kind;
   if (colour !== defaultColour) params.set('colour', colour);
+  const [lo, hi] = settings.featureClamp;
+  if (lo !== defaults.featureClamp[0] || hi !== defaults.featureClamp[1]) params.set('clamp', `${lo},${hi}`);
   if (settings.slicer.xSlices !== defaults.slicer.xSlices) params.set('xs', String(settings.slicer.xSlices));
   if (settings.slicer.ySlices !== defaults.slicer.ySlices) params.set('ys', String(settings.slicer.ySlices));
   if (settings.slicer.equalAxes !== defaults.slicer.equalAxes) params.set('eq', settings.slicer.equalAxes ? '1' : '0');

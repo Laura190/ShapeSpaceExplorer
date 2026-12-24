@@ -3,6 +3,7 @@
  * values falling back one by one, and nothing but view settings written.
  *
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-23 (ticket U1).
+ * Updated 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as A (ticket U5): the clamp.
  */
 import { describe, expect, it } from 'vitest';
 import { defaultSettings, OTHER_DATASET_NOTE, readHash, writeHash, type HashContext, type ViewSettings } from './hash';
@@ -12,6 +13,7 @@ const context: HashContext = { key: 'ab12cd34', features: ['Area', 'Solidity', '
 const changed = (): ViewSettings => ({
   tab: 'slicer',
   colourBy: { kind: 'feature', name: 'Solidity' },
+  featureClamp: [2.5, 97.5],
   explorer: { camera: { x: 0.0012345678, y: -3.14159, zoom: 2.71828 }, axes: ['Area', 'Dist_ratio'] },
   slicer: { xSlices: 7, ySlices: 3, equalAxes: false },
   tracks: { stack: 12, cell: 4, frame: 31 },
@@ -26,7 +28,7 @@ describe('writeHash and readHash', () => {
 
   it('round-trips every setting, the camera centre to 3 + ⌈log10 zoom⌉ decimals and the zoom to 3 figures', () => {
     const hash = writeHash(changed(), 'ab12cd34', defaults);
-    expect(hash).toBe('#v=1&b=ab12cd34&tab=slicer&colour=feature:Solidity&xs=7&ys=3&eq=0&cam=0.0012,-3.1416,2.72&ax=Area,Dist_ratio&trk=12,4,31');
+    expect(hash).toBe('#v=1&b=ab12cd34&tab=slicer&colour=feature:Solidity&clamp=2.5,97.5&xs=7&ys=3&eq=0&cam=0.0012,-3.1416,2.72&ax=Area,Dist_ratio&trk=12,4,31');
     const back = readHash(hash, context).settings;
     expect(back).toEqual({ ...changed(), explorer: { camera: { x: 0.0012, y: -3.1416, zoom: 2.72 }, axes: ['Area', 'Dist_ratio'] } });
   });
@@ -82,6 +84,16 @@ describe('writeHash and readHash', () => {
     expect(readHash('#eq=1', context).settings.slicer.equalAxes).toBe(true);
     const off = { ...defaults, slicer: { ...defaults.slicer, equalAxes: false } };
     expect(writeHash(off, 'ab12cd34', defaults)).toBe('#v=1&b=ab12cd34&tab=explorer&eq=0');
+  });
+
+  it('reads the clamp only as two percentiles with 0 ≤ low < high ≤ 100 (U5)', () => {
+    expect(readHash('#clamp=5,95', context).settings.featureClamp).toEqual([5, 95]);
+    expect(readHash('#clamp=0,100', context).settings.featureClamp).toEqual([0, 100]);
+    for (const bad of ['95,5', '5,5', '-1,50', '50,101', '5', '5,95,99', 'a,b', '']) {
+      expect(readHash(`#tab=slicer&clamp=${bad}`, context).settings.featureClamp, bad).toEqual([1, 99]);
+    }
+    // Not dataset-bound: a link without `b` applies it too; the default is left out.
+    expect(writeHash({ ...defaults, featureClamp: [1, 99] }, 'k', defaults)).not.toContain('clamp');
   });
 
   it('refuses a newer format, with a note', () => {

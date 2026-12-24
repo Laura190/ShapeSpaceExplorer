@@ -71,3 +71,10 @@ button.link { background: none; border: none; padding: 0; color: #0b57d0; text-d
 .swatch.line-reference { background: none; border-radius: 0; height: 0; width: 1.4em; border-top: 2px dashed #1f4e79; vertical-align: 0.2em; }
 .swatch.line-overlay { background: #c8c8c8; width: 1.4em; border-radius: 0; height: 0.15em; vertical-align: 0.25em; }
 @media (max-width: 900px) { .explorer { flex-direction: column; } .average { width: auto; border-left: none; border-top: 1px solid #ddd; } }
+/* U5: the feature legend. Added 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as A. */
+.feature-legend { flex-direction: column; gap: 0.2rem; min-width: 16rem; max-width: 24rem; }
+.colour-bar { position: relative; height: 0.8rem; border: 1px solid #999; }
+.clamp-mark { position: absolute; top: -0.25rem; bottom: -0.25rem; width: 0; border-left: 2px solid #000; transform: translateX(-1px); }
+.colour-bar-labels { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.85em; font-variant-numeric: tabular-nums; }
+.clamp-control input { width: 4.5em; }
+.small { font-size: 0.85em; margin: 0; }
