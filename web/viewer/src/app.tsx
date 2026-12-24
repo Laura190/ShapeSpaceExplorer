@@ -14,9 +14,12 @@
  * store, the URL hash and recently opened folders.
  * Updated 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5), working as B (ticket U6): the group editor,
  * colour by stack or group, and the legend.
+ * Updated 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as A (ticket U2): the Explorer's
+ * average panel beside the scatter, and the camera in the URL hash.
  */
 import { useSignal } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
+import { AverageView } from './components/AverageView';
 import { GroupEditor } from './components/GroupEditor';
 import { Legend } from './components/Legend';
 import { Scatter } from './components/Scatter';
@@ -39,6 +42,7 @@ import {
   selectedVisible,
   setTab,
   tabProblems,
+  updateSettings,
   viewNote,
 } from './store/store';
 
@@ -290,7 +294,7 @@ function SelectionStatus() {
   );
 }
 
-/** The Explorer for now: colour by stack or group, the legend, and the scatter linked to the shared selection (shift-drag for a lasso). U2 builds the rest. */
+/** The Explorer (U2): colour by stack or group, the legend, the scatter linked to the shared selection (shift-drag for a lasso), and the average panel. */
 function ExplorerPanel({ onDrawn, onDrawError }: { onDrawn: (ms: number) => void; onDrawError: (message: string) => void }) {
   const b = ready.value;
   if (b === null) return null;
@@ -312,14 +316,19 @@ function ExplorerPanel({ onDrawn, onDrawError }: { onDrawn: (ms: number) => void
         </label>
         {colourBy === 'group' && <Legend />}
       </div>
-      <Scatter
-        points={b.points}
-        selected={selection.value.indices}
-        colouring={pointColouring.value ?? undefined}
-        onSelect={(indices) => (indices.length === 0 ? clearSelection() : select(indices, 'lasso'))}
-        onDrawn={onDrawn}
-        onError={onDrawError}
-      />
+      <div class="explorer">
+        <Scatter
+          points={b.points}
+          selected={selection.value.indices}
+          colouring={pointColouring.value ?? undefined}
+          onSelect={(indices) => (indices.length === 0 ? clearSelection() : select(indices, 'lasso'))}
+          onDrawn={onDrawn}
+          onError={onDrawError}
+          camera={settings.value.explorer.camera}
+          onCamera={(camera) => updateSettings((s) => ({ ...s, explorer: { ...s.explorer, camera } }))}
+        />
+        <AverageView />
+      </div>
     </>
   );
 }

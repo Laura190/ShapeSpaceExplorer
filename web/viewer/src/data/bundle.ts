@@ -107,6 +107,24 @@ async function readArray(source: DataSource, f: ArrayFile, signal?: AbortSignal)
   return source.readFile(f.path, signal);
 }
 
+/**
+ * Reads each shape's track id and frame (`points/track.u32`, `points/frame.u16`), checked against the
+ * manifest like the other point files. *Added 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5),
+ * working as A (ticket U2), for the selection CSV.*
+ *
+ * @param source - The bundle.
+ * @param manifest - Its manifest.
+ * @param signal - Cancels the reads.
+ * @returns The two columns (0-based), or `null` if the bundle has no tracks layer.
+ * @throws {@link BundleError} if a file is missing or its size is wrong.
+ */
+export async function readTrackColumns(source: DataSource, manifest: Manifest, signal?: AbortSignal): Promise<{ track: Uint32Array; frame: Uint16Array } | null> {
+  const { track, frame } = manifest.layers.points.files as Partial<Record<string, ArrayFile>>;
+  if (track === undefined || frame === undefined) return null;
+  const [t, f] = await Promise.all([readArray(source, track, signal), readArray(source, frame, signal)]);
+  return { track: new Uint32Array(t), frame: new Uint16Array(f) };
+}
+
 /** Every source's "no such file" error has the name `NotFoundError` (see `local-folder.ts`). */
 function isNotFound(error: unknown): boolean {
   return error instanceof Error && error.name === 'NotFoundError';
