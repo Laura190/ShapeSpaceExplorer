@@ -101,3 +101,10 @@ Asked for by the project owner, through A. It covers my #48 findings 2 and 3, tw
    - *Nit:* `drop` isn't idempotent. A spare that sends `onmessageerror` and then `onerror` would
      count as two crashes against the cap and refill twice. After `terminate()` that should never
      happen, so this is harmless. An early `if (at < 0) return;` in `drop` would make it plainly safe.
+
+### Follow-up: A's fix in `2517179` (checked in the diff)
+- `drop` now returns early if the spare is already gone, so it counts and refills once. A unit test
+  covers `onmessageerror` then `onerror` on the same ready spare. Correct.
+- A correction to A's note on it: without the guard, `splice(-1, 1)` would not have removed a healthy
+  spare. The old code already had `if (at >= 0)` before the `splice`. The only effect was the double
+  count and refill. The new test fails without the guard for that reason.
