@@ -25,7 +25,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Week 7 (plan §7.3): a pull request that changes only Markdown (briefs, logs, docs pages, READMEs)
+  # Week 7 (plan §7.3): a pull request that changes only Markdown (*.md or *.markdown: briefs, logs,
+  # docs pages, READMEs)
   # skips the heavy jobs. `code` is 'false' only for such a pull request; on a master push, a
   # manual run, or if the diff cannot be read, it is 'true' and everything runs. The checkout of a
   # pull request is the merge of the PR into its base, so HEAD^1 is the base as it is now and
@@ -37,7 +38,8 @@ jobs:
   # `python-os` drops macOS unless web/converter/ or this workflow changed (review problem 5: its
   # runners can queue for 15 minutes). Every dependent job also runs if this job fails, and an
   # empty output counts as "changed", so a fault here runs more, never less.
-  # Added by Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-24.
+  # Added by Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-24. Updated the same day, after
+  # C's review of #109: `.markdown` counts as Markdown, and a Markdown-only PR never asks for macOS.
   changes:
     name: What changed
     runs-on: ubuntu-24.04
@@ -66,9 +68,13 @@ jobs:
             echo "Changed files:"
             printf '  %s\n' "$files"
             # An empty list prints one empty line, which is not Markdown, so it counts as code.
-            printf '%s\n' "$files" | grep -qv '\.md$' || code=false
-            printf '%s\n' "$files" | grep -qE '^(web/converter/|\.github/workflows/ci\.yml$)' \
-              || os='["ubuntu-24.04","windows-latest"]'
+            # Markdown is *.md and *.markdown (the converter guide's pages in docs/; C's review of #109).
+            printf '%s\n' "$files" | grep -qvE '\.(md|markdown)$' || code=false
+            # macOS only for a converter or workflow change that is not Markdown alone: a skipped
+            # job would still wait in the macOS queue (C's review of #109, point 1).
+            if [ "$code" = false ] || ! printf '%s\n' "$files" | grep -qE '^(web/converter/|\.github/workflows/ci\.yml$)'; then
+              os='["ubuntu-24.04","windows-latest"]'
+            fi
           fi
           echo "code=$code; python-os=$os"
           echo "code=$code" >> "$GITHUB_OUTPUT"

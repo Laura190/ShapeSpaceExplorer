@@ -5,8 +5,13 @@
  * The viewer never hard-codes feature names: every item of `layers.features.items` with a well-formed
  * `f32` file of N values is offered.
  *
+ * Columns are viewed as `Float32Array` in the machine's byte order. BUNDLE_FORMAT writes little-endian,
+ * and every browser the viewer supports is little-endian, as `outline-cache.ts` also assumes.
+ *
  * @packageDocumentation
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-24 (ticket U5).
+ * Updated 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as A, after C's review of #113:
+ * the byte order is stated, and a column's NaN count is checked against the manifest's `missing`.
  */
 import { BundleError, readArray, type ArrayFile, type Manifest } from '../data/bundle';
 import type { DataSource } from '../data/source';
@@ -70,14 +75,21 @@ export function featureItems(manifest: Manifest): FeatureItem[] {
  * @param item - The feature, from {@link featureItems}.
  * @param signal - Cancels the read.
  * @returns N values, Float32 as stored; NaN means missing.
- * @throws {@link BundleError} if the file is missing or its size is wrong.
+ * @throws {@link BundleError} if the file is missing, its size is wrong, or it holds a different
+ * number of NaN values than the manifest's `missing`.
  */
 export async function readFeatureColumn(source: DataSource, item: FeatureItem, signal?: AbortSignal): Promise<Float32Array> {
   const bytes = await readArray(source, item.file, signal);
   if (bytes.byteLength !== item.file.shape[0] * 4) {
     throw new BundleError(`${item.file.path} holds ${bytes.byteLength} bytes, not ${item.file.shape[0] * 4}.`);
   }
-  return new Float32Array(bytes);
+  const values = new Float32Array(bytes);
+  let nan = 0;
+  for (const v of values) if (Number.isNaN(v)) nan++;
+  if (nan !== item.missing) {
+    throw new BundleError(`${item.file.path} has ${nan} missing values, but the manifest says ${item.missing}: the file is not the one the manifest describes.`);
+  }
+  return values;
 }
 
 /**

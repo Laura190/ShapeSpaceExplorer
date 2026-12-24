@@ -234,7 +234,7 @@ Outlines are stored as Float32 while MATLAB averages in double precision. The ga
 
 **Markdown-only PRs skip the heavy jobs** (*done 2026-12-24 by Claude (Opus 5.5, `claude-opus-5-5`) as technical lead, week 7, #109*; it replaces "CI also runs on brief-only PRs: left as it is", which the week-6 review changed after records PRs piled up):
 - A first job, `What changed`, lists the PR's files (`git diff --name-only HEAD^1 HEAD` on the merge checkout, no new action). If every file is `*.md`, `viewer`, `contract` and `licences` are skipped at the job level (reported as success), and `python` and `browsers` start but skip each step. Those two are matrix jobs: a skipped matrix job reports one check under its unexpanded name, so the per-entry required checks would never arrive. `docs` and `large-files` always run.
-- The macOS `python` job runs only when `web/converter/` or `ci.yml` changes, and on every `master` push or manual run.
+- The macOS `python` job runs only when `web/converter/` or `ci.yml` changes, and on every `master` push or manual run. *Updated 2026-12-24 (A, after C's review of #109):* Markdown is `*.md` or `*.markdown` (the converter guide's pages), and a Markdown-only PR never asks for a macOS runner, even under `web/converter/`.
 - A `master` push, a manual run, or a diff that cannot be read runs everything. If `What changed` fails, every job still runs.
 - `check_copied_functions.py` runs in the Linux `python` job. It failed on #109's first commit, which changed one line of a copy on purpose.
 

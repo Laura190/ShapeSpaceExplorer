@@ -248,7 +248,8 @@ So `raw.bytes` = 8n + 2n + 4 ΣP_f + padding, and a reader can make typed-array 
 | `count` | `""` | EulerNumber | none. Whole numbers, so a legend can use integer ticks |
 
 - **`period`** (optional, in the feature's unit): the value wraps around after this much. Orientation is an axis angle from −90° to 90°, where both ends mean the same direction, so it has `"period": 180` and the viewer colours it with a cyclic colour map (U5).
-- `min` and `max` ignore `NaN` (both are `null` if every value is missing); they set the colour scale before the column is loaded.
+- `min` and `max` ignore `NaN` (both are `null` if every value is missing). A reader **may** use them to set a scale before the column is loaded; the web viewer doesn't, because its default scale is a percentile clamp of the column itself (U5). *Changed 2026-12-24 by Claude (Opus 5.5, `claude-opus-5-5`) as A, after C's review of #113:* "may", not "they set".
+- `missing` is the number of `NaN` values. The viewer counts them when it reads the column, and refuses a column whose count differs (the file is not the one the manifest describes).
 - **File name:** `features/<name>.f32`, where `<name>` is the MATLAB field name (letters, digits and `_`).
 
 ## 9. `groups.json`
