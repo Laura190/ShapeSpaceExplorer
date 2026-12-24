@@ -44,4 +44,10 @@ byte. `web/viewer/src/validate/` (E7): `npm run validate -- --fixture ../fixture
 `web/viewer` (npm runs scripts there), runs every golden case on it, in CI too, including the
 slicer averages of the strips and squares in `slicer_outlines.f32` (`src/validate/averages.ts`), and the index-set
 means and FFT fields (`src/validate/golden-averages.ts`), with E4's `../bam-exp1/outlines.f32`. The `tracks` section of
-the golden file is not here: U4 can add it.
+the golden file is in `golden_exp1.tracks.json.gz` (added for U4, below).
+
+**`golden_exp1.tracks.json.gz`** (29 KB unzipped; gzipped like the subset, because `.gitignore` keeps out `golden_*.json`): the golden file's `tracks` section, copied whole, with `index_base`
+(1). Three entries (1, 90 and 186: track ids 0, 89 and 185), each with its point counts, centres of mass
+per frame and first contour. `web/viewer/src/tracks/reader.test.ts` checks track 89, which is in
+`exp1-subset`, in CI; all three are checked on the real bundle when the example data is present.
+*Added 2026-12-24 by Claude (Opus 5.5, `claude-opus-5-5`) as B (ticket U4).*
