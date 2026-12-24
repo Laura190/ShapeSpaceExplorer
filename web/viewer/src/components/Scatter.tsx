@@ -18,6 +18,11 @@
  * changes while the first draw is still running is drawn when it finishes, not lost.
  * Updated 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as A (ticket U2): the camera
  * (`camera`, `onCamera`) in normalised coordinates, for the URL hash (#81).
+ * Updated 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as A (ticket U5): `colourLabel`
+ * names what the points are coloured by (a feature, too) for screen readers. Draws never overlap:
+ * regl-scatterplot refuses a draw while the last one runs ("Ignoring draw call as the previous draw
+ * call has not yet finished"), which left a feature's points in one colour when its column arrived
+ * just after the stack colours. A colouring that arrives during a draw is drawn when it finishes.
  */
 import { useEffect, useRef } from 'preact/hooks';
 import createScatterplot from 'regl-scatterplot';
@@ -41,6 +46,8 @@ interface Props {
   onSelect?: (indices: number[]) => void;
   /** Each point's category and the colours by category; by stack when not given. */
   colouring?: Colouring;
+  /** What the points are coloured by, for the plot's label ("stack" when not given). */
+  colourLabel?: string;
   /**
    * The camera (centre in normalised coordinates, and zoom), or `null` for the whole plot. Applied at
    * the start, and again whenever it differs from what the plot last reported (a hand-edited hash).
@@ -69,7 +76,7 @@ export interface Colouring {
 /** A regl-scatterplot instance. */
 export type Scatterplot = ReturnType<typeof createScatterplot>;
 
-export function Scatter({ points, onDrawn, onError, onPlot, drawing = VIEWER_DRAWING, selected, onSelect, colouring, camera = null, onCamera }: Props) {
+export function Scatter({ points, onDrawn, onError, onPlot, drawing = VIEWER_DRAWING, selected, onSelect, colouring, colourLabel = 'stack', camera = null, onCamera }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const plotRef = useRef<Scatterplot | null>(null);
@@ -90,18 +97,33 @@ export function Scatter({ points, onDrawn, onError, onPlot, drawing = VIEWER_DRA
   const xyRef = useRef<{ x: Float32Array; y: Float32Array } | null>(null);
   /** The colouring last drawn (`undefined`: by stack). */
   const drawnColouringRef = useRef<Colouring | undefined>(undefined);
+  /** Whether a recolouring draw is running (another must wait for it). */
+  const drawingRef = useRef(false);
 
-  /** Draws the same points with the current colouring, then shows the selection again. */
+  /**
+   * Draws the same points with the current colouring, then shows the selection again. If a draw is
+   * running, does nothing now: that draw checks the colouring again when it finishes.
+   */
   const recolour = (p: Scatterplot): void => {
     const xy = xyRef.current;
-    if (xy === null) return;
+    if (xy === null || drawingRef.current) return;
     const wanted = colouringRef.current;
     drawnColouringRef.current = wanted;
     const { category, colours } = wanted ?? stackColours(points.stack);
+    drawingRef.current = true;
     void p.set({ pointColor: colours });
     p.draw({ x: xy.x, y: xy.y, valueA: category }, { zDataType: 'categorical' }).then(
-      () => showSelection(p, selectedRef.current),
-      (e: unknown) => onError?.(`Drawing failed: ${String(e)}`),
+      () => {
+        drawingRef.current = false;
+        if (plotRef.current !== p) return;
+        // The colouring changed while drawing: draw it now.
+        if (colouringRef.current !== drawnColouringRef.current) recolour(p);
+        else showSelection(p, selectedRef.current);
+      },
+      (e: unknown) => {
+        drawingRef.current = false;
+        onError?.(`Drawing failed: ${String(e)}`);
+      },
     );
   };
 
@@ -212,7 +234,7 @@ export function Scatter({ points, onDrawn, onError, onPlot, drawing = VIEWER_DRA
   }, [selected]);
 
   return (
-    <div ref={box} class="scatter" aria-label={`Shape space scatter plot, dimensions 1 and 2, coloured by ${colouring === undefined ? 'stack' : 'group'}`}>
+    <div ref={box} class="scatter" aria-label={`Shape space scatter plot, dimensions 1 and 2, coloured by ${colourLabel}`}>
       <canvas ref={canvas} />
     </div>
   );

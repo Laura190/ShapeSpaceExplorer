@@ -16,6 +16,9 @@ import {
   activeTab,
   bundle,
   clearSelection,
+  featureColumn,
+  featureView,
+  setFeatureClamp,
   applyGroups,
   filters,
   forgetSavedGroups,
@@ -251,5 +254,61 @@ describe('groups: saved entries and no groups', () => {
     applyGroups([]);
     expect(settings.value.colourBy.kind).toBe('stack');
     expect(pointColouring.value).toBeNull();
+  });
+});
+
+// U5: colour by a feature. Added 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as A.
+async function until(test: () => boolean, ms = 5_000): Promise<void> {
+  const start = Date.now();
+  while (!test()) {
+    if (Date.now() - start > ms) throw new Error('timed out');
+    await new Promise((r) => setTimeout(r, 5));
+  }
+}
+
+describe('colour by a feature (U5)', () => {
+  it('reads the column the first time it is chosen, keeps it, and colours the points', async () => {
+    await openFolder(await fixtureFolder(), environment());
+    expect(featureColumn.value).toBeNull();
+    setColourBy({ kind: 'feature', name: 'Solidity' });
+    expect(featureColumn.value).toMatchObject({ name: 'Solidity', state: 'loading' });
+    await until(() => featureView.value !== null);
+    const view = featureView.value!;
+    expect(view.values).toHaveLength(132);
+    expect(view.scale).toMatchObject({ kind: 'linear', percentiles: [1, 99] });
+    expect(pointColouring.value).toBe(view.colouring);
+    const solidity = view.values;
+    setColourBy({ kind: 'feature', name: 'Area' });
+    await until(() => featureView.value?.item.name === 'Area');
+    setColourBy({ kind: 'feature', name: 'Solidity' });
+    // Kept: no read, so it is ready at once, and the same array.
+    expect(featureView.value?.values).toBe(solidity);
+  });
+
+  it('puts the feature and the clamp in the hash, and restores both from it', async () => {
+    const opened = await openFolder(await fixtureFolder(), environment(`#v=1&b=${KEY}&colour=feature:Orientation&clamp=5,95`));
+    expect(opened).not.toBeNull();
+    expect(settings.value.colourBy).toEqual({ kind: 'feature', name: 'Orientation' });
+    expect(settings.value.featureClamp).toEqual([5, 95]);
+    await until(() => featureView.value !== null);
+    // Orientation is cyclic: the clamp does not apply to it.
+    expect(featureView.value!.scale).toEqual({ kind: 'cyclic', start: -90, period: 180 });
+    setColourBy({ kind: 'feature', name: 'Area' });
+    await until(() => featureView.value?.item.name === 'Area');
+    expect(featureView.value!.scale).toMatchObject({ kind: 'linear', percentiles: [5, 95] });
+    setFeatureClamp([0, 100]);
+    expect(featureView.value!.scale).toMatchObject({ lo: Math.min(...featureView.value!.values), hi: Math.max(...featureView.value!.values) });
+    expect(() => setFeatureClamp([50, 50])).toThrow(RangeError);
+  });
+
+  it('a new bundle forgets the columns read for the last one', async () => {
+    await openFolder(await fixtureFolder(), environment(`#v=1&b=${KEY}&colour=feature:Area`));
+    await until(() => featureView.value !== null);
+    const first = featureView.value!.values;
+    await openFolder(await fixtureFolder(), environment(`#v=1&b=${KEY}&colour=feature:Area`));
+    expect(featureView.value).toBeNull();
+    await until(() => featureView.value !== null);
+    expect(featureView.value!.values).not.toBe(first);
+    expect(Array.from(featureView.value!.values)).toEqual(Array.from(first));
   });
 });

@@ -19,16 +19,20 @@
  * average panel beside the scatter, and the camera in the URL hash.
  * Updated 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as A: a message is shown beside the
  * status line, with Dismiss, rather than in its place (B's finding 3 on #48).
+ * Updated 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as A (ticket U5): colour by any
+ * feature in the bundle, with its legend.
  */
 import { useSignal } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
 import { AverageView } from './components/AverageView';
+import { FeatureLegend } from './components/FeatureLegend';
 import { GroupEditor } from './components/GroupEditor';
 import { Legend } from './components/Legend';
 import { Scatter } from './components/Scatter';
 import { SlicerPanel } from './components/SlicerPanel';
+import { unitLabel } from './features/features';
 import { folderFromDrop, folderFromFileList, folderFromHandle, pickDirectoryHandle, supportsDirectoryPicker, type LocalFolder } from './data/local-folder';
-import { TABS, type TabId } from './store/hash';
+import { TABS, type ColourBy, type TabId } from './store/hash';
 import { listRecent, openRecentStore, rememberFolder, requestRead, type RecentFolder, type RecentStore } from './store/recent';
 import {
   activeTab,
@@ -307,33 +311,53 @@ function SelectionStatus() {
   );
 }
 
-/** The Explorer (U2): colour by stack or group, the legend, the scatter linked to the shared selection (shift-drag for a lasso), and the average panel. */
+/** The colour-by menu's value for a setting: `stack`, `group` or `feature:<name>`. */
+export function colourValue(c: ColourBy): string {
+  return c.kind === 'feature' ? `feature:${c.name}` : c.kind;
+}
+
+/** The setting for a colour-by menu value. */
+export function colourFromValue(value: string): ColourBy {
+  if (value.startsWith('feature:')) return { kind: 'feature', name: value.slice('feature:'.length) };
+  return { kind: value === 'group' ? 'group' : 'stack' };
+}
+
+/** The Explorer (U2): colour by stack, group or a feature (U5), the legend, the scatter linked to the shared selection (shift-drag for a lasso), and the average panel. */
 function ExplorerPanel({ onDrawn, onDrawError }: { onDrawn: (ms: number) => void; onDrawError: (message: string) => void }) {
   const b = ready.value;
   if (b === null) return null;
-  const colourBy = settings.value.colourBy.kind;
+  const colourBy = settings.value.colourBy;
   return (
     <>
       <div class="toolbar">
         <label>
           Colour by{' '}
-          <select
-            value={colourBy}
-            onChange={(e) => setColourBy({ kind: e.currentTarget.value === 'group' ? 'group' : 'stack' })}
-          >
+          <select value={colourValue(colourBy)} onChange={(e) => setColourBy(colourFromValue(e.currentTarget.value))}>
             <option value="stack">Stack</option>
             <option value="group" disabled={groups.value.groups.length === 0}>
               Group
             </option>
+            {b.featureItems.length > 0 && (
+              <optgroup label="Features">
+                {b.featureItems.map((item) => (
+                  <option key={item.name} value={`feature:${item.name}`}>
+                    {item.name}
+                    {item.unit !== '' ? ` (${unitLabel(item.unit)})` : ''}
+                  </option>
+                ))}
+              </optgroup>
+            )}
           </select>
         </label>
-        {colourBy === 'group' && <Legend />}
+        {colourBy.kind === 'group' && <Legend />}
+        {colourBy.kind === 'feature' && <FeatureLegend />}
       </div>
       <div class="explorer">
         <Scatter
           points={b.points}
           selected={selection.value.indices}
           colouring={pointColouring.value ?? undefined}
+          colourLabel={colourBy.kind === 'feature' ? colourBy.name : colourBy.kind}
           onSelect={(indices) => (indices.length === 0 ? clearSelection() : select(indices, 'lasso'))}
           onDrawn={onDrawn}
           onError={onDrawError}

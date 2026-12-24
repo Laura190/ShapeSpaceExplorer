@@ -91,7 +91,18 @@ export function expectedBytes(f: ArrayFile): number {
   return f.shape.reduce((a, b) => a * b, 1) * DTYPE_SIZE[f.dtype];
 }
 
-async function readArray(source: DataSource, f: ArrayFile, signal?: AbortSignal): Promise<ArrayBuffer> {
+/**
+ * Reads one array file whole, checking its size against the manifest first.
+ * *Exported 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as A (ticket U5), for the
+ * feature columns.*
+ *
+ * @param source - The bundle.
+ * @param f - The manifest's entry for the file.
+ * @param signal - Cancels the read.
+ * @returns The file's bytes.
+ * @throws {@link BundleError} if the file is missing or its size is wrong.
+ */
+export async function readArray(source: DataSource, f: ArrayFile, signal?: AbortSignal): Promise<ArrayBuffer> {
   const expected = expectedBytes(f);
   if (f.bytes !== expected) {
     throw new BundleError(`manifest.json: ${f.path} should be ${expected} bytes by its shape, but lists ${f.bytes}.`);
