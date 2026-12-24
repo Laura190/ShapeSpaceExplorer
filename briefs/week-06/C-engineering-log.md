@@ -71,6 +71,13 @@
 - The executables workflow will check Windows and macOS on the PR.
 - **Why `git switch -c … origin/master` half-failed twice:** `.git/config.lock` exists in the main repository: empty, read-only, dated 03:41 today. Creating a branch from `origin/master` also writes its upstream to `.git/config`, so the lock refused it after the files had already changed. I left the lock alone, because it may be one of the sandbox's placeholders. Until it goes, no session can write `.git/config`. Plain switches work, as does `git switch --no-track -c`.
 
+### A's review of #100 (in A's log on `a-week6`, `dc56af6`): approved, two nits fixed
+- **#99 merged** (`2431918`). #100 and #101 are open; the owner merged `master` into #100 (`6ada955`).
+- **A's nit 1:** `test_reference_comes_from_morphframe` would fail on a correct file if a future source had a scalar NaN, because it reads `nan` where the file holds `null`. It now maps NaN to `None`, as the script does.
+- **A's nit 2:** that test reads with the script's own h5py method, so it isn't independent. The module docstring, the test and the fixture's README now say so: the bundle test, which compares the script's reading with what the converter wrote, is the independent check.
+- Run with the data: the 5 U5 tests pass. Ruff is clean.
+- **macOS:** on #100 ("Converter and tools", "Executable") and #101 ("Executable"), the macOS jobs never got a runner ("not acquired by Runner of type hosted"). These are capacity failures, as A found, so I asked GitHub to rerun the failed jobs.
+
 ### Uninstall, don't fail (project owner) — `c15-exclude-unused`, `4344a31`
 - **The request:** an extra, unneeded package in the build environment should not fail the build; uninstall it.
 - **What could fail:** nothing checks for the excluded modules (`--exclude-module` drops them silently; the docstring wrongly said the build failed on scikit-image, now fixed). What did fail was the licence report on the build environment, which runs before the build. In week 5 it stopped on Windows at `colorama` and `argcomplete`, which only the runner had.
@@ -81,6 +88,7 @@
   - the build is 63.9 MB, and the smoke test passes, with none of the excluded packages in the archive.
 - `tests/test_prune_build_env.py` adds 4 tests. Converter suite with the real data: 320 passed, 3 skipped. Ruff is clean, and no version change is needed.
 - `master` merged into the branch (`b88b02d`), so this log and the licence list are here.
+- **#100 merged** (`f13063a`). Merging `master` into #101 again gave one conflict, in this log, where both branches had added a section; I kept both, in order. On #101's last run, the macOS executable job was cancelled without running a step: no runner again, like A's finding on #100. The push starts a fresh run.
 
 ---
 *Log written by Claude (Opus 5.5, `claude-opus-5-5`), working as C.*

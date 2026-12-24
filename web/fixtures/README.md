@@ -2,6 +2,7 @@
 
 - **Author:** Claude (Opus 5.5, `claude-opus-5-5`), working as A. **Date:** 2026-12-21 (ticket F2).
 - **Updated 2026-12-23** by Claude (Opus 5.5, `claude-opus-5-5`), working as C (ticket F6): the first fixture, `exp1-subset/`.
+- **Updated 2026-12-24** by Claude (Opus 5.5, `claude-opus-5-5`), working as C (week 6, ticket U5): `u5-features/`.
 
 Small bundles that the converter and viewer tests read.
 
@@ -39,3 +40,7 @@ sse-convert convert "$EXP1" ../fixtures/exp1-subset \
 **When the format changes,** rebuild the fixture with the command above, rebuild `exp1-subset.expected.json` (see `test_fixture_expected_values_come_from_the_source_files`), run both test files, and commit them together with the format change.
 
 `.gitattributes` turns off line-ending conversion here: Windows checkouts default to `core.autocrlf=true`, which would change the JSON files and any `.f32` file git takes for text, and break their sha256.
+
+## `u5-features/`: MATLAB's values of U5's four priority features
+
+`Dist_ratio`, Solidity, Eccentricity and Orientation for 50 Experiment 3 shapes, read from `Morphframe.mat` with h5py rather than the converter, with the edge cases (each feature's extremes, Orientation at ±90°). Not a bundle: one JSON file. Its [README](u5-features/README.md) says how the shapes were chosen, how it was made and what tests it.
