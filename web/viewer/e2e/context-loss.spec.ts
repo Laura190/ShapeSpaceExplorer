@@ -68,6 +68,8 @@ async function loseContexts(page: Page, restore: boolean, afterMs = 100): Promis
 async function openFixture(page: Page) {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  // As explorer.spec.ts: CI's Firefox has no WebGL. Checked on the blank page, before contexts are recorded.
+  test.skip(!(await page.evaluate<boolean>("document.createElement('canvas').getContext('webgl2') !== null")), 'no WebGL2 in this browser here');
   await page.addInitScript(RECORD_CONTEXTS);
   await page.goto('/');
   await page.getByLabel('Open bundle folder').setInputFiles(FIXTURE);

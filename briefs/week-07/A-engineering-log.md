@@ -90,7 +90,7 @@ GitHub reported the PR **`CLEAN`, `MERGEABLE`**, so the skipped and step-skipped
   - An init script records each WebGL context as it is created.
   - Test 1: colour by Solidity, zoom in, lose and restore the context. The status says so; the coloured-pixel count is within 2% and their mean position within 3 px (the camera is kept); no navigation and no page errors. A second loss is recovered too.
   - Test 2: the context is never restored, and the plot is rebuilt after the wait.
-  - Passed 5 runs out of 5 in WebKit.
+  - Passed 5 runs out of 5 in WebKit. Skipped where the browser has no WebGL2, as `explorer.spec.ts` does: CI's Firefox has none (its first run failed with "could not start WebGL"). Chromium in CI passed.
 - **Found on the way:** an element screenshot of a canvas at a fractional position can have a black last row outside the canvas (WebKit, after the rebuild). It doesn't appear in a page screenshot, so it's a screenshot artefact; the pixel count leaves out a 4-px border.
 - **Checks:** typecheck, lint and build are clean; 484 unit tests passed and 10 skipped (499 with the data); the whole WebKit suite gave 35 passed and 6 skipped. Chromium and Firefox are left to CI.
 - **Still to do in R2:** the status strip, frame-time monitor, `longtask` observer and capability check.
