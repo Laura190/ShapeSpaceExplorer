@@ -82,3 +82,5 @@ Plan R2: the status strip, a frame-time monitor, the `longtask` observer (Chromi
 - [ ] U5 merged: every feature selectable, quantile clamp, missing colour, cyclic Orientation, checked against C's reference
 - [ ] R2 started, with the context-loss test
 - [ ] Your log, with one records PR at the end of the week
+
+<!-- CI test for #109: this PR changes only Markdown; it will be closed, not merged. -->
