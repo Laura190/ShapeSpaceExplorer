@@ -1,7 +1,7 @@
 /**
  * The URL hash (ticket U1): view settings only, never data (the store design note, §3, and A's review).
  *
- * `#v=1&b=<dataset key>&tab=slicer&xs=5&ys=5&eq=0&colour=group&clamp=<lo>,<hi>&cam=<x>,<y>,<zoom>&ax=<f1>,<f2>&trk=<stack>,<cell>,<frame>`
+ * `#v=1&b=<dataset key>&tab=slicer&xs=5&ys=5&eq=0&colour=group&clamp=<lo>,<hi>&cam=<x>,<y>,<zoom>&ax=<f1>,<f2>&trk=<track id>,<frame>`
  *
  * - **Never here:** shape indices, selections, group definitions, feature values, file or folder
  *   names, or the dataset's id or title.
@@ -56,7 +56,13 @@ export interface ViewSettings {
    * by Claude (Opus 5.5, claude-opus-5-5) as B (A's review of #98: a reload kept no state for it).*
    */
   slicer: { xSlices: number; ySlices: number; equalAxes: boolean };
-  tracks: { stack: number; cell: number; frame: number } | null;
+  /**
+   * The Track Viewer's track (its id: the entry, 0-based, as `tracks/index.json`) and frame (0-based).
+   * *Changed 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5) as B (U4):* the id, not stack and cell,
+   * because two entries can share a stack and cell (BUNDLE_FORMAT §7.1). `trk` is dataset-bound, so an
+   * id is only read with its own dataset. An old three-number `trk` falls back to no track.
+   */
+  tracks: { track: number; frame: number } | null;
 }
 
 /** Most slices on one axis (the Slicer's control allows 1 to this). */
@@ -145,8 +151,8 @@ export function readHash(hash: string, context: HashContext): ReadHash {
   if (sameDataset) {
     const cam = numbers(params.get('cam'), 3);
     if (cam !== null && cam[2] > 0) settings.explorer.camera = { x: cam[0], y: cam[1], zoom: cam[2] };
-    const trk = numbers(params.get('trk'), 3);
-    if (trk !== null && trk.every((v) => Number.isInteger(v) && v >= 0)) settings.tracks = { stack: trk[0], cell: trk[1], frame: trk[2] };
+    const trk = numbers(params.get('trk'), 2);
+    if (trk !== null && trk.every((v) => Number.isInteger(v) && v >= 0)) settings.tracks = { track: trk[0], frame: trk[1] };
   }
   const ax = params.get('ax')?.split(',');
   if (ax?.length === 2 && ax.every(known)) {
@@ -182,7 +188,7 @@ export function writeHash(settings: ViewSettings, key: string, defaults: ViewSet
   }
   if (settings.explorer.axes !== null) params.set('ax', settings.explorer.axes.join(','));
   const trk = settings.tracks;
-  if (trk !== null) params.set('trk', `${trk.stack},${trk.cell},${trk.frame}`);
+  if (trk !== null) params.set('trk', `${trk.track},${trk.frame}`);
   // URLSearchParams writes `,` and `:` as %2C and %3A; both are allowed in a fragment, so keep them readable.
   return `#${params.toString().replace(/%2C/g, ',').replace(/%3A/g, ':')}`;
 }

@@ -71,3 +71,82 @@ byte for byte, so the code was right and only my note was wrong. `figure.test.ts
 - Playwright, whole suite in A's WebKit (a scratch config on port 4318, not committed): **31 passed,
   6 skipped**. Chromium and Firefox run in CI.
 - Plan U3 row: marked done when this PR merges.
+
+## Days 3-5: U4, the Cell Track Viewer (branch `b7-u4`, on top of `b7-u3-finish`)
+Stacked on the U3 branch because both add to this log file; it goes onto `master` once #110 merges.
+
+### 1. The tracks reader (`src/tracks/reader.ts`)
+- `tracksLayer`, `readTrackIndex`: the index is read once, checked against the manifest's size, and
+  each record checked: whole numbers, `id` increasing, `raw` inside its block, a multiple of 4.
+- `TrackBlocks`: a block is read whole, the first time a track in it is chosen, and the two most
+  recently used are kept. A failed or cancelled read isn't kept, and it doesn't push out a good block
+  (the first version evicted on request; its own test caught that).
+- `viewTrack`: typed-array views on the block (centres f32, counts u16, contours i16), with the record's
+  length checked against its point counts and padding.
+- **Golden:** the golden file's `tracks` section is now in the fixture,
+  `fixtures/golden-exp1/golden_exp1.tracks.json.gz` (9.6 KB; gzipped and named like the subset because
+  `.gitignore` keeps out `golden_*.json`). Of its three tracks (entries 1, 90, 186), entry 90 (track 89)
+  is in `exp1-subset`, so CI checks it. All three are checked on the real bundle: **every centre of
+  mass equals golden after `Math.fround`, and the point counts and first contours match exactly.**
+- All 18 fixture tracks: shapes, `track.u32`, `frame.u16` and stack agree; every contour is closed and
+  traced pixel by pixel; each centre of mass lies inside its contour's box.
+
+### 2. Picking a track
+- A Stack list (labels as in the files, with their gaps), then the stack's tracks, named "6+7 (entry
+  50, 11 frames)". The entry number tells apart two entries with the same stack and cell (§7.1).
+- **Hash change:** `trk` is now `<track id>,<frame>`, not `<stack>,<cell>,<frame>`. U1 wrote the old form
+  before tracks existed, but stack and cell don't name a track (five pairs in Experiment 3). `trk` is
+  dataset-bound, so an id is only read with its own dataset. An old three-number `trk` is ignored.
+- **From the Explorer:** when exactly one shape is selected (a click on a point), the toolbar shows
+  "Open its track (stack 74, cell 10, frame 6)". It switches tab at that frame. The shape's track
+  comes from the index (`trackOfShape`, a binary search on `first_shape`), so no extra file is read.
+  Tested on every fixture shape; tried by hand on Experiment 1 in WebKit.
+
+### 3. Two panels (`src/tracks/drawing.ts`, `components/TrackPanel.tsx`)
+- As `CellTrackViewer.m`: the shape space with every shape grey, the track's path blue and the current
+  frame orange; the contours with every frame grey, the centre-of-mass path blue and the current
+  contour orange. MATLAB's colours, equal axes, y up.
+- **Which scatter:** neither. I used a plain SVG with a `viewBox` in data units. The Explorer's WebGL
+  scatter would need an overlay layer for the path, and the Slicer's canvas needs its own
+  geometry. In the SVG, a point is a zero-length round-capped stroke, so all the shapes are one path
+  (one DOM node), drawn once per bundle (`memo`).
+- **Found by looking at Experiment 1:** the shape-space panel was empty. Scores are about 1e-6 (MATLAB's
+  ×10⁻⁶ axis), and coordinates were rounded to 4 decimals. Now the shape space is scaled into a box
+  1,000 units wide, and coordinates keep 7 significant figures (`scaleToBox`, tested with 1e-6
+  values).
+
+### 4. Frames (`src/tracks/frames.ts`)
+- Slider, Play/Pause, previous and next; the arrow keys anywhere in the tab, except in the lists,
+  the slider, the tab bar and dialogs. The label reads "frame 7 of 82", with no time axis (Q1).
+- Play: 5 frames a second, **stops at the last frame**; Play at the end starts from the first; any step,
+  jump or new track pauses it; it pauses when the tab is hidden.
+- **Two races, found by Playwright:** effects run after paint, so
+  1. loading a track reported its frame to the hash, and when the cell changed right after the stack,
+     the old track's late report wrote it back over the new choice. Loading now reports nothing;
+  2. after two quick arrow presses, the effect for a hash-edited frame compared the player with the
+     frame its render had seen, which was already old, and jumped back. It now reads the settings as
+     they are (`peek()`).
+
+  The e2e test passed 3 of 3 runs after both fixes.
+
+### 5. Tests
+- `reader.test.ts`, `frames.test.ts` (step, play, the end of the track, a one-frame track, with a fake
+  clock), `drawing.test.ts`, `store.test.ts`, `hash.test.ts`.
+- `e2e/tracks.spec.ts` on the fixture: stack 28 and its three tracks, the merged cell 6+7, the arrow keys,
+  the buttons and the slider, Play to the end, the track and frame kept across a reload.
+
+### Shared code
+U4 has no engine job, because nothing is averaged; it reads files and draws them. So there is no
+third job state like `StripsController` and `AveragePanel`, and I left those two as they are (brief,
+"Throughout").
+
+### Checks (on `b7-u4`)
+- typecheck, lint, build: clean.
+- `npm test`: **477 passed, 8 skipped**; **490 passed** with `SSE_EXAMPLE_DATA`.
+- Playwright, whole suite in WebKit: **32 passed, 6 skipped**.
+
+### Left for weeks 8-9
+- The client's check of U4 (plan: "S confirms the behaviour").
+- Experiment 3 by hand (836 tracks; the five shared stack-and-cell pairs).
+- Timing of the shape-space panel with 37,818 points.
+- An Explorer e2e test for "Open its track" needs a reliable way to click one WebGL point.
