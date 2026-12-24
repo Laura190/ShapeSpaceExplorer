@@ -31,7 +31,7 @@ export function TrackPanel({ active }: { active: boolean }) {
   }, [active, b]);
   const index = trackIndex.value;
   if (b === null) return null;
-  if (index === null || index.key !== b.key || index.kind === 'loading') return <p class="muted track-status">Reading the tracks…</p>;
+  if (index === null || index.of !== b || index.kind === 'loading') return <p class="muted track-status">Reading the tracks…</p>;
   if (index.kind === 'error') return <p class="error track-status">The tracks could not be read: {index.message}</p>;
   return <TrackView key={b.key} records={index.records} blocks={index.blocks} active={active} />;
 }

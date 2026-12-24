@@ -12,14 +12,21 @@
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-24 (ticket U4).
  */
 import { signal } from '@preact/signals';
-import { describeError, ready, updateSettings } from '../store/store';
+import { describeError, ready, updateSettings, type LoadState } from '../store/store';
 import { readTrackIndex, TrackBlocks, tracksLayer, type TrackRecord } from './reader';
 
-/** The open bundle's tracks: loading, ready (with the block reader), or failed. */
+/** An opened bundle. */
+type Opened = Extract<LoadState, { kind: 'ready' }>;
+
+/**
+ * The open bundle's tracks: loading, ready (with the block reader), or failed. `of` is the opened
+ * bundle itself, not its dataset key: reopening the same dataset (a re-picked folder, a re-run
+ * converter) gives a new source, so the index and blocks are read again (A's point 2 on #112).
+ */
 export type TrackIndexState =
-  | { kind: 'loading'; key: string }
-  | { kind: 'ready'; key: string; records: TrackRecord[]; byFirstShape: TrackRecord[]; blocks: TrackBlocks }
-  | { kind: 'error'; key: string; message: string };
+  | { kind: 'loading'; of: Opened }
+  | { kind: 'ready'; of: Opened; records: TrackRecord[]; byFirstShape: TrackRecord[]; blocks: TrackBlocks }
+  | { kind: 'error'; of: Opened; message: string };
 
 /** The track index of the open bundle, or `null` before it is asked for. */
 export const trackIndex = signal<TrackIndexState | null>(null);
@@ -32,25 +39,24 @@ export function ensureTrackIndex(): void {
   const b = ready.value;
   if (b === null) return;
   const current = trackIndex.value;
-  if (current !== null && current.key === b.key && current.kind !== 'error') return;
+  if (current !== null && current.of === b && current.kind !== 'error') return;
   let layer;
   try {
     layer = tracksLayer(b.points.manifest);
   } catch (error) {
-    trackIndex.value = { kind: 'error', key: b.key, message: describeError(error) };
+    trackIndex.value = { kind: 'error', of: b, message: describeError(error) };
     return;
   }
   if (layer === null) return;
-  const key = b.key;
-  trackIndex.value = { kind: 'loading', key };
-  readTrackIndex(b.source, layer).then(
+  trackIndex.value = { kind: 'loading', of: b };
+  readTrackIndex(b.source, layer, b.points.n).then(
     (records) => {
-      if (ready.value?.key !== key) return; // another bundle was opened meanwhile
+      if (ready.peek() !== b) return; // another bundle was opened meanwhile
       const byFirstShape = [...records].sort((p, q) => p.first_shape - q.first_shape);
-      trackIndex.value = { kind: 'ready', key, records, byFirstShape, blocks: new TrackBlocks(b.source, layer) };
+      trackIndex.value = { kind: 'ready', of: b, records, byFirstShape, blocks: new TrackBlocks(b.source, layer) };
     },
     (error: unknown) => {
-      if (ready.value?.key === key) trackIndex.value = { kind: 'error', key, message: describeError(error) };
+      if (ready.peek() === b) trackIndex.value = { kind: 'error', of: b, message: describeError(error) };
     },
   );
 }

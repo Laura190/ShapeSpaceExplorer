@@ -8,6 +8,10 @@
  *   is chosen, and the last two are kept ({@link TrackBlocks}). A track's record is then a set of
  *   typed-array views on the block, with no copy (§7.2's layout is aligned for that).
  * - Coordinates are MATLAB's 1-based pixels, x = column 1, y = column 2, y up when drawn (§7.2).
+ * - The typed-array views assume little-endian bytes, as §7.2 writes them: true of every browser we
+ *   support (A's point 4 on #112).
+ * - A read that several tracks share is not tied to any one caller's cancel signal: each caller
+ *   stops waiting on its own (A's point 1 on #112).
  *
  * @packageDocumentation
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-24 (ticket U4).
@@ -79,11 +83,13 @@ export function tracksLayer(manifest: Manifest): TracksLayer | null {
  *
  * @param source - The bundle.
  * @param layer - Its tracks layer.
+ * @param shapes - The bundle's shape count (`counts.shapes`): every track's shapes must be inside it.
  * @param signal - Cancels the read.
  * @returns The records, in increasing `id`.
- * @throws {@link BundleError} if the file is missing, the wrong size, or breaks §7.1 or §11 check 7.
+ * @throws {@link BundleError} if the file is missing, the wrong size, or breaks §7.1 or §11 check 7,
+ *   or two tracks' shape ranges overlap (finding a clicked shape's track relies on that).
  */
-export async function readTrackIndex(source: DataSource, layer: TracksLayer, signal?: AbortSignal): Promise<TrackRecord[]> {
+export async function readTrackIndex(source: DataSource, layer: TracksLayer, shapes: number, signal?: AbortSignal): Promise<TrackRecord[]> {
   const path = layer.index.path;
   let bytes: ArrayBuffer;
   try {
@@ -116,7 +122,17 @@ export async function readTrackIndex(source: DataSource, layer: TracksLayer, sig
     if (r.raw.offset % 4 !== 0 || r.raw.bytes % 4 !== 0 || r.raw.offset + r.raw.bytes > block.bytes || r.raw.bytes < 10 * r.n_frames) {
       throw new BundleError(`${where}: its raw range (${r.raw.offset} + ${r.raw.bytes}) does not fit ${block.path}.`);
     }
+    if (r.first_shape + r.n_frames > shapes) {
+      throw new BundleError(`${where}: its shapes ${r.first_shape} to ${r.first_shape + r.n_frames - 1} go past the bundle's ${shapes}.`);
+    }
   });
+  const byFirst = [...records].sort((p, q) => p.first_shape - q.first_shape);
+  for (let k = 1; k < byFirst.length; k++) {
+    const [p, q] = [byFirst[k - 1], byFirst[k]];
+    if (q.first_shape < p.first_shape + p.n_frames) {
+      throw new BundleError(`${path}: tracks ${p.id} and ${q.id} share shapes from ${q.first_shape}.`);
+    }
+  }
   return records;
 }
 
@@ -173,15 +189,17 @@ export class TrackBlocks {
    * One track's data.
    *
    * @param record - Its index record.
-   * @param signal - Cancels the read (a cancelled read isn't kept).
+   * @param signal - Stops this caller waiting. The block's read goes on, because other tracks may be
+   *   waiting for the same block, and is kept.
    * @returns Views on its block.
-   * @throws {@link BundleError} for a missing or wrong-sized block, or a bad record.
+   * @throws {@link BundleError} for a missing or wrong-sized block, or a bad record; the signal's
+   *   reason if it is aborted first.
    */
   async track(record: TrackRecord, signal?: AbortSignal): Promise<TrackData> {
-    return viewTrack(await this.block(record.raw.block, signal), record);
+    return viewTrack(await untilAborted(this.block(record.raw.block), signal), record);
   }
 
-  private block(k: number, signal?: AbortSignal): Promise<ArrayBuffer> {
+  private block(k: number): Promise<ArrayBuffer> {
     const held = this.cache.get(k);
     if (held !== undefined) {
       this.cache.delete(k);
@@ -189,7 +207,7 @@ export class TrackBlocks {
       return held;
     }
     const file = this.layer.blocks[k];
-    const read = this.source.readFile(file.path, signal).then(
+    const read = this.source.readFile(file.path).then(
       (bytes) => {
         if (bytes.byteLength !== file.bytes) {
           throw new BundleError(`${file.path} is ${bytes.byteLength} bytes but the manifest says ${file.bytes}: the file is incomplete or from another bundle.`);
@@ -204,7 +222,7 @@ export class TrackBlocks {
       },
     );
     this.cache.set(k, read);
-    // A failed or cancelled read is not kept, so the next request tries again.
+    // A failed read is not kept, so the next request tries again.
     read.catch(() => {
       if (this.cache.get(k) === read) this.cache.delete(k);
     });
@@ -220,3 +238,15 @@ export class TrackBlocks {
  * @returns For example "Stack 28, cell 6+7 (entry 50)".
  */
 export const trackLabel = (r: TrackRecord): string => `Stack ${r.stack}, cell ${r.cells.join('+')} (entry ${r.id + 1})`;
+
+/** `promise`, or a rejection with the signal's reason as soon as it is aborted. */
+function untilAborted<T>(promise: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
+  if (signal === undefined) return promise;
+  const reason = (): Error => (signal.reason instanceof Error ? signal.reason : new DOMException('This operation was aborted', 'AbortError'));
+  if (signal.aborted) return Promise.reject(reason());
+  return new Promise<T>((resolve, reject) => {
+    const stop = () => reject(reason());
+    signal.addEventListener('abort', stop, { once: true });
+    promise.finally(() => signal.removeEventListener('abort', stop)).then(resolve, reject);
+  });
+}

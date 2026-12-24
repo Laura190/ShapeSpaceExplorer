@@ -40,7 +40,7 @@ async function openTracks(dir: string) {
   const source = await openFsBundle(dir);
   const points = await readPoints(source);
   const layer = tracksLayer(points.manifest)!;
-  const index = await readTrackIndex(source, layer);
+  const index = await readTrackIndex(source, layer, points.n);
   return { source, points, layer, index, blocks: new TrackBlocks(source, layer) };
 }
 
@@ -172,10 +172,57 @@ describe('TrackBlocks', () => {
     expect(source.reads.filter((p) => p.endsWith('0.bin'))).toHaveLength(2); // dropped, read again
   });
 
+  it("doesn't fail one track when another track's wait on the same block is cancelled (A's point 1 on #112)", async () => {
+    // A source that honours its signal and answers after 20 ms, as a slow disk would.
+    const data = [oneFrame(10)];
+    const reads: (AbortSignal | undefined)[] = [];
+    const source: DataSource = {
+      ...fakeSource(data),
+      readFile: (_path, signal) => {
+        reads.push(signal);
+        return new Promise((resolve, reject) => {
+          const timer = setTimeout(() => resolve(data[0]), 20);
+          signal?.addEventListener('abort', () => {
+            clearTimeout(timer);
+            reject(new DOMException('This operation was aborted', 'AbortError'));
+          });
+        });
+      },
+    };
+    const blocks = new TrackBlocks(source, { index: { path: 'tracks/index.json', bytes: 0 }, blocks: [{ path: 'tracks/raw-0000.bin', bytes: 24 }] });
+    const a = new AbortController();
+    const b = new AbortController();
+    const first = blocks.track(recordFor(0), a.signal);
+    const second = blocks.track({ ...recordFor(0), id: 1 }, b.signal);
+    a.abort();
+    await expect(first).rejects.toThrow('aborted');
+    expect((await second).com[0]).toBe(10);
+    expect(reads).toEqual([undefined]); // one read, tied to no caller
+    expect(blocks.held).toEqual([0]); // and kept
+    await expect(blocks.track(recordFor(0), AbortSignal.abort())).rejects.toThrow();
+  });
+
   it('refuses a record whose length does not match its point counts', () => {
     expect(() => viewTrack(oneFrame(1), { ...recordFor(0), raw: { block: 0, offset: 0, bytes: 20 } })).toThrow(BundleError);
     const longer = new ArrayBuffer(32);
     new Uint8Array(longer).set(new Uint8Array(oneFrame(1)));
     expect(() => viewTrack(longer, { ...recordFor(0), raw: { block: 0, offset: 0, bytes: 32 } })).toThrow(/padding/);
+  });
+});
+
+describe('readTrackIndex', () => {
+  /** Reads an index of the given records over one 64-byte block. */
+  function readIndex(records: TrackRecord[], shapes: number) {
+    const bytes = new TextEncoder().encode(JSON.stringify({ tracks: records })).buffer;
+    const source: DataSource = { ...fakeSource([]), readFile: () => Promise.resolve(bytes) };
+    return readTrackIndex(source, { index: { path: 'tracks/index.json', bytes: bytes.byteLength }, blocks: [{ path: 'tracks/raw-0000.bin', bytes: 64 }] }, shapes);
+  }
+  const at = (id: number, first_shape: number, n_frames: number): TrackRecord => ({ id, stack: 1, cells: [id], first_shape, n_frames, raw: { block: 0, offset: 0, bytes: 12 * n_frames } });
+
+  it("checks each track's shapes are in the bundle and no two tracks share one (A's point 3 on #112)", async () => {
+    expect(await readIndex([at(0, 3, 2), at(1, 0, 3)], 5)).toHaveLength(2); // 3-4 and 0-2: fine, in any order
+    await expect(readIndex([at(0, 3, 2), at(1, 0, 3)], 4)).rejects.toThrow(/go past the bundle's 4/);
+    await expect(readIndex([at(0, 2, 2), at(1, 0, 3)], 5)).rejects.toThrow(/tracks 1 and 0 share shapes from 2/);
+    await expect(readIndex([at(0, 2, 2), at(1, 0, 3)], 5)).rejects.toBeInstanceOf(BundleError);
   });
 });

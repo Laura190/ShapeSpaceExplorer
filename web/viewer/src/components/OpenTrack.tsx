@@ -19,7 +19,7 @@ export function OpenTrackButton() {
   }, [one, hasTracks]);
   if (one === null || !hasTracks) return null;
   const index = trackIndex.value;
-  const found = index?.kind === 'ready' && index.key === b.key ? trackOfShape(index.byFirstShape, one) : null;
+  const found = index?.kind === 'ready' && index.of === b ? trackOfShape(index.byFirstShape, one) : null;
   if (found === null) return null;
   const { record, frame } = found;
   return (

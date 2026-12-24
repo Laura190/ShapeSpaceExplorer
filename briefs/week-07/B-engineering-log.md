@@ -145,6 +145,42 @@ third job state like `StripsController` and `AveragePanel`, and I left those two
 - `npm test`: **477 passed, 8 skipped**; **490 passed** with `SSE_EXAMPLE_DATA`.
 - Playwright, whole suite in WebKit: **32 passed, 6 skipped**.
 
+### A's review of #112, and the fixes
+#113 merged first, so I rebased onto `master` `baa92c5` again. The conflicts were all "keep both":
+`hash.ts`'s doc line (`clamp` with the new `trk=<track id>,<frame>`), the round-trip hash in
+`hash.test.ts` and A's clamp test beside my `trk` test, the plan's U4 and U5 rows, `app.tsx` (both
+imports; A's feature legend with my Open-track button), and `style.css`.
+
+1. **Must fix, done: a cancelled wait failed another track reading the same block.** `TrackBlocks`
+   kept one read per block, and that read carried the first caller's signal. Choosing track A, then
+   track B in the same block before the read finished, aborted the read, so B failed with "This
+   operation was aborted". Now the block is read with no caller's signal and kept; each caller stops
+   waiting on its own signal (`untilAborted`). A's reproduction is a test in `reader.test.ts`. Run
+   against the old `reader.ts`, it fails with B's `AbortError`; with the fix it passes.
+2. **Done: the index is tied to the opened bundle, not its dataset key.** `TrackIndexState.of` is the
+   bundle object, as U5's `featureColumn.of` is. Reopening the same dataset reads the index again and
+   gets a new `TrackBlocks` on the new source. A store test opens the fixture twice under one key.
+3. **Done: `readTrackIndex` checks the shape ranges.** It now takes `counts.shapes`: every track's
+   shapes must be inside the bundle, and no two tracks may share a shape. Otherwise it raises a
+   `BundleError` that names both tracks. Tested.
+4. **Done: byte order** is noted in `reader.ts`'s remarks: little-endian, as §7.2 writes it.
+5. **Experiment 3, timed** in WebKit on this machine, 3 runs (836 tracks, 112 stacks, 37,818 shapes):
+   - first showing of the Track Viewer, from the tab click to the first track's path and contour
+     drawn: **1.25-1.52 s**. That covers reading `tracks/index.json`, building the 37,818-point
+     background path and reading the first 1 MB block;
+   - choosing another stack (a new block): **125-130 ms**;
+   - showing the tab again: **250-350 ms**.
+   §7.1 sets no limit. The first showing is the one to watch: if the client finds it slow, draw the
+   background points on a canvas instead of as one SVG path.
+
+Checks after the fixes:
+- typecheck, lint and build: clean;
+- Vitest with the example data: 518 passed, in 8 of 9 runs. One run had 1 failure that I couldn't
+  reproduce in the next 8, and its output wasn't kept, so I can't name the test. The likeliest is my new
+  store test, whose `vi.waitFor` gave up after the default 1 s; I raised it to 10 s. If CI shows a
+  flaky Vitest test, check this first;
+- Playwright in WebKit: 34 passed, 6 skipped.
+
 ### Left for weeks 8-9
 - The client's check of U4 (plan: "S confirms the behaviour").
 - Experiment 3 by hand (836 tracks; the five shared stack-and-cell pairs).
