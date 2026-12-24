@@ -15,7 +15,12 @@ async function openApp(page: Page, path = '/') {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(path);
   const requests: string[] = [];
-  page.on('request', (r) => requests.push(r.url()));
+  // The app's own built code (the engine's worker script, fetched when a bundle with outlines opens and
+  // the shared pool starts) is not bundle data. *Added 2026-12-24 by Claude (Opus 5.5,
+  // claude-opus-5-5) as B, for A's store/engine.ts.*
+  page.on('request', (r) => {
+    if (!/\/assets\/[^/]+\.js$/.test(new URL(r.url()).pathname)) requests.push(r.url());
+  });
   return { errors, requests };
 }
 
