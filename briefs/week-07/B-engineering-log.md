@@ -164,3 +164,15 @@ third job state like `StripsController` and `AveragePanel`, and I left those two
 - **Note:** a `.md` under `web/converter/src/` would be "installed" for the version check but skipped
   as Markdown. There are none today.
 - No test or job reads a `.md` file's contents, so skipping is safe; the docs build still runs.
+
+### #113, A's U5 (colour by any feature)
+- Ran `cf026b8` detached in my worktree: typecheck and lint clean; 482 unit tests with the data;
+  Playwright in WebKit, features + explorer + app-shell: 12 passed. Posted on #113.
+- **Verdict: good to merge after one small fix:** `Scatter`'s `drawingRef` belongs to the component, so
+  a recolouring draw still running on the old plot when a new bundle opens makes the new plot skip its
+  first recolour. Its points then stay in stack colours. The fix is to keep the plot being drawn.
+- Notes: switching features A→B→A quickly reads A twice (harmless); stack colours show while a column
+  loads (worth a line in the plan); percentiles, the numeric sort, the cyclic ends and NaN handling are
+  all correct.
+- Merge order: #110, #112 and #113 all change `store/hash.ts`. Whichever merges second resolves a small
+  conflict. I'll take it if U5 goes first.
