@@ -40,9 +40,10 @@ export interface AverageSet {
 /**
  * Averages several sets, each as MATLAB's `shapemean`: one result per set, in order; an empty set gives
  * an empty array. A one-pass version (many accumulators, E5) and a per-set loop must give the same
- * numbers.
+ * numbers. `onProgress`, if given, gets the fraction of all shapes summed, 0 to 1 (*added 2026-12-24 by
+ * Claude (Opus 5.5, claude-opus-5-5) as B, for U3's strips*).
  */
-export type Averager = (sets: readonly AverageSet[], signal?: AbortSignal) => Promise<ComplexArray[]>;
+export type Averager = (sets: readonly AverageSet[], signal?: AbortSignal, onProgress?: (fraction: number) => void) => Promise<ComplexArray[]>;
 
 /**
  * An {@link Averager} that calls `streamShapeMean` once per set, one set after another.
@@ -84,13 +85,13 @@ export function perSetAverager(pool: WorkerPool, source: DataSource, layout: Out
  * @returns The averager.
  */
 export function onePassAverager(pool: WorkerPool, source: DataSource, layout: OutlineLayout, options: Omit<StreamOptions, 'signal' | 'onProgress' | 'sample'> = {}): Averager {
-  return async (sets, signal) => {
+  return async (sets, signal, onProgress) => {
     const references = new Map<number, ComplexArray>();
     const work = sets.flatMap((set, k) => (set.indices.length === 0 ? [] : [{ set, k }]));
     for (const { set } of work) {
       if (!references.has(set.reference)) references.set(set.reference, await readOutline(source, layout, set.reference, signal));
     }
-    const results = work.length === 0 ? [] : await streamShapeMeans(pool, source, layout, work.map(({ set }) => ({ reference: references.get(set.reference)!, indices: set.indices })), { ...options, signal });
+    const results = work.length === 0 ? [] : await streamShapeMeans(pool, source, layout, work.map(({ set }) => ({ reference: references.get(set.reference)!, indices: set.indices })), { ...options, signal, onProgress });
     const means: ComplexArray[] = sets.map(() => complexArray([], []));
     work.forEach(({ k }, i) => (means[k] = results[i].mean));
     return means;
