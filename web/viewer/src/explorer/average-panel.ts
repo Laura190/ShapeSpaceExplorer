@@ -9,8 +9,11 @@
  *   lasso or click, not every frame, so this needs no `LatestPerFrame` in front. The latest wins; a run it
  *   replaces or cancels (SupersededError, AbortError) changes nothing. Cancels are at least 100 ms
  *   apart (plan E3), by the coalescer.
- * - **Only while shown** (U1 view rule): while the Explorer tab is hidden, changes are remembered, and
- *   the latest is computed when it is shown again.
+ * - **Only while shown** (U1 view rule): hiding the tab cancels a running average (it would share the
+ *   pool with the shown view's jobs); changes while hidden are remembered, and the latest is computed
+ *   when the tab is shown again. *Changed 2026-12-24 after B's review of U2 (finding 3).*
+ * - **An error stays** until the selection changes: running the same
+ *   selection again would fail the same way (for example a folder that was moved).
  *
  * @packageDocumentation
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-24 (ticket U2).
@@ -73,8 +76,19 @@ export class AveragePanel {
    * @param shown - Whether it is the active tab.
    */
   setShown(shown: boolean): void {
+    if (this.shown === shown) return;
     this.shown = shown;
-    if (shown && this.started !== this.wanted.indices) this.start();
+    if (!shown) {
+      const s = this.current.value;
+      if (s.kind === 'running') {
+        // Cancel, and forget it was started, so showing the tab runs it again.
+        this.run++;
+        this.jobs.cancel();
+        this.started = null;
+      }
+      return;
+    }
+    if (this.started !== this.wanted.indices) this.start();
   }
 
   /** Stops everything (the panel is unmounted). */

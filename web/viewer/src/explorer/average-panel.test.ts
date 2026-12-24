@@ -131,6 +131,25 @@ describe('AveragePanel', () => {
     expect(runs).toHaveLength(1);
   });
 
+  it('hiding the tab cancels a running average; showing it again runs it again (B\'s review, finding 3)', async () => {
+    const { panel, runs } = harness();
+    const sel = Uint32Array.of(4, 5);
+    panel.update(sel, 0);
+    panel.setShown(false);
+    await tick();
+    expect(runs[0].signal.aborted).toBe(true);
+    panel.setShown(true);
+    await tick();
+    expect(runs.map((r) => Array.from(r.indices))).toEqual([[4, 5], [4, 5]]);
+    runs[1].resolve(average(sel));
+    await tick();
+    expect(panel.state.value).toMatchObject({ kind: 'done' });
+    // A finished result is kept across a hide and show: nothing runs again.
+    panel.setShown(false);
+    panel.setShown(true);
+    expect(runs).toHaveLength(2);
+  });
+
   it('an overlay error is shown beside the average, which stays', async () => {
     const { panel, runs } = harness(() => Promise.reject(new Error('read failed')));
     const sel = Uint32Array.of(1);

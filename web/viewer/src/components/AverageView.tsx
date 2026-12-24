@@ -16,6 +16,7 @@ import { coalescer, engine } from '../store/engine';
 import { activeTab, filters, groups, hiddenSelected, ready, selectedVisible } from '../store/store';
 
 const fmt = new Intl.NumberFormat('en-GB');
+const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 const SIZE = { width: 360, height: 360 };
 
 /** A file-name-safe version of the dataset id. */
@@ -125,7 +126,7 @@ export function AverageView() {
       });
       download(new Blob([csv], { type: 'text/csv' }), `${base}.csv`);
     } catch (e) {
-      exportError.value = `The CSV could not be made: ${String(e)}`;
+      exportError.value = `The CSV could not be made: ${message(e)}`;
     }
   };
   const exportPng = async (): Promise<void> => {
@@ -133,7 +134,7 @@ export function AverageView() {
     try {
       download(await svgToPng(svg, SIZE.width, SIZE.height), `${base}-average.png`);
     } catch (e) {
-      exportError.value = `The PNG could not be made: ${String(e)}`;
+      exportError.value = `The PNG could not be made: ${message(e)}`;
     }
   };
 

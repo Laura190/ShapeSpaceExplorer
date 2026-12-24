@@ -50,6 +50,7 @@ export function download(data: Blob, name: string): void {
   document.body.append(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  // 10 s, not 1: Safari and older Firefox can cancel a download whose URL is revoked sooner (A's review of #87).
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 

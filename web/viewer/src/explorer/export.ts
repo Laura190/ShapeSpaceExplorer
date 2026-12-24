@@ -189,12 +189,16 @@ export function figureSvg(figure: Figure, size: { width: number; height: number 
  */
 export function describeFilters(stacks: ReadonlySet<number> | null, groups: readonly string[] | null): string {
   const parts: string[] = [];
-  if (stacks !== null) parts.push(`stacks ${ranges([...stacks].sort((a, b) => a - b))}`);
+  if (stacks !== null) parts.push(`stacks ${stacks.size === 0 ? '(none)' : ranges([...stacks].sort((a, b) => a - b))}`);
   if (groups !== null) parts.push(`groups ${groups.join(', ')}`);
   return parts.length === 0 ? 'none' : parts.join('; ');
 }
 
-/** Sorted integers as ranges: [1, 2, 3, 7] → "1-3, 7". */
+/**
+ * Sorted integers as ranges: [1, 2, 3, 7] → "1-3, 7". The same as U6's `formatRanges` in
+ * `data/groups.ts`, which can't be imported here: that module pulls in the browser's folder types, and
+ * this one also runs in Node (the e2e tests read CSVs with it). B's review of U2, finding 2b.
+ */
 function ranges(sorted: number[]): string {
   const out: string[] = [];
   for (let k = 0; k < sorted.length; ) {
@@ -203,5 +207,5 @@ function ranges(sorted: number[]): string {
     out.push(j === k ? `${sorted[k]}` : `${sorted[k]}-${sorted[j]}`);
     k = j + 1;
   }
-  return out.length === 0 ? '(none)' : out.join(', ');
+  return out.join(', ');
 }
