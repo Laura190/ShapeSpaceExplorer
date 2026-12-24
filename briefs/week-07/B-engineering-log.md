@@ -150,3 +150,17 @@ third job state like `StripsController` and `AveragePanel`, and I left those two
 - Experiment 3 by hand (836 tracks; the five shared stack-and-cell pairs).
 - Timing of the shape-space panel with 37,818 points.
 - An Explorer e2e test for "Open its track" needs a reliable way to click one WebGL point.
+
+## Reviews
+
+### #109, A's CI change (Markdown-only PRs skip the heavy jobs)
+- #109 was merged while I was reading it, so this review came after the merge. It's posted as a
+  comment on #109.
+- **Sound:** the fail-safe; the step-level skip for matrix jobs (a job-level skip would report an
+  unexpanded name and block the required checks); the copy check seen failing in CI once.
+- **One fix for A:** `git diff --name-only` names a renamed file by its new path only (tried: `x.ts` →
+  `x.md` prints only `x.md`). A code file renamed to `.md` would make a PR count as Markdown-only. Use
+  `--no-renames`.
+- **Note:** a `.md` under `web/converter/src/` would be "installed" for the version check but skipped
+  as Markdown. There are none today.
+- No test or job reads a `.md` file's contents, so skipping is safe; the docs build still runs.
