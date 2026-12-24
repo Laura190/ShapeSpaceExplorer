@@ -99,3 +99,13 @@ Two points to fix, and one note:
   - the manifests differ only in `created`, and in the dev install's `uncommitted_changes: true`.
 - PyInstaller, its hooks, altgraph and setuptools (which came with it) were uninstalled from the `.venv` afterwards. The builds and bundles were deleted.
 - `docs/executable-licences.md` now says these packages are left out, so the table needs no rows for them.
+- **On GitHub** (executables run 51632479231, commit `59c2e5e`), every build passed the check:
+
+  | System | Size (was) | Entries checked |
+  |---|---|---|
+  | Windows | 54.0 MB (56.9) | 1287 |
+  | macOS | 30.6 MB (33.4) | 1279 |
+  | Linux | 72.3 MB (75.3) | 1291 |
+
+  Both macOS jobs were first cancelled with "not acquired by Runner of type hosted" (capacity, as in week 6's problem 5). I reran the failed jobs, and both passed: all 16 checks are green.
+- The install page's size table now says 54, 31 and 72 MB.
