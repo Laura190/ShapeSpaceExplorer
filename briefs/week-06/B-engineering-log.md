@@ -148,3 +148,10 @@ Experiment 1 bundle at 5 × 5:
   and SlicerPanel use the shared one.
 - Checks after the merge: typecheck, lint, build clean; `npm test` 440 passed, 8 skipped; Playwright
   in WebKit 29 passed, 6 skipped.
+
+### A approved #98 at `8009da7`
+- A read the whole diff and reran everything, including the real-bundle tests (453 with
+  `SSE_EXAMPLE_DATA`) and WebKit e2e (29 passed). The review is in A's log (`a-week6`, `2a9f4b6`). The
+  project owner merges.
+- For week 7, from A: "Equal axes" is component state only, so a reload loses it. Put it in the
+  settings or the hash next to `xs`/`ys`. Also the strips' SVG/PNG export, already planned.
