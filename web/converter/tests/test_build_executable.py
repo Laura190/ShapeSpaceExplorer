@@ -40,6 +40,11 @@ CLEAN = [
     "readlines_helper",
     "scipy.io.readline",
     "packaging.version",
+    "numpy/py.typed",
+    "pydoc",
+    "py_compile",
+    "pyexpat.cpython-312-x86_64-linux-gnu.so",
+    "pyimod02_importers",
 ]
 
 #: One entry for each way an excluded package has been seen, or could come back.
@@ -62,6 +67,11 @@ DIRTY = [
     "scikit_image-0.26.0.dist-info/RECORD",
     "tkinter",
     "_tkinter.cpython-312-x86_64-linux-gnu.so",
+    "pytest",
+    "_pytest.config.findpaths",
+    "pygments.lexers.python",
+    "iniconfig._parse",
+    "py",
 ]
 
 

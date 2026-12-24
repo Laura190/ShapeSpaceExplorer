@@ -84,3 +84,18 @@ Two points to fix, and one note:
   2. The item's `missing` isn't compared with the counted NaNs.
   3. The column is read in the machine's byte order, an assumption `outline-cache.ts` documents and `features.ts` doesn't.
   4. I first said my fixture's wording named only four features. That was wrong: the README already says six values per shape. I corrected the comment.
+
+### pytest left out of the executables (project owner: yes, 2026-12-24) — in #111
+- `EXCLUDED` gains `pytest`, `_pytest`, `pygments`, `iniconfig` and `py`. Since `EXCLUDED` is part of `FORBIDDEN`, the check covers them at once.
+- **A false match to avoid:** `py` would match a `py.typed` file, the typing marker that any package may ship (PEP 561). `forbidden_entries` skips that name (`NOT_MODULES`). The tests now include `numpy/py.typed`, `pydoc`, `py_compile`, `pyexpat…` and `pyimod02_importers`, none of which match, and the new forbidden modules, which do. That makes 29 tests, all passing.
+- **Local Linux build** (PyInstaller back in the `.venv` for it):
+  - 61.2 MB (was 64.0) and 1285 archive entries (was 1735);
+  - the check passes;
+  - `packaging` dropped out too, since only `_pytest` imported it. It isn't excluded or forbidden, because something may legitimately import it later;
+  - `smoke_test.py` passes: `--version` takes 1.21 s, and the synthetic conversion 1.51 s.
+- **Experiment 1**, converted by this executable (74 s) and by the dev install (66 s) at the same time, with `--group siKif1C=1-45 --group siControl=46-88` (`experiment1/extracted` has no `groups.mat`):
+  - `check` passes;
+  - every data file is **byte-identical**;
+  - the manifests differ only in `created`, and in the dev install's `uncommitted_changes: true`.
+- PyInstaller, its hooks, altgraph and setuptools (which came with it) were uninstalled from the `.venv` afterwards. The builds and bundles were deleted.
+- `docs/executable-licences.md` now says these packages are left out, so the table needs no rows for them.

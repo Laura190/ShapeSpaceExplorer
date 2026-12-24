@@ -19,7 +19,8 @@ is left out (``--exclude-module``), as well as uninstalled from CI's build envir
 (``packaging/prune_build_env.py``).
 *Updated 2026-12-24 by Claude (Opus 5.5, ``claude-opus-5-5``), working as C (week 6):* Pillow,
 ``readline``, setuptools and pluggy are left out too (:data:`EXCLUDED`), so that the executables
-carry fewer licences (``docs/executable-licences.md``).
+carry fewer licences (``docs/executable-licences.md``). In week 7, pytest, Pygments, iniconfig
+and ``py`` joined them.
 
 *Updated 2026-12-24 by Claude (Opus 5.5, ``claude-opus-5-5``), working as C (week 7):*
 PyInstaller drops an excluded module silently, so a new import could bring one back without a
@@ -54,11 +55,28 @@ CONVERTER = HERE.parent
 BUILD_MODULE = CONVERTER / "src" / "sse_convert" / "_build.py"
 #: Modules in the build environment that the converter never imports, left out of the executable
 #: (besides scikit-image and tkinter, above). See :func:`pyinstaller_args`.
-EXCLUDED = ("PIL", "readline", "setuptools", "pkg_resources", "_distutils_hack", "pluggy")
+EXCLUDED = (
+    "PIL",
+    "readline",
+    "setuptools",
+    "pkg_resources",
+    "_distutils_hack",
+    "pluggy",
+    # pytest and what it brings, reached only through SciPy's function-level imports
+    # (scipy._lib._array_api, _testutils), which the converter never calls. Added 2026-12-24 by
+    # Claude (Opus 5.5, claude-opus-5-5), working as C (week 7), with the project owner's yes.
+    "pytest",
+    "_pytest",
+    "pygments",
+    "iniconfig",
+    "py",
+)
 #: What must not be in the executable, checked after every build (:func:`forbidden_entries`): the
 #: excluded modules, and what they bring with them (wheel folders such as ``pillow.libs`` and
 #: ``scikit_image-*.dist-info``, and the native libraries GNU readline and ncurses' ``libtinfo``).
 #: Added 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as C (week 7).
+#: Path parts that look like a forbidden name but are not one (see :func:`forbidden_entries`).
+NOT_MODULES = frozenset({"py.typed"})
 FORBIDDEN = (
     *EXCLUDED,
     "skimage",
@@ -116,7 +134,8 @@ def pyinstaller_args(dist: Path, work: Path) -> list[str]:
         # (docs/executable-licences.md): Pillow and its 18 native libraries (scikit-image needs
         # it for the tests), GNU readline (GPL-3.0, through Python's readline module, on Linux),
         # setuptools and pytest's pluggy. Added 2026-12-24 by Claude (Opus 5.5,
-        # claude-opus-5-5), working as C (week 6).
+        # claude-opus-5-5), working as C (week 6). pytest, with Pygments, iniconfig and py, added
+        # in week 7 (see EXCLUDED).
         *(arg for module in EXCLUDED for arg in ("--exclude-module", module)),
         "--noconfirm",
         "--clean",
@@ -133,7 +152,8 @@ def forbidden_entries(names: Iterable[str]) -> list[str]:
     ``PIL/_imaging.cpython-312-x86_64-linux-gnu.so``,
     ``python3.12/lib-dynload/readline.cpython-312-x86_64-linux-gnu.so``, ``libreadline.so.8`` and
     ``pillow.libs/libjpeg-1a2b.so`` all match; ``scipy.io.readline`` would not, because only a
-    path part's start counts, and a dotted module name is one part.
+    path part's start counts, and a dotted module name is one part. A ``py.typed`` file (a typing
+    marker that any package may ship, :pep:`561`) is not the ``py`` module, so it never matches.
 
     :param names: entry names, as :func:`archive_names` gives them.
     :returns: the matching names, sorted and without repeats.
@@ -142,7 +162,14 @@ def forbidden_entries(names: Iterable[str]) -> list[str]:
         "^(?:" + "|".join(re.escape(name) for name in FORBIDDEN) + r")(?:[.\-]|$)", re.IGNORECASE
     )
     return sorted(
-        {name for name in names if any(pattern.match(part) for part in re.split(r"[/\\]", name))}
+        {
+            name
+            for name in names
+            if any(
+                pattern.match(part) and part.lower() not in NOT_MODULES
+                for part in re.split(r"[/\\]", name)
+            )
+        }
     )
 
 
