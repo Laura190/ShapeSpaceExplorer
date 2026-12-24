@@ -23,24 +23,20 @@ I listed the three executables of the newest "Converter executables" run that ha
 | OpenSSL 3 (`libssl`, `libcrypto`) | all | Apache-2.0 | Windows: the Python install's `LICENSE.txt`; Linux and macOS: from OpenSSL |
 | libffi, bzip2, xz (liblzma), libuuid | Linux; libffi on Windows; liblzma on macOS | MIT; bzip2-1.0.6; 0BSD; BSD-3-Clause | Windows: the Python install's `LICENSE.txt`; elsewhere from each project |
 | libstdc++, libgcc_s | Linux | GPL-3.0-or-later WITH GCC-exception-3.1 | from GCC (`COPYING3`, `COPYING.RUNTIME`) |
-| **GNU readline 8** (`libreadline.so.8`) and ncurses (`libtinfo.so.6`) | Linux | **GPL-3.0-or-later**; X11-style (ncurses) | from GNU readline and ncurses. Pulled in by Python's `readline` module, which the converter never uses: see below |
 | Microsoft Visual C++ runtime (`vcruntime140.dll`, `vcruntime140_1.dll`, `msvcp140`) and the Universal C Runtime (`ucrtbase.dll`, 43 `api-ms-win-*.dll`) | Windows | Microsoft's terms for redistributable code | not in the build environment as a text file. P5 must check the terms that apply (Visual Studio's "Distributable Code" list) and ship what they require |
-| **Pillow 13.0.0**, with libjpeg-turbo, libpng, libtiff, libwebp, libavif, OpenJPEG, LittleCMS, FreeType, HarfBuzz, Brotli, zstd, xz, libxcb and libXau | Linux, macOS | MIT-CMU (Pillow), and each library's own (FreeType is FTL or GPL-2.0) | `pillow-13.0.0.dist-info/licenses/LICENSE` (1,197 lines; it covers the bundled libraries). **The converter never uses Pillow:** see below |
-| setuptools (with its vendored packages) and pluggy 1.7.0 | all | MIT | each one's `dist-info`. **The converter uses neither:** see below |
 
-## What should not be in the executables
+## Left out since #101
 
-Four of these come along only because they are in the build environment. The converter doesn't import them: `src/` imports only numpy, h5py and `scipy.io`, and the build already leaves out scikit-image and tkinter (`packaging/build_executable.py`).
+*Updated 2026-12-24 (C, after #101 merged as `842e471`).* The first listing above also found four things the converter never imports, there only because they were in the build environment: **Pillow** with 18 native libraries (Linux, macOS), **GNU readline** (GPL-3.0-or-later) with ncurses (Linux), **setuptools** and **pluggy**. Their rows are removed from the table. Since #101:
 
-- **Pillow** is a dependency of scikit-image, which is in the build environment for the tests. Something in the analysis imports it on Linux and macOS (it is absent on Windows). It brings 18 native libraries, each with its own licence.
-- **GNU readline** comes with Python's `readline` module on Linux. Shipping its binary under GPL-3.0 means also offering its source. The executable as a whole is already a GPL distribution, so it is allowed, but it is an obligation for nothing.
-- **setuptools and pluggy** come from the build environment (pluggy from pytest).
+- `packaging/prune_build_env.py` uninstalls from CI's build environment everything the executable and its build don't need, before the licence report and the build. Pillow and scikit-image are then not installed at all, and an extra package on a runner (Windows had `argcomplete` and `pipx` with its helpers) no longer fails the report;
+- `build_executable.py` excludes `PIL`, `readline`, `setuptools`, `pkg_resources`, `_distutils_hack` and `pluggy`. readline is part of Python and setuptools is PyInstaller's own requirement, so those two can't be uninstalled.
 
-**Recommendation** (a P1 or P5 build change, not done here): add `--exclude-module` for `PIL`, `readline`, `setuptools` and `pluggy` in `build_executable.py`, and let the executables workflow's smoke test show that conversion still works on all three systems. That also makes the files smaller. Then shorten this list. *Done 2026-12-24 (C), on branch `c15-exclude-unused` (`3d88237`): a local Linux build has none of the four (64.0 MB), passes the smoke test, and converts Experiment 1 to the same bundle as the dev install. Once it merges and the workflow has built all three systems, remove those rows from this list.* *Also on that branch (`4344a31`, the project owner's request): the workflow uninstalls every package the executable and its build don't need (`packaging/prune_build_env.py`) before the licence report and the build. Pillow and scikit-image are then not installed at all, and an extra package on a runner no longer fails the report.*
+#101's last run (51563736656, commit `6f45fb2`) built all three systems and passed the smoke test: Windows 56.9 MB (was 65.4), macOS 33.4 MB (39.6), Linux 75.3 MB (84.0). Before P5 relies on this table, list that run's (or a newer run's) executables again with the archive viewer, to confirm nothing else changed.
 
 ## For P5
 
 - Put the texts beside each executable in the release, for example as `THIRD-PARTY-LICENCES.txt` in the same zip, gathered by the executables workflow from the places in the table, so that they always match what was built.
-- The texts that are not in the build environment (libaec, zlib, OpenSSL and the rest on Linux and macOS, GCC, readline and ncurses if they stay, Microsoft's runtime) need fetching once and keeping in the repository, with their versions.
+- The texts that are not in the build environment (libaec, zlib, OpenSSL and the rest on Linux and macOS, GCC, Microsoft's runtime) need fetching once and keeping in the repository, with their versions.
 - A check that fails when the archive viewer lists a native library that the list doesn't name would stop this list going stale. That matters because new versions of numpy, SciPy or h5py can bring new libraries.
 - Once the PyInstaller entries are accepted, `licence_policy.toml`'s SciPy note ("we do not redistribute SciPy") must change: the executables do redistribute it (C's week-5 log, task 2).

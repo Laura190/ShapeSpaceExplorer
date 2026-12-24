@@ -167,3 +167,22 @@ test('runs in a secure context, as the dataset key and recent folders need', asy
   );
   expect(env).toEqual({ secure: true, subtle: true, idb: true, picker: browserName === 'chromium' });
 });
+
+// B's finding 3 on #48 (added 2026-12-24 by Claude, Opus 5.5, claude-opus-5-5, as A): a drop of single
+// files says so beside the loaded bundle's status, not in its place, and can be dismissed.
+test('a drop of single files leaves the loaded bundle\'s status line, and the message can be dismissed', async ({ page }) => {
+  await openApp(page);
+  await openFixture(page);
+  // A string, as the e2e tsconfig has no DOM types.
+  await page.evaluate(`(() => {
+    const data = new DataTransfer();
+    data.items.add(new File(['not a bundle'], 'notes.txt', { type: 'text/plain' }));
+    document.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }));
+  })()`);
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('Drop a folder, not single files');
+  await expect(page.getByRole('status').first()).toContainText(LOADED);
+  await alert.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(alert).toHaveCount(0);
+  await expect(page.getByRole('status').first()).toContainText(LOADED);
+});

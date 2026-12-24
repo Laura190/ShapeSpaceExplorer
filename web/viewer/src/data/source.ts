@@ -34,7 +34,10 @@ export { FileNotFoundError, FolderReadError };
 export interface DataSource {
   /** What to call the bundle in messages: the folder's name, or the URL in Phase 2b. */
   readonly name: string;
-  /** Which kind of source this is, for messages and tests. */
+  /**
+   * Which kind of source this is, for messages and tests. Phase 2b's `HttpSource` (a bundle served
+   * over HTTP) adds `'http'`; check any `switch` on this when it does (B's nit on #48).
+   */
   readonly kind: 'local' | 'fs';
 
   /**
@@ -94,6 +97,8 @@ export class LocalDirSource implements DataSource {
     signal?.throwIfAborted();
     const size = this.sizes.get(path);
     if (size === undefined) throw new FileNotFoundError(path);
+    // Promise.resolve rather than `return size` (B's nit on #48): oxlint's type-aware require-await
+    // rejects an async method that has no await and returns a plain value.
     return Promise.resolve(size);
   }
 
