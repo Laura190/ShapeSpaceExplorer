@@ -77,3 +77,20 @@ After #109 merged, #115 changed one line of `briefs/week-07/A-tech-lead.md`. Run
 - macOS did not run.
 
 GitHub reported the PR **`CLEAN`, `MERGEABLE`**, so the skipped and step-skipped jobs satisfy all 11 required checks. Closed without merging, and its branch deleted.
+
+### R2 started: WebGL context loss (branch `a7-r2-context-loss`)
+- **Where the context is:** regl-scatterplot draws on its **own offscreen canvas** (the renderer's, `plot.get('renderer').canvas`) and copies each frame to the page's canvas with 2D. So `getContext('webgl')` on the visible canvas returns null, and the `webglcontextlost` listener goes on the renderer's canvas.
+- **Before the fix:** I forced a loss and restore with `WEBGL_lose_context` in WebKit, on the old `Scatter.tsx`. The plot stayed blank (0 coloured pixels, even after a zoom); the page threw `(regl) context lost` errors; and the status line still said "drawn in 845 ms". regl restores its own state, but regl-scatterplot's buffers and textures don't come back.
+- **Fix (`Scatter.tsx`):**
+  - On loss, the plot is dropped at once: no more draws, resizes or camera reports reach it.
+  - It is rebuilt from the points in memory when the browser restores the context, or after `CONTEXT_RESTORE_WAIT_MS` (2 s) if it doesn't. A new plot has a new renderer, so a new context. The colouring, camera and selection come from the same refs the first draw uses.
+  - More than `MAX_CONTEXT_LOSSES` (3) in a minute stop rebuilding and ask for a reload, so a failing GPU can't loop.
+  - The status line says "The graphics (WebGL) context was lost; redrawing…", then "redrawn in N ms after the graphics context was lost". That text replaces "drawn in …" rather than being added to it: the longer line wrapped, which made the canvas 19 px shorter and moved the points (the test caught it).
+- **Test (`e2e/context-loss.spec.ts`, 2 tests):**
+  - An init script records each WebGL context as it is created.
+  - Test 1: colour by Solidity, zoom in, lose and restore the context. The status says so; the coloured-pixel count is within 2% and their mean position within 3 px (the camera is kept); no navigation and no page errors. A second loss is recovered too.
+  - Test 2: the context is never restored, and the plot is rebuilt after the wait.
+  - Passed 5 runs out of 5 in WebKit.
+- **Found on the way:** an element screenshot of a canvas at a fractional position can have a black last row outside the canvas (WebKit, after the rebuild). It doesn't appear in a page screenshot, so it's a screenshot artefact; the pixel count leaves out a 4-px border.
+- **Checks:** typecheck, lint and build are clean; 484 unit tests passed and 10 skipped (499 with the data); the whole WebKit suite gave 35 passed and 6 skipped. Chromium and Firefox are left to CI.
+- **Still to do in R2:** the status strip, frame-time monitor, `longtask` observer and capability check.
