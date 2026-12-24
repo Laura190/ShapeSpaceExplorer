@@ -406,3 +406,30 @@ the plan's E5 and U3 rows. A reviews the final commit once it is pushed.
   - the `complex.ts` wording is softened.
 - *Ran:* vitest at `92c6f9f`: 107 passed, 1 skipped. Typecheck and lint clean.
 - *Not run here:* the e2e tests (B reports 33 passed and 6 skipped under `CI=1`).
+
+### E3 follow-up, second round (PR #43, `e3-followup` at `5085fde`, including B's `1b3f65c`)
+
+**Verdict: approve.** One nit, which can wait.
+
+- **Finding 1:**
+  - the second-cancel test waits 100 ms;
+  - timing tests have no retries;
+  - `playwright.config.ts` uses 1 worker in CI (A agreed; about 11 s more).
+  
+  B's 10-run tables under `CI=1` replace both earlier tables, and the gap between them is
+  explained.
+- **Finding 2:** the log is reworded. The project owner's rule (cancels on one pool at least
+  100 ms apart) is in the E3, E5 and U3 rows.
+- **Finding 3:** the pool of 8 checks the median rejection below 9 processors, and the plan says
+  the "freed" target is unverified there.
+- **Finding 4:** `drop()` calls `refillSpares()`, with a unit test (a ready spare that crashes is
+  replaced, and the pool has 2 spares again).
+- **Finding 5:** documented in the `pool.ts` header.
+- **Nits:** done (`readySpares` reported; about 3 × size threads briefly).
+- **New nit:** a ready spare that crashes is now replaced every time, with no limit. A worker
+  that always crashes soon after "ready" (out of memory on a small machine, say) would make the
+  pool restart spares without end. Start-up failures are capped by `WorkerStartError`; later
+  crashes aren't. Suggest a cap, such as no more than `size` spare replacements a minute. Fine
+  for E5 to pick up.
+- **CI** at `5085fde`: green under the old check names. After **Update branch** it runs the
+  per-OS and contract checks.
