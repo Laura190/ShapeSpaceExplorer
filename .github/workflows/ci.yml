@@ -5,6 +5,7 @@
 # (lint, types, unit tests, build); the converter-to-viewer contract test; the viewer in each
 # browser (Playwright); the Jekyll docs site (CI gap 2, added 2026-12-22); the large-file guard;
 # the licence report.
+# A first job, `changes`, decides what the rest need (week 7, below).
 # No real data is used: tests build their own small inputs. Actions are pinned to full commit SHAs,
 # with the release in a comment; update both together.
 
@@ -24,6 +25,55 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Week 7 (plan §7.3): a pull request that changes only Markdown (briefs, logs, docs pages, READMEs)
+  # skips the heavy jobs. `code` is 'false' only for such a pull request; on a master push, a
+  # manual run, or if the diff cannot be read, it is 'true' and everything runs. The checkout of a
+  # pull request is the merge of the PR into its base, so HEAD^1 is the base as it is now and
+  # `git diff HEAD^1 HEAD` is the PR's change (no extra action, no extra fetch).
+  # Non-matrix jobs are skipped at the job level, which GitHub reports as success. Matrix jobs
+  # (`python`, `browsers`) are not: a skipped matrix job reports one check under its unexpanded
+  # name ("Viewer in ${{ matrix.browser }}"), so the per-entry required checks would never arrive and
+  # the PR could not merge. They start and skip each step instead (about 10 s each).
+  # `python-os` drops macOS unless web/converter/ or this workflow changed (review problem 5: its
+  # runners can queue for 15 minutes). Every dependent job also runs if this job fails, and an
+  # empty output counts as "changed", so a fault here runs more, never less.
+  # Added by Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-24.
+  changes:
+    name: What changed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+      python-os: ${{ steps.diff.outputs.python-os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Anything outside Markdown? Anything in the converter?
+        id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          all='["ubuntu-24.04","windows-latest","macos-latest"]'
+          code=true
+          os=$all
+          if [ "$EVENT" != pull_request ]; then
+            echo "$EVENT: everything runs"
+          elif ! files=$(git diff --name-only HEAD^1 HEAD); then
+            echo "::warning::Could not list the changed files; everything runs"
+          else
+            echo "Changed files:"
+            printf '  %s\n' "$files"
+            # An empty list prints one empty line, which is not Markdown, so it counts as code.
+            printf '%s\n' "$files" | grep -qv '\.md$' || code=false
+            printf '%s\n' "$files" | grep -qE '^(web/converter/|\.github/workflows/ci\.yml$)' \
+              || os='["ubuntu-24.04","windows-latest"]'
+          fi
+          echo "code=$code; python-os=$os"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "python-os=$os" >> "$GITHUB_OUTPUT"
+
   # CI gap 1 (plan §7.3): the converter's tests also run on Windows and macOS, well before P1
   # packages it for them. Lint and the tools tests run once, on Linux. Bash on every system, so a
   # failing command fails the step (PowerShell would carry on to the next line). Added by Claude
@@ -35,12 +85,17 @@ jobs:
   # claude-opus-5-5), working as C, 2026-12-23.
   python:
     name: Converter and tools (Python${{ matrix.python && format(' {0}', matrix.python) || '' }}, ${{ matrix.os }})
+    needs: changes
+    if: ${{ !cancelled() }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
+    env:
+      # 'true' unless `changes` said only Markdown changed (each step checks it; see `changes`).
+      CODE: ${{ needs.changes.outputs.code != 'false' }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-latest, macos-latest]
+        os: ${{ fromJSON(needs.changes.outputs.python-os || '["ubuntu-24.04","windows-latest","macos-latest"]') }}
         python: ['']
         include:
           - os: ubuntu-24.04
@@ -50,10 +105,17 @@ jobs:
         shell: bash
         working-directory: web/converter
     steps:
+      - name: Only Markdown changed, so every step is skipped
+        if: env.CODE != 'true'
+        # The default folder is not there without the checkout.
+        working-directory: .
+        run: echo "Only Markdown changed; see the job 'What changed'."
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.CODE == 'true'
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: env.CODE == 'true'
         with:
           # An empty python-version falls back to the file (3.12).
           python-version: ${{ matrix.python }}
@@ -61,16 +123,25 @@ jobs:
           cache: pip
           cache-dependency-path: web/converter/requirements-dev.txt
       - name: Install the pinned environment and the converter
+        if: env.CODE == 'true'
         run: python -m pip install -r requirements-dev.txt
       - name: Lint (ruff)
-        if: runner.os == 'Linux' && matrix.python == ''
+        if: env.CODE == 'true' && runner.os == 'Linux' && matrix.python == ''
         run: |
           ruff check . ../tools
           ruff format --check . ../tools
       - name: Converter tests
+        if: env.CODE == 'true'
         run: pytest
+      # Review problem 3 (week 6): the MATLAB functions copied into export_golden.m and
+      # average_selection.m must match their sources. Added by Claude (Opus 5.5, claude-opus-5-5),
+      # working as A, 2026-12-24.
+      # It needs only Python, so it runs even if a step above failed.
+      - name: MATLAB copies match their sources
+        if: (success() || failure()) && env.CODE == 'true' && runner.os == 'Linux' && matrix.python == ''
+        run: python ../validation/matlab/check_copied_functions.py
       - name: Tools tests (large-file guard, licence report)
-        if: runner.os == 'Linux'
+        if: env.CODE == 'true' && runner.os == 'Linux'
         run: pytest ../tools
       # P1 versioning: pip and pipx reinstall only when the version changes, so a pull request
       # that changes what users install must raise sse_convert.__version__
@@ -78,7 +149,7 @@ jobs:
       # checkout is the merge of the two, so the difference is this pull request's change. Added by
       # Claude (Opus 5.5, claude-opus-5-5), working as C, 2026-12-23.
       - name: Converter version raised when the converter changed
-        if: github.event_name == 'pull_request' && runner.os == 'Linux' && matrix.python == ''
+        if: env.CODE == 'true' && github.event_name == 'pull_request' && runner.os == 'Linux' && matrix.python == ''
         run: |
           git fetch --no-tags --depth=1 origin "$GITHUB_BASE_REF"
           python ../tools/check_converter_version.py FETCH_HEAD
@@ -92,7 +163,7 @@ jobs:
       # called by its full path, because the development environment above has an `sse-convert` on
       # PATH too. Added by Claude (Opus 5.5, claude-opus-5-5), working as C, 2026-12-23.
       - name: Install with pipx, as a user would
-        if: matrix.python == ''
+        if: env.CODE == 'true' && matrix.python == ''
         run: |
           pipx --version
           # tr -d '\r': Windows programs may end lines with CR LF, and bash keeps the CR.
@@ -102,7 +173,7 @@ jobs:
           if command -v cygpath > /dev/null; then bin=$(cygpath -u "$bin"); fi
           echo "SSE_CONVERT=$bin/sse-convert" >> "$GITHUB_ENV"
       - name: Run the installed sse-convert
-        if: matrix.python == ''
+        if: env.CODE == 'true' && matrix.python == ''
         run: |
           python tests/make_synthetic_folder.py "$RUNNER_TEMP/analysis"
           "$SSE_CONVERT" --version
@@ -120,6 +191,8 @@ jobs:
 
   viewer:
     name: Viewer (lint, types, unit tests, build)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
@@ -153,6 +226,8 @@ jobs:
   # (ticket F6).
   contract:
     name: Converter output read by the viewer (contract)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -186,8 +261,13 @@ jobs:
 
   browsers:
     name: Viewer in ${{ matrix.browser }}
+    needs: changes
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      # A matrix job, so its steps are skipped, not the job (see `changes`).
+      CODE: ${{ needs.changes.outputs.code != 'false' }}
     strategy:
       fail-fast: false
       matrix:
@@ -196,24 +276,34 @@ jobs:
       run:
         working-directory: web/viewer
     steps:
+      - name: Only Markdown changed, so every step is skipped
+        if: env.CODE != 'true'
+        # The default folder is not there without the checkout.
+        working-directory: .
+        run: echo "Only Markdown changed; see the job 'What changed'."
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.CODE == 'true'
         with:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: env.CODE == 'true'
         with:
           node-version-file: web/viewer/.nvmrc
           cache: npm
           cache-dependency-path: web/viewer/package-lock.json
-      - run: npm ci
+      - if: env.CODE == 'true'
+        run: npm ci
       # The Ubuntu mirror sometimes stalls mid-download with no error, and the job then sat until
       # its 20-minute limit (2026-12-22, PRs #31, #33, #36). apt now gives up on a stalled
       # connection after 30 s and retries; each attempt is capped at 5 minutes, with 3 attempts.
       # (Claude, Opus 5.5, claude-opus-5-5, as A, 2026-12-22.)
       - name: Make apt give up on a stalled mirror
+        if: env.CODE == 'true'
         run: |
           printf 'Acquire::http::Timeout "30";\nAcquire::https::Timeout "30";\nAcquire::Retries "3";\nDPkg::Lock::Timeout "120";\n' \
             | sudo tee /etc/apt/apt.conf.d/99-ci-timeouts
       - name: Install ${{ matrix.browser }} and its system libraries
+        if: env.CODE == 'true'
         timeout-minutes: 16
         run: |
           for attempt in 1 2 3; do
@@ -225,6 +315,7 @@ jobs:
           done
           exit 1
       - name: Browser tests
+        if: env.CODE == 'true'
         run: npm run test:e2e -- --project=${{ matrix.browser }}
       - name: Keep the Playwright report if the tests failed
         if: failure()
@@ -284,6 +375,8 @@ jobs:
 
   licences:
     name: Licence report
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
