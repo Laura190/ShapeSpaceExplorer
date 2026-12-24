@@ -10,7 +10,12 @@ with h5py by ``scripts/u5_reference.py``, not through ``sse_convert``.
 - With an Experiment 3 bundle on disk, the bundle's ``features/`` layer must hold exactly those
   values, rounded to Float32 (the format's type for features). Skipped without it.
 - With Experiment 3's ``Morphframe.mat`` on disk, the values are read again from it. Skipped
-  without it.
+  without it. This reading uses the same h5py method as the script, so it shows that the file
+  still matches the ``.mat`` file, not that the script read it correctly. The bundle test is the
+  independent check: it compares the script's reading with what the converter wrote.
+
+*Updated 2026-12-24 by Claude (Opus 5.5, ``claude-opus-5-5``), working as C:* A's review of #100.
+A NaN read from the ``.mat`` file now compares with the file's ``null``; the paragraph above.
 
 The bundle is read with numpy from the manifest, and the ``.mat`` file with h5py: neither
 through the converter's own readers.
@@ -108,6 +113,7 @@ def test_bundle_features_equal_the_reference(reference):
     reason=f"no Experiment 3 Morphframe.mat in {EXP3} (set SSE_EXPERIMENT3)",
 )
 def test_reference_comes_from_morphframe(reference):
+    # Not independent of the script (the same h5py reading): see the module docstring.
     path = EXP3 / "Morphframe.mat"
     assert path.stat().st_size == reference["source"]["bytes"]
     names = [*FEATURES, "Dist_min", "Dist_max"]
@@ -118,5 +124,8 @@ def test_reference_comes_from_morphframe(reference):
             assert refs.size == reference["source"]["shapes"]
             for s in reference["shapes"]:
                 element = np.asarray(f[refs[s["index"]]][()]).reshape(-1)
+                # Missing is NaN or empty here and null in the file, as the script writes it.
                 value = float(element[0]) if element.size == 1 else None
+                if value is not None and np.isnan(value):
+                    value = None
                 assert value == s[name], (name, s["index"])

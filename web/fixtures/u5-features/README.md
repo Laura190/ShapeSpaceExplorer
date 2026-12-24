@@ -47,7 +47,7 @@ Running it again gives a byte-identical file.
 `web/converter/tests/test_u5_features.py`:
 - always (and so in CI): 50 shapes with distinct indices, the first and last shape, every feature's extremes, five shapes past ±89.95°, and `Dist_ratio == Dist_min / Dist_max` for each entry;
 - with an Experiment 3 bundle (`$SSE_DATA/bundles/exp3`, or `SSE_EXPERIMENT3_BUNDLE`): the bundle's `features/` files hold exactly these values rounded to Float32. The bundle is read with numpy from its manifest. Skipped without it;
-- with Experiment 3's `Morphframe.mat` (`$SSE_DATA/experiment 3/extracted`, or `SSE_EXPERIMENT3`): the 50 entries are read again from it with h5py. Skipped without it.
+- with Experiment 3's `Morphframe.mat` (`$SSE_DATA/experiment 3/extracted`, or `SSE_EXPERIMENT3`): the 50 entries are read again from it with h5py. Skipped without it. It uses the script's own way of reading, so the bundle test is the independent check.
 
 ## Source and licence
 

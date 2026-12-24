@@ -71,5 +71,12 @@
 - The executables workflow will check Windows and macOS on the PR.
 - **Why `git switch -c … origin/master` half-failed twice:** `.git/config.lock` exists in the main repository: empty, read-only, dated 03:41 today. Creating a branch from `origin/master` also writes its upstream to `.git/config`, so the lock refused it after the files had already changed. I left the lock alone, because it may be one of the sandbox's placeholders. Until it goes, no session can write `.git/config`. Plain switches work, as does `git switch --no-track -c`.
 
+### A's review of #100 (in A's log on `a-week6`, `dc56af6`): approved, two nits fixed
+- **#99 merged** (`2431918`). #100 and #101 are open; the owner merged `master` into #100 (`6ada955`).
+- **A's nit 1:** `test_reference_comes_from_morphframe` would fail on a correct file if a future source had a scalar NaN, because it reads `nan` where the file holds `null`. It now maps NaN to `None`, as the script does.
+- **A's nit 2:** that test reads with the script's own h5py method, so it isn't independent. The module docstring, the test and the fixture's README now say so: the bundle test, which compares the script's reading with what the converter wrote, is the independent check.
+- Run with the data: the 5 U5 tests pass. Ruff is clean.
+- **macOS:** on #100 ("Converter and tools", "Executable") and #101 ("Executable"), the macOS jobs never got a runner ("not acquired by Runner of type hosted"). These are capacity failures, as A found, so I asked GitHub to rerun the failed jobs.
+
 ---
 *Log written by Claude (Opus 5.5, `claude-opus-5-5`), working as C.*
