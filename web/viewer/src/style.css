@@ -44,6 +44,21 @@ button.link { background: none; border: none; padding: 0; color: #0b57d0; text-d
 .button-like:focus-within { outline: 2px solid #0b57d0; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
+/* U3: the Space Slicer. Added 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as B. */
+.slice-count input[type='number'] { width: 3.5em; }
+.slice-count input[type='range'] { width: 9rem; vertical-align: middle; }
+.downloads { display: inline-flex; gap: 0.5rem; }
+.slicer-body { flex: 1; min-height: 0; display: flex; gap: 1rem; padding: 0 1rem 0.5rem; }
+.slicer-figure { position: relative; flex: 1; min-width: 0; min-height: 0; }
+.slicer-figure canvas { position: absolute; display: block; }
+.slicer-figure svg { position: absolute; inset: 0; overflow: visible; }
+.slicer-figure text { font-size: 11px; fill: #444; font-variant-numeric: tabular-nums; }
+.slicer-figure .strip-empty { fill: #999; font-style: italic; }
+.square-histograms { margin: 0; flex: 0 0 auto; max-width: 40%; overflow: auto; }
+.square-histograms figcaption { font-size: 0.9em; color: #444; margin-bottom: 0.25rem; max-width: 20rem; }
+.histogram-grid { display: grid; gap: 0; }
+.histogram-grid svg { display: block; }
+.slicer-figure .square-counts text { paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }
 /* U2: the Explorer's average panel beside the scatter. Added 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as A. */
 .explorer { flex: 1; min-height: 0; display: flex; }
 .average { width: 380px; flex: none; overflow-y: auto; padding: 0 1rem 1rem; border-left: 1px solid #ddd; }

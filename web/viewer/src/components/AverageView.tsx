@@ -10,7 +10,8 @@ import { useEffect, useMemo } from 'preact/hooks';
 import { readTrackColumns } from '../data/bundle';
 import { AveragePanel, type PanelRequest } from '../explorer/average-panel';
 import { describeFilters, figureSvg, selectionCsv } from '../explorer/export';
-import { download, svgToPng } from '../explorer/save';
+import { svgToPng } from '../explorer/save';
+import { download, downloadText } from './download';
 import { averageSelection, overlayOutlines, type SelectionAverage } from '../explorer/selection-average';
 import { coalescer, engine } from '../store/engine';
 import { activeTab, filters, groups, hiddenSelected, ready, selectedVisible } from '../store/store';
@@ -124,7 +125,7 @@ export function AverageView() {
         filters: describeFilters(f.stacks, names),
         hidden: hiddenSelected.value,
       });
-      download(new Blob([csv], { type: 'text/csv' }), `${base}.csv`);
+      downloadText(csv, `${base}.csv`, 'text/csv');
     } catch (e) {
       exportError.value = `The CSV could not be made: ${message(e)}`;
     }
@@ -169,7 +170,7 @@ export function AverageView() {
               : `Showing all ${fmt.format(overlay.outlines.length)} outlines, aligned to the reference.`}
       </p>
       <div class="toolbar">
-        <button type="button" onClick={() => download(new Blob([svg], { type: 'image/svg+xml' }), `${base}-average.svg`)}>
+        <button type="button" onClick={() => downloadText(svg, `${base}-average.svg`, 'image/svg+xml')}>
           Save SVG
         </button>
         <button type="button" onClick={() => void exportPng()}>
