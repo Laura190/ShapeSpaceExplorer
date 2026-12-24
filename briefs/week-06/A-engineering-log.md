@@ -79,3 +79,146 @@ B's review is in `briefs/week-06/B-reviews.md` on `u3-slicer` (`aebc032`). B ran
 - **2b, not taken:** `formatRanges` lives in `data/groups.ts`, which imports the browser's folder types. `export.ts` also runs in the Node e2e project, where those types break `tsc`. The reason is in the code.
 - **After the fixes:** 420 unit tests pass, and the explorer e2e passes in WebKit. `u2-average` head: `e05c350`.
 - **B's reply:** B confirmed the fixes and agreed with 2b. In week 7, B will move `parseRanges`/`formatRanges` to a module without DOM imports, so `export.ts` can use them. The follow-up is recorded in `B-reviews.md` (`9d14ace` on `u3-slicer`). B says U2 is ready to merge.
+
+## 2026-12-24, #96 merged; A's review of U3 (#98 at `8009da7`): approved
+
+- #95 and #96 merged (master `1cd14c3`). U3 merged second, so B moved every download to `components/download.ts` (2a) and removed U2's copy from `explorer/save.ts`.
+- **What I read:**
+  - the whole diff: the layout, the strips and their state, `SlicerPanel`;
+  - the merge of master (both sides kept in `app.tsx`, `style.css` and the plan table);
+  - the shared download helper.
+- **What I ran on `8009da7`:**
+  - typecheck and lint clean;
+  - 453 unit tests pass with `SSE_EXAMPLE_DATA`. These include the golden 5 × 5 bins and references through the view's own code, and both CSVs byte-identical to the client's;
+  - build clean;
+  - Playwright in WebKit: 29 passed and 6 skipped, the same as B's run.
+- **No blocking findings.** Two notes for week 7's polish, which B already plans:
+  - "Equal axes" lives only in component state, so it is lost when the page reloads. Worth putting in the settings or the hash, like the slice counts.
+  - The strips have no SVG/PNG export yet, which week 7 already includes.
+
+## 2026-12-24, A's review of C's U5 reference (#100 at `49054fd`): approved
+
+- **What I read:**
+  - `scripts/u5_reference.py`;
+  - `tests/test_u5_features.py`;
+  - the fixture's README and the JSON;
+  - the plan's U5 row.
+
+  The fixture's 0-based index is the bundle row, as `BUNDLE_FORMAT.md` §shape index says. The shape order is C2's check: `CellShapeData`, `BigCellArray` and `Morphframe` share one order.
+- **What I ran with the example data:**
+  - the 5 U5 tests pass, including the two that need the Experiment 3 bundle and the `.mat` file;
+  - the script, run again on `Morphframe.mat`, rebuilds `u5-features.json` byte-identical, in 56 s;
+  - ruff check and format are clean.
+- **CI:** two macOS jobs failed ("Converter and tools" and "Executable"). The runner was never acquired: "The job was not acquired by Runner of type hosted even after multiple attempts" (GitHub's macOS arm64 capacity). This is not a problem with the code; #101's macOS "Executable" job failed the same way. Rerun the failed jobs before merging.
+- **Non-blocking nits for C:**
+  1. `test_reference_comes_from_morphframe` compares `float(element[0])` with the file's value. A scalar NaN in a future source would read as `nan`, while the file holds `null`, so the test would fail on a correct file. Map NaN to `None` the way the script does. Experiment 3 has none, so it can't happen now.
+  2. That test reads with the same h5py method as the script. So it shows the file matches the `.mat` file, but it isn't an independent reading; the bundle test is the independent one. That's fine; it could say so in its docstring.
+- **For my U5 in week 7:**
+  - compare the bundle and viewer values against `Math.fround(value)`;
+  - test the missing-value colour with synthetic data;
+  - Orientation runs from −89.998° to +89.992°, so the cyclic map's ends must meet.
+
+## 2026-12-24, A's review of C's #101 (`3d88237`, executables leave out Pillow, readline, setuptools and pluggy): approved, once macOS builds
+
+- **The change:** six `--exclude-module` arguments, in `packaging/build_executable.py` only. The converter imports none of these modules; numpy 2, h5py and `scipy.io` don't need setuptools or `pkg_resources` at run time. The fewer licences shipped, the better for P5. GNU readline is GPL-3.0.
+- **CI on `3d88237`:**
+  - CI: all 12 jobs pass.
+  - "Converter executables": Linux and Windows built, and their smoke tests pass, including `convert` and `check`. The macOS build's second attempt is still waiting for a runner (GitHub's macOS arm64 capacity; see #100).
+- **Sizes against the last build without this PR** (`6ada955`, on `c14-u5-reference`):
+
+  | System | Before | With #101 |
+  |---|---|---|
+  | Linux | 84.0 MB | 75.4 MB |
+  | Windows | 65.4 MB | 57.0 MB |
+  | macOS | 39.6 MB | waiting for a runner |
+
+  The PR's own 64.0 MB is a local build, so it shouldn't be compared with CI's figures.
+- **Not blocking:**
+  1. Nothing checks that the excluded modules stay out. PyInstaller drops an excluded module silently, and a new import would bring one back unnoticed. Suggestion: list the archive after the build (PyInstaller's `ArchiveReader` / `pyi-archive_viewer`), and fail the build if `PIL`, `readline`, `skimage`, etc. are in it.
+  2. The module docstring already said, before this PR, that "the build fails if [scikit-image] is found in the analysis anyway (`--exclude-module`)". `--exclude-module` doesn't fail a build, it only leaves the module out. Point 1 would make that sentence true.
+- **Merge** when the macOS build has passed its smoke test.
+
+## 2026-12-24, records and the lost week-3 follow-ups
+
+- **B's `0a57171` is on master.** B rebased it onto `1c3f946` as `95991b3` and pushed it as #97, merged at 07:47 (head `3581062`). That's why `git branch -r --contains 0a57171` finds nothing. B checked that `briefs/week-05/B-engineering-log.md` on master is identical to the file at `0a57171`. The day-1 records item is done.
+- **The five week-3 follow-ups** are on branch `a-week3-followups` (`66475ab`, from master `f13063a`; local, for the project owner to push):
+  1. `FsSource` refuses a symbolic link that leads outside the bundle; a bundle opened through a link still works. The test is skipped on Windows when links can't be made.
+  2. With a bundle open, a message is shown beside the status line, with Dismiss, rather than in its place (e2e test).
+  3. `Promise.resolve` stays, now with a comment: oxlint's type-aware `require-await` rejects `return size` in an async method with no await. The nit can't be done as written.
+  4. `DataSource.kind` says that Phase 2b's `HttpSource` adds `'http'`.
+  5. The pool replaces ready spares that crash at most `spareTarget` times a minute (unit test, with an injectable clock).
+- **Checks:**
+  - 443 unit tests pass, 8 skipped; typecheck, lint and build are clean; WebKit e2e: 30 passed, 6 skipped.
+  - The symlink and pool tests fail when their fix is taken out.
+
+## 2026-12-24, A's review of C's converter guide draft (#99, merged as `2431918`): good first draft; follow-ups for C
+
+The PR was merged before my review, so these are follow-ups for C, not changes asked before merge. I read the four `docs/converter*.markdown` pages against C's brief (task 1) and against the converter's source on master `f13063a`.
+
+**What holds:**
+- **The brief's list is covered:**
+  - which download, or pipx;
+  - SmartScreen and Gatekeeper, marked "to be confirmed";
+  - the one command with `--groups-mat`;
+  - output, timing and the start-up pause;
+  - `check`;
+  - the mistakes;
+  - upgrading;
+  - the whole `--version` line.
+- **The download is marked temporary.**
+- **Every message is real:** every `ERROR`/`INFO`/`WARNING` text the pages quote exists in `sse_convert` (`cli.py`, `inspection.py`, `groupsfile.py`, `writer.py`).
+- **Other facts checked:**
+  - Python 3.12 to 3.14 matches `requires-python = ">=3.12,<3.15"`;
+  - glibc 2.35 matches the distributions named;
+  - the 10 group stacks with no shapes add up;
+  - the `/viewer/` link is where `pages.yml` deploys the viewer.
+
+**Follow-ups for C (week 7 or the week-9 pass):**
+1. **Four messages are missing from "When something goes wrong":**
+   - `… .old exists and is not a bundle; remove it first` (`writer.py:385`);
+   - `… .tmp exists and was not left by sse-convert; remove it first` (`:400`);
+   - `the disk is read-only (…). Choose an output folder on another disk` (`cli.py:257`);
+   - the `WARNING restored … from ….old, left by a run that stopped while swapping` line (`writer.py:388`), which is normal and worth saying so.
+2. **"permission denied"** also says "and check that you can read the analysis folder", so the row should name both causes, not only the output folder.
+3. **Download sizes:** the install page's sizes (65 MB Windows, 84 MB Linux) change when #101 merges (57.0 and 75.4 MB in CI); update the table then.
+4. **Windows, unblocking:** suggest unblocking the **zip** (Properties → Unblock) before Extract All. Then the extracted `.exe` carries no "downloaded" mark, and step 3 becomes a check rather than a step. To confirm in week 9.
+5. **Copying from PowerShell:** "select the text and press Enter (or right-click)" depends on the console. Windows Terminal, the default on Windows 11, copies with Ctrl+C or Ctrl+Shift+C when text is selected. Mark this "to be confirmed in week 9", like the other Windows steps.
+
+## 2026-12-24, A's second review of the converter guide (master `1ff7b1f`, after #102): accurate; two new Windows points for C
+
+The project owner asked for a second review of the guide for C. Since #99, only the sizes in the download table changed (#102: 57, 33 and 75 MB, which match #101). I checked the four pages again against master's source and found no error. The quoted messages, the convert command's options, the group-conflict wording, the Ctrl-C clean-up (`writer.py:330`), the Python cap and the Experiment 1 output all agree with the source. Sent to C, with the open follow-ups above.
+
+**New follow-ups for C, all to be confirmed in week 9:**
+1. **OneDrive.** On many Windows 11 computers, Documents is synced to OneDrive. A bundle written there is uploaded, which contradicts "Nothing is uploaded" on the overview page. Sync can also hold files open, which ends the swap with "cannot clear …". The examples should use a folder outside OneDrive, and the overview page should say so in one line.
+2. **Controlled folder access** (Windows Security, ransomware protection). When it is on, an unknown program can't write into Documents, so the converter gets "permission denied". The problems page's advice for that error is to choose a folder in Documents, which then fails too. The row should name this cause.
+
+**Nits:**
+- The "Anything else" example `ValueError: …` can't appear, because `cli.py:129` reports a ValueError as one `ERROR` line. Use, for example, `KeyError: …`.
+- On macOS, `xattr -d` prints "No such xattr" when the file isn't marked. Say to carry on.
+- On Windows, Extract All makes a new folder, so an upgrade doesn't replace the old `.exe`.
+- On Windows, `py -m pipx install …` works if `pipx` isn't found after `ensurepath`.
+
+Follow-up 3 above (the sizes) is done by #102. The rest of follow-ups 1 to 5 stay open.
+
+## End of week 6: against the brief
+
+| Item | State |
+|---|---|
+| #93 merged | done (`cbae97b`) |
+| Week-6 briefs merged on day 1 | done (#94, `1c3f946`) |
+| PyInstaller licence in plan §3 | recorded: **not accepted yet**, stays proposed, waiting for the project owner |
+| `a-week3-docs` resolved | merged into `a-week6` (#95). Its five lost follow-ups are done on `a-week3-followups` (local, not yet a PR) |
+| U2: medoid and average, overlay, exports, camera | merged (#96, `1cd14c3`), after B's review |
+| `average_selection.m`, `validate --selection`, three selections | merged with U2 and #95. **Never run in MATLAB here**: the client's run is the first |
+| Reviews | B's U3 (#98) approved and merged; C's U5 reference (#100) approved and merged; C's #101 approved, waiting for its macOS build; C's guide (#99) reviewed after merge, and again after #102; follow-ups above |
+| GitHub issues for M3 | dropped (project owner, day 1) |
+| Log, deviations into the plan | this log. The plan's U2 row has the build note (#95). No other deviation from the plan this week |
+
+**Open going into week 7:**
+- **The client's three-selection check:** U2's "done when" is met only when S has run `average_selection.m` on the three selections and `validate --selection` passes.
+- **`a-week3-followups`** to push and review.
+- **U5** (A, week 7):
+  - against `web/fixtures/u5-features/`, comparing with `Math.fround`;
+  - a synthetic test for missing values;
+  - a cyclic map for Orientation.
+- **B's week-7 move** of `parseRanges`/`formatRanges` into a module with no DOM imports. Then `explorer/export.ts` drops its own `ranges()`.
