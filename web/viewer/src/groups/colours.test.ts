@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { EXPERIMENT1_GROUPS } from '../data/groups';
-import { groupCategories, groupColours, jet, matlabGroupColours, NO_GROUP_COLOUR } from './colours';
+import { effectivePalette, groupCategories, groupColours, jet, matlabGroupColours, NO_GROUP_COLOUR, OKABE_ITO } from './colours';
 
 describe('jet', () => {
   it('is MATLAB\'s jet(4) and jet(8)', () => {
@@ -68,5 +68,29 @@ describe('groupCategories', () => {
     const { category, colours } = groupCategories(Uint16Array.of(1, 2, 3, 4), groups);
     expect(Array.from(category)).toEqual([0, 1, 1, 2]);
     expect(colours).toEqual([...matlabGroupColours(2), NO_GROUP_COLOUR]);
+  });
+});
+
+// R5: the colour-blind-safe option. Added 2026-12-25 by Claude (Opus 5.5, claude-opus-5-5), working as B.
+describe('the Okabe-Ito option (R5)', () => {
+  const named = (n: number) => Array.from({ length: n }, (_, k) => ({ name: `g${k}`, stacks: [k + 1] }));
+
+  it('gives Okabe and Ito\'s colours in order, a group\'s own colour still winning', () => {
+    expect(groupColours(named(3), 'okabe-ito')).toEqual(['#e69f00', '#56b4e9', '#009e73']);
+    expect(groupColours([{ name: 'a', stacks: [1], colour: '#123456' }, { name: 'b', stacks: [2] }], 'okabe-ito')).toEqual(['#123456', '#56b4e9']);
+    expect(groupColours(named(8), 'okabe-ito')).toEqual([...OKABE_ITO]);
+  });
+
+  it('falls back to MATLAB\'s for more than eight groups, and says so through effectivePalette', () => {
+    expect(effectivePalette('okabe-ito', 8)).toBe('okabe-ito');
+    expect(effectivePalette('okabe-ito', 9)).toBe('matlab');
+    expect(groupColours(named(9), 'okabe-ito')).toEqual(groupColours(named(9), 'matlab'));
+  });
+
+  it('keeps MATLAB\'s as the default, and "no group" grey and distinct from every Okabe-Ito colour', () => {
+    expect(groupColours(named(4))).toEqual(matlabGroupColours(4));
+    expect(OKABE_ITO).not.toContain(NO_GROUP_COLOUR);
+    const { colours } = groupCategories(Uint16Array.of(1, 2, 99), named(2), 'okabe-ito');
+    expect(colours).toEqual(['#e69f00', '#56b4e9', NO_GROUP_COLOUR]);
   });
 });

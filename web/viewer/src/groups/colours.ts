@@ -9,13 +9,45 @@
  * ```
  *
  * Groups are painted in order, so a shape in two groups shows the later group's colour, as in MATLAB.
- * A group's own `colour` in `groups.json` overrides its palette colour. The colour-blind-safe palette
- * is R5's.
+ * A group's own `colour` in `groups.json` overrides its palette colour.
+ *
+ * **A colour-blind-safe option (R5):** Okabe and Ito's eight colours ({@link OKABE_ITO}), for up to eight
+ * groups. MATLAB's stays the default. With more groups than it has colours, MATLAB's is used and the
+ * legend says why ({@link effectivePalette}).
  *
  * @packageDocumentation
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-23 (ticket U6).
+ * Updated by Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-25 (ticket R5): the Okabe-Ito option.
  */
 import type { Group } from '../data/groups';
+
+/** The group palettes: MATLAB's `flipud(jet(n))` (default), or Okabe-Ito (colour-blind safe, R5). */
+export type GroupPaletteName = 'matlab' | 'okabe-ito';
+
+/**
+ * Okabe and Ito's colour-blind-safe palette ("Color Universal Design", Okabe M. and Ito K., 2002,
+ * https://jfly.uni-koeln.de/color/), in their order without black first: orange, sky blue, bluish
+ * green, yellow, blue, vermillion, reddish purple, black. Each is told from the others with any of the
+ * three common colour-vision deficiencies, and from "no group"'s grey.
+ */
+export const OKABE_ITO = ['#e69f00', '#56b4e9', '#009e73', '#f0e442', '#0072b2', '#d55e00', '#cc79a7', '#000000'] as const;
+
+/** How each palette is named in the legend. */
+export const PALETTE_LABELS: Record<GroupPaletteName, string> = {
+  matlab: "MATLAB's (jet)",
+  'okabe-ito': 'Colour-blind safe (Okabe-Ito)',
+};
+
+/**
+ * The palette that will be drawn for n groups: Okabe-Ito has 8 colours, so more groups use MATLAB's.
+ *
+ * @param wanted - The palette asked for.
+ * @param n - Number of groups.
+ * @returns The palette drawn.
+ */
+export function effectivePalette(wanted: GroupPaletteName, n: number): GroupPaletteName {
+  return wanted === 'okabe-ito' && n > OKABE_ITO.length ? 'matlab' : wanted;
+}
 
 /** "No group": MATLAB's `[0.5 0.5 0.5]`. */
 export const NO_GROUP_COLOUR = '#808080';
@@ -58,15 +90,15 @@ export function matlabGroupColours(n: number): string[] {
 }
 
 /**
- * Each group's colour: its own `colour` if it has one, otherwise MATLAB's palette colour for its
- * position.
+ * Each group's colour: its own `colour` if it has one, otherwise the palette's colour for its position.
  *
  * @param groups - The groups, in order.
+ * @param palette - The palette asked for (default MATLAB's); see {@link effectivePalette}.
  * @returns One `#rrggbb` per group.
  */
-export function groupColours(groups: readonly Group[]): string[] {
-  const palette = matlabGroupColours(groups.length);
-  return groups.map((g, k) => (g.colour ?? palette[k]).toLowerCase());
+export function groupColours(groups: readonly Group[], palette: GroupPaletteName = 'matlab'): string[] {
+  const colours = effectivePalette(palette, groups.length) === 'okabe-ito' ? [...OKABE_ITO] : matlabGroupColours(groups.length);
+  return groups.map((g, k) => (g.colour ?? colours[k]).toLowerCase());
 }
 
 /**
@@ -75,17 +107,18 @@ export function groupColours(groups: readonly Group[]): string[] {
  *
  * @param stack - Each shape's stack label.
  * @param groups - The groups, in order.
+ * @param palette - The palette asked for (default MATLAB's).
  * @returns The category of each shape (group index, or `groups.length` for none) and the colours by
  * category, "no group" last.
  */
-export function groupCategories(stack: Uint16Array, groups: readonly Group[]): { category: Float32Array; colours: string[] } {
+export function groupCategories(stack: Uint16Array, groups: readonly Group[], palette: GroupPaletteName = 'matlab'): { category: Float32Array; colours: string[] } {
   const byStack = new Int32Array(65_536).fill(groups.length);
   groups.forEach((g, k) => {
     for (const s of g.stacks) if (s >= 0 && s < byStack.length) byStack[s] = k;
   });
   const category = new Float32Array(stack.length);
   for (let i = 0; i < stack.length; i++) category[i] = byStack[stack[i]];
-  return { category, colours: [...groupColours(groups), NO_GROUP_COLOUR] };
+  return { category, colours: [...groupColours(groups, palette), NO_GROUP_COLOUR] };
 }
 
 function hex(rgb: number[]): string {

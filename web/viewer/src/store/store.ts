@@ -127,8 +127,11 @@ export const membership = computed(() => {
   return b === null ? null : groupMembership(b.points.stack, groups.value.groups);
 });
 
-/** Each group's colour, in order (MATLAB's palette unless a group has its own), and "no group" last. */
-export const groupPalette = computed(() => [...groupColours(groups.value.groups), NO_GROUP_COLOUR]);
+/** The group palette chosen (R5): MATLAB's by default, or Okabe-Ito; a computed so colours rebuild only when it changes. */
+export const paletteName = computed(() => settings.value.palette);
+
+/** Each group's colour, in order (the chosen palette unless a group has its own), and "no group" last. */
+export const groupPalette = computed(() => [...groupColours(groups.value.groups, paletteName.value), NO_GROUP_COLOUR]);
 
 /**
  * What the points are coloured by, alone: a computed string, so {@link pointColouring} is rebuilt only
@@ -148,7 +151,7 @@ export const pointColouring = computed<{ category: Float32Array; colours: string
   // A feature: its colours once the column is read (stack colours until then).
   if (colourKind.value === 'feature') return featureView.value?.colouring ?? null;
   if (colourKind.value !== 'group') return null;
-  return groupCategories(b.points.stack, groups.value.groups);
+  return groupCategories(b.points.stack, groups.value.groups, paletteName.value);
 });
 
 /** The feature the points are coloured by, or `null` (U5). */

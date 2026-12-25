@@ -41,7 +41,7 @@ import { computeStrips, outlinePath, SLICER_COLOURS, type StripShape } from '../
 import { StripsController, type StripsJob, type StripsState } from '../slicer/strips-state';
 import { coalescer, engine } from '../store/engine';
 import { MAX_SLICES } from '../store/hash';
-import { groupPalette, groups, membership, ready, settings, updateSettings } from '../store/store';
+import { groupPalette, groups, membership, paletteName, ready, settings, updateSettings } from '../store/store';
 import { onePassAverager } from '../validate/averages';
 import { download, downloadText } from './download';
 import { Legend } from './Legend';
@@ -79,7 +79,8 @@ export function SlicerPanel({ active }: { active: boolean }) {
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const groupList = groups.value.groups;
   const stack = points?.stack ?? null;
-  const colouring = useMemo(() => (byGroup && stack !== null ? groupCategories(stack, groupList) : null), [byGroup, groupList, stack]);
+  const palette = paletteName.value;
+  const colouring = useMemo(() => (byGroup && stack !== null ? groupCategories(stack, groupList, palette) : null), [byGroup, groupList, stack, palette]);
 
   if (b === null || layout === null) return null;
   const stripState: StripsState = controller?.state.value ?? { kind: 'idle' };

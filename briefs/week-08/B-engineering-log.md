@@ -141,6 +141,33 @@ Both tests failed on #129 in CI's Firefox, which has no WebGL2: `expect(locator)
 - Vitest with the example data: **557 passed**.
 - Playwright, whole suite in WebKit: **42 passed, 8 skipped**.
 
+## Days 4-5: R5, accessibility (branch `b8-r5`, stacked on `b8-r1`)
+
+### The keyboard
+- **Tabs:** the tab bar already had roving `tabindex` and Left/Right. It now also has Home and End, and ignores Alt, Ctrl and Meta (Alt+Left is the browser's Back). A tab shows as soon as it has focus, as the ARIA pattern's automatic activation does.
+- **The Track Viewer's arrows against the tabs':** the Track Viewer's frame keys already skip the tab bar (week 7's U4). The test steps a frame with Right in the panel, then on the tab bar presses Left and Right: the tab changes and changes back, and the frame stays. The frame slider and the Stack list also work by keyboard.
+- **Sliders and number boxes:** native `<input type="range">` and `type="number"`, so they work already. The test steps the Slicer's slider and number box by keyboard and checks the hash (`xs=6`, `ys=6`, `ys=3`).
+- **Dialogs:** both are native `<dialog>` with `showModal`, so focus moves in and Tab stays inside. The group editor now gives focus back to what opened it, on the dialog's `close` event. R1's dialog already did.
+- **A second Escape bug, as in R1's dialog:** Escape in the group editor also cleared the Explorer's selection (regl-scatterplot deselects on Escape's **keyup** on `window`, after the dialog has gone). R1's fix moved to `components/dialog-keys.ts` (`swallowEscapeKeyUp`), and both dialogs use it. The e2e test lassos first and checks that the "N selected" text survives the Escape. Without the fix, it fails (`Expected: "132 selected Clear"`); with it, it passes.
+
+### The colour-blind-safe palette
+- `groups/colours.ts`: Okabe-Ito's eight colours, beside MATLAB's `flipud(jet(n))`, which stays the default. With more than 8 groups, Okabe-Ito can't be used, so MATLAB's is drawn and the legend says so.
+- In the hash as `pal` (`pal=okabe-ito`; the default isn't written). It's not dataset-bound, so it applies to any folder.
+- The legend has a "Palette" select. Its list is labelled "Group colours: MATLAB's (jet)" or "Group colours: Colour-blind safe (Okabe-Ito)", and carries `data-palette` with the palette actually drawn. The Slicer and the Explorer's group colouring both follow it.
+
+### axe-core
+- `@axe-core/playwright` 4.14.1 (axe-core 4.14.1) is a dev dependency, MPL-2.0. The licence report passes: 14 MPL-2.0 packages, all allowed.
+- `e2e/accessibility.spec.ts` runs it with the WCAG 2.0 and 2.1 A and AA tags on each tab, with the group editor open, and with R1's dialog open (threshold lowered to 0 s). It fails on any **critical** issue and logs all the others.
+- First run: no critical issues. One **serious** issue, `aria-prohibited-attr` on the Explorer's `.scatter` div (a `div` with no role can't carry `aria-label`). Fixed with `role="img"` in `Scatter.tsx`, which is A's file: the canvas has nothing a screen reader can read, and the Track Viewer's SVG already uses `role="img"`. After the fix, WebKit shows **no violations at all** on the three tabs and in both dialogs.
+
+### axe-core in CI's Chromium and Firefox (A's point 3 on #131)
+From the CI run on `3adce0a`: **no violations of any rating** in Chromium (three tabs, the group editor, R1's dialog) or Firefox (three tabs, the group editor). Firefox's R1-dialog check was skipped: CI's Firefox has no WebGL2. For the same reason, its Explorer tab ran without the plot, so that check there is weaker than in the other two. There are no serious rule ids to pass to R4.
+
+### Checks (on `b8-r5`)
+- typecheck, lint and build: clean.
+- Vitest with the example data: **563 passed**.
+- Playwright, whole suite in WebKit: **52 passed, 9 skipped**; `accessibility.spec.ts` 9 of 9. Chromium and Firefox are checked by CI only.
+
 ## Reviews
 
 ### #123, A's R3 (error paths, sha256 at first read)
@@ -148,6 +175,10 @@ Ran `f2e060f` detached: typecheck and lint clean, 551 unit tests with the data, 
 - **A note:** on a file's first read, concurrent `readFile` callers get the same `ArrayBuffer`. A caller that moved it to a worker would detach it for the others. Nothing does today: I checked every `transfer:`, and the stream moves `readRange` results, which are copies.
 - **With R1:** conflicts in the import blocks of `AverageView.tsx` and `TrackPanel.tsx`. In `average-panel.ts` the conflict is semantic: R1's `runAverage` must take A's `errorMessage`. I take the rebase whichever merges second.
 - **R1's projection doesn't count A's hashing,** 0.4-0.9 s once per open (0.90 s of hashing in my run of A's script, overlapped). To add once both are in: a term for chunks not yet checked, or a line in the dialog.
+
+**Again at `9391b81`** (A's answer to C's review: a bundle converted again while open is "changed", not "damaged"; a folder left by an unfinished conversion is named as one). Ran it detached: typecheck and lint clean, 553 unit tests, `r3-errors.spec.ts` 11 of 11 in WebKit; CI green. **Still approved** (comment on #123), with two notes, neither blocking:
+- a manifest that can't be reread is also taken as "changed" (a lost permission would be too), but the advice is the same;
+- the points table with no manifest could also be a copy that stopped part-way, so I suggested "looks like".
 
 ### #124, A's performance pass (`npm run perf`)
 I ran it once at `b88fe66` (exit 0). **Approved, with one point:** on the same machine every step was 1.5-2.5× faster than A's table:
@@ -163,3 +194,20 @@ The likeliest cause is load: three sessions share 4 cores, and my Experiment 3 t
 - the Slicer on Experiment 3 isn't in my logs (I timed Experiment 1).
 
 The page process grows by about 500 MiB, mostly during the overlay (A's figures). R1's dialog now calls its figure "outline data", and R4 should watch the process's growth on the 4 GB machine.
+
+## Rebased onto `master` after #123 merged (`8c053d1`)
+- `b8-u4`: one conflict, `TrackPanel.tsx`'s imports (`useRef` from U4, `errorMessage` from R3); kept both.
+- `b8-r1`: one conflict, `AverageView.tsx`'s imports; kept both. R1's `runAverage` took R3's `errorMessage` without a conflict (`average-panel.ts`). R3 added no header lines to the files R1 touches, so none were lost.
+- `b8-r5`: no conflicts.
+- On `b8-r5`: typecheck, lint and build clean; Vitest with the data **576 passed**; Playwright in WebKit **63 passed, 9 skipped**.
+- #126, #129 and #131 are each based on `master`, so merging and deleting one branch won't close the next PR (A's warning, after #124 was closed that way).
+
+## R1's projection against A's quiet runs (no recalibration)
+A ran `b8-r1` merged with `a8-perf` on a quiet machine:
+- **Projected:** "about 3.9 s" for all 37,818 shapes.
+- **Measured from "Run it":** 3.70 s first (with about 1.0 s of sha256 hashing, overlapped), 3.42 s second.
+
+The figures in A's review of #129 ("a quarter low": 5.0-5.7 s) came from loaded runs, and A posted the correction there. **The projection stays as it is.** Hashing didn't add to the first run beyond 0.3 s, so the hashing term I'd planned after #123 isn't needed.
+
+Since #124 (`5275a7e`), `npm run perf` answers the dialog with "Run it" and prints the projection beside the measured time, so each weekly run will show any drift.
+

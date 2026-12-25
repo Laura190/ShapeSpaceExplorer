@@ -266,10 +266,16 @@ function Tabs({ onDrawn, onDrawError, onRestored }: { onDrawn: (ms: number) => v
   const active = activeTab.value;
   const enabled = TABS.filter((t) => problems[t] === null);
 
+  // The ARIA tabs pattern: Left and Right move round the enabled tabs, Home and End go to the first and
+  // last (Home and End added for R5, 2026-12-25, B). A tab is shown as soon as it has focus.
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
     const at = enabled.indexOf(active);
-    const next = enabled[(at + (e.key === 'ArrowRight' ? 1 : enabled.length - 1)) % enabled.length];
+    let next: TabId;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') next = enabled[(at + (e.key === 'ArrowRight' ? 1 : enabled.length - 1)) % enabled.length];
+    else if (e.key === 'Home') next = enabled[0];
+    else if (e.key === 'End') next = enabled[enabled.length - 1];
+    else return;
     setTab(next);
     document.getElementById(`tab-${next}`)?.focus();
     e.preventDefault();

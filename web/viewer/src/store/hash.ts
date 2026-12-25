@@ -1,7 +1,7 @@
 /**
  * The URL hash (ticket U1): view settings only, never data (the store design note, §3, and A's review).
  *
- * `#v=1&b=<dataset key>&tab=slicer&xs=5&ys=5&eq=0&colour=group&clamp=<lo>,<hi>&cam=<x>,<y>,<zoom>&ax=<f1>,<f2>&trk=<track id>,<frame>`
+ * `#v=1&b=<dataset key>&tab=slicer&xs=5&ys=5&eq=0&colour=group&pal=okabe-ito&clamp=<lo>,<hi>&cam=<x>,<y>,<zoom>&ax=<f1>,<f2>&trk=<track id>,<frame>`
  *
  * - **Never here:** shape indices, selections, group definitions, feature values, file or folder
  *   names, or the dataset's id or title.
@@ -20,7 +20,9 @@
  * @packageDocumentation
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-23 (ticket U1).
  * Updated 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as A (ticket U5): `clamp`.
+ * Updated 2026-12-25 by Claude (Opus 5.5, claude-opus-5-5), working as B (ticket R5): `pal`, the group palette.
  */
+import type { GroupPaletteName } from '../groups/colours';
 
 /** The hash format's version. */
 export const HASH_VERSION = 1;
@@ -48,6 +50,8 @@ export interface Camera {
 export interface ViewSettings {
   tab: TabId;
   colourBy: ColourBy;
+  /** The group palette (R5), hash `pal`: MATLAB's by default, or Okabe-Ito. Not dataset-bound. */
+  palette: GroupPaletteName;
   /** The percentiles a feature's colours are clamped to (U5): the 1st and 99th by default. */
   featureClamp: [number, number];
   explorer: { camera: Camera | null; axes: [string, string] | null };
@@ -78,6 +82,7 @@ export function defaultSettings(hasGroups: boolean): ViewSettings {
   return {
     tab: 'explorer',
     colourBy: hasGroups ? { kind: 'group' } : { kind: 'stack' },
+    palette: 'matlab',
     featureClamp: [1, 99],
     explorer: { camera: null, axes: null },
     slicer: { xSlices: 5, ySlices: 5, equalAxes: true },
@@ -140,6 +145,8 @@ export function readHash(hash: string, context: HashContext): ReadHash {
     if (known(name)) settings.colourBy = { kind: 'feature', name };
   }
 
+  const pal = params.get('pal');
+  if (pal === 'matlab' || pal === 'okabe-ito') settings.palette = pal;
   const clamp = numbers(params.get('clamp'), 2);
   if (clamp !== null && clamp[0] >= 0 && clamp[0] < clamp[1] && clamp[1] <= 100) settings.featureClamp = [clamp[0], clamp[1]];
 
@@ -174,6 +181,7 @@ export function writeHash(settings: ViewSettings, key: string, defaults: ViewSet
   const colour = settings.colourBy.kind === 'feature' ? `feature:${settings.colourBy.name}` : settings.colourBy.kind;
   const defaultColour = defaults.colourBy.kind === 'feature' ? `feature:${defaults.colourBy.name}` : defaults.colourBy.kind;
   if (colour !== defaultColour) params.set('colour', colour);
+  if (settings.palette !== defaults.palette) params.set('pal', settings.palette);
   const [lo, hi] = settings.featureClamp;
   if (lo !== defaults.featureClamp[0] || hi !== defaults.featureClamp[1]) params.set('clamp', `${lo},${hi}`);
   if (settings.slicer.xSlices !== defaults.slicer.xSlices) params.set('xs', String(settings.slicer.xSlices));
