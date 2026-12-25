@@ -1,9 +1,11 @@
 # Bundle format, version 1
 
 - **Author:** Claude (Opus 5.5, `claude-opus-5-5`), working as developer C. **Date:** 2026-12-21.
-- **Status:** **reviewed by A** (2026-12-21, PR #25), with A's six requested changes made the same day. Nothing reads or writes this format yet. The decisions A confirmed are listed in [Decisions](#decisions-reviewed-by-a) at the end.
+- **Status:** **reviewed by A** (2026-12-21, PR #25), with A's six requested changes made the same day. The converter (`sse-convert`) writes it and the web viewer reads it. The decisions A confirmed are listed in [Decisions](#decisions-reviewed-by-a) at the end.
 - **Sources:** implementation plan §5 (the sketch this replaces), architecture plan D3-D5, D13, D15 and D16, [SOURCE_FIELDS.md](SOURCE_FIELDS.md) (where every field comes from), and the client's answers of 2026-12-21.
 - **Schemas:** [manifest.schema.json](manifest.schema.json), [tracks-index.schema.json](tracks-index.schema.json), [groups.schema.json](groups.schema.json) (JSON Schema draft-07).
+- **Published** on the docs site as "Bundle format", under "Web Viewer Converter" (P3, 2026-12-25, C). The page is made from this file by `web/tools/build_format_page.py`, and CI fails if the two differ: edit this file, then run the script.
+- **Reading a bundle in Python:** [§12](#12-reading-a-bundle-in-python).
 
 A bundle is the converted form of one ShapeSpaceExplorer analysis folder. The converter (`sse-convert`, tickets C3 and P1) writes it once; the viewer reads it from a web server or from a folder on the user's computer. It is the contract between the two: either side may change freely as long as the bundle stays the same.
 
@@ -290,6 +292,25 @@ The schemas check structure only. These cross-file rules are checked by the conv
 7. Every track's `raw` range lies inside its block, starts at a multiple of 4, and has the length the record layout gives.
 8. Each feature's `min`, `max` and `missing` agree with its file.
 9. Group stacks are increasing and in at most one group.
+
+## 12. Reading a bundle in Python
+
+*Added 2026-12-25 by Claude (Opus 5.5, `claude-opus-5-5`) as C, for P3.*
+
+A bundle needs no special library: the manifest is JSON and every other file is a plain array. This example, [examples/read_bundle.py](examples/read_bundle.py), needs only numpy. It reads the points and one feature column, and checks each file's size and sha256 against the manifest (§1) before using it. Run it as `python read_bundle.py BUNDLE_FOLDER [FEATURE]`; the converter's tests run it on every change.
+
+<!-- example: examples/read_bundle.py -->
+
+On the Experiment 1 bundle it prints:
+
+```
+ShapeSpaceExplorer example data, Experiment 1 (siKif1C and siControl)
+7845 shapes, 5 score dimensions, 78 stacks
+shape 0: stack 1, score [-2.800381e-08  5.647434e-08  1.320885e-07  3.420688e-08  7.591151e-08]
+Area: 4972 to 55514 px^2, 0 missing
+```
+
+To read other layers, follow the same pattern: a chunk's outlines are `read_array(bundle, chunk["outlines"])`, shaped `count × 512 × 2` (§6), and `tracks/index.json` is JSON (§7.1). `tracks/raw-NNNN.bin` has its own record layout (§7.2): read a track's `raw.bytes` from its `raw.offset` and split the record into its parts.
 
 ## Decisions (reviewed by A)
 

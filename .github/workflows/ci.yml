@@ -138,8 +138,8 @@ jobs:
       - name: Lint (ruff)
         if: env.CODE == 'true' && runner.os == 'Linux' && matrix.python == ''
         run: |
-          ruff check . ../tools
-          ruff format --check . ../tools
+          ruff check . ../tools ../schema
+          ruff format --check . ../tools ../schema
       - name: Converter tests
         if: env.CODE == 'true'
         run: pytest
@@ -355,6 +355,12 @@ jobs:
           ruby-version: '3.3'
           bundler-cache: true
           working-directory: docs
+      # P3: the "Bundle format" page is made from web/schema/BUNDLE_FORMAT.md, and the schemas and
+      # the Python example are copied beside it. Fail if a copy differs from its source. Added by
+      # Claude (Opus 5.5, claude-opus-5-5), working as C, 2026-12-25.
+      - name: The format page matches BUNDLE_FORMAT.md
+        working-directory: .
+        run: python3 web/tools/build_format_page.py --check
       - name: Build the site
         run: bundle exec jekyll build --destination "$RUNNER_TEMP/site"
         env:
@@ -366,7 +372,9 @@ jobs:
           for page in index.html 404.html about/index.html getting_started/index.html \
             cell_segmentation/index.html shape_manifold_embedding/index.html \
             converter/index.html converter/install/index.html converter/convert/index.html \
-            converter/problems/index.html; do
+            converter/problems/index.html converter/format/index.html \
+            assets/schema/manifest.schema.json assets/schema/tracks-index.schema.json \
+            assets/schema/groups.schema.json assets/schema/read_bundle.py; do
             test -s "$RUNNER_TEMP/site/$page" || { echo "missing: $page"; exit 1; }
           done
       # The viewer guide pages (P3), and the site search's index, which was an empty {} until
