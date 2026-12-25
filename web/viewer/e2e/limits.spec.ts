@@ -16,6 +16,8 @@ async function openFixture(page: Page) {
   await page.addInitScript('window.__SSE_LIMITS__ = { seconds: 0 }');
   await page.goto('/');
   await page.getByLabel('Open bundle folder').setInputFiles(FIXTURE);
+  // No lasso without the scatter plot: CI's Firefox has no WebGL2 (as explorer.spec.ts).
+  test.skip(!(await page.evaluate<boolean>("document.createElement('canvas').getContext('webgl2') !== null")), 'no WebGL2 in this browser here');
   await expect(page.getByRole('status').first()).toContainText(/drawn in \d+ ms/, { timeout: 15_000 });
   return errors;
 }

@@ -133,6 +133,9 @@ The test selects all 37,818 shapes with a lasso, reads the dialog, chooses "Run 
 - `average-panel.test.ts`: asking, Run it, Use a sample (the right fixed-seed members, the label, the overlay over the whole selection), Cancel and Choose again, hiding the tab while asking.
 - `e2e/limits.spec.ts` on the fixture, with the threshold at 0 s (`window.__SSE_LIMITS__`, set by an init script; nothing in the viewer sets it). It covers the dialog's figures and units, focus on "Use a sample", Escape keeping the selection, Choose again, the labelled sample in the panel, the SVG (title, note, file name) and the CSV, and Run it unlabelled.
 
+### CI: `limits.spec.ts` failed in Firefox (a missing skip, not a flaky test)
+Both tests failed on #129 in CI's Firefox, which has no WebGL2: `expect(locator).toContainText(expected) failed`, `Expected pattern: /drawn in \d+ ms/`, received "…This browser could not start WebGL for the scatter plot (TypeError: can't access property "getExtension", t is null)". The lasso specs in `explorer.spec.ts` skip there. `limits.spec.ts` now skips the same way, after the folder is open.
+
 ### Checks (on `b8-r1`)
 - typecheck, lint and build: clean.
 - Vitest with the example data: **557 passed**.
