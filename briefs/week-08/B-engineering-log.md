@@ -72,3 +72,68 @@ Three runs after the change, run alone; the first showing is the slowest of the 
 
 ### Left for the client
 "S confirms the behaviour": the screenshots above are what they will look at. That goes in A's message for their return.
+
+## A's review of #126
+Approved by A (comment on #126); CI green in all three browsers. A's R3 (#123) also changes `TrackPanel.tsx`'s imports: whichever merges second rebases.
+
+## Days 2-3: R1, limits and warnings (branch `b8-r1`, stacked on `b8-u4`)
+
+### What the costs are, after G4
+Reading U2's code first changed what R1 has to warn about:
+- An Explorer average never goes through the outline cache. E5 streams every shape, with at most pool + 2 chunks in flight, so its memory is bounded, however many shapes are selected (G4).
+- The cache holds only the overlay: at most 1,000 outlines, 4.1 MB, against a 50 MB or 64 MiB budget. So on its own, memory never triggers a warning for an average.
+- **The cost that grows is time:** E6's exact medoid is quadratic and runs in one worker (exact up to 40,000 shapes, X0 decision 6). The stream is linear and spread over the pool.
+
+### The projections (`src/explorer/limits.ts`)
+Each constant names its source in the code:
+- **Stream:** `n × 65 µs / pool size`. From E5: 0.82 s for Experiment 3's 37,818 shapes on 3 workers in Chromium (week-5 A log).
+- **Medoid:** `min(n, 40,000)² × 2.2 ns`. From E6: 2.8-3.1 s for all 37,818 shapes in all three engines; I took the slowest (week-3 A log, X0 decision 6).
+- **Memory while it runs:** `min(pool + 2, chunks, n) × the largest chunk's bytes + the medoid's coordinates (16 bytes a shape)`. It's an upper bound: a chunk with few selected shapes is read slot by slot.
+- **Memory kept for drawing:** `min(n, 1,000) × 4 KiB`, the overlay, against the cache's budget.
+
+### When it asks, and what it offers
+- **It asks** when the projected time is over **3 s**, or when the outlines kept for drawing would take more than half the budget (plan 3.5). All of Experiment 3 is projected at 3.9 s, so it asks; 10,000 shapes at about 0.4 s don't. Below the threshold nothing changes from U2.
+- **The dialog** (a modal `<dialog>`) gives:
+  - "Time: about 3.9 s on this device (reference shape 3.1 s, average 0.8 s)";
+  - "Memory: about 22 MB while it runs, then 4.1 MB of outlines kept for drawing, of a 67 MB budget". Every figure has its unit (§8). MB means 10⁶ bytes throughout, so E2's 64 MiB shows as 67 MB;
+  - **Run it**, **Use a sample of N (fixed seed, about T s)**, and **Cancel**.
+
+  Focus moves to "Use a sample". Escape is Cancel. Cancel leaves the panel saying "Not averaged", with a "Choose again…" button. Hiding the tab forgets the question, and showing it asks again.
+- **The sample's size, changed while building:** first I offered the largest sample within the 3 s threshold. For Experiment 3 that was 32,536 of 37,818 shapes, saving under a second for an approximate answer, which isn't worth it. The sample is now sized for about **1 s** (17,052 shapes here): a quick look, while "Run it" stays the exact answer.
+- **A sample** is `sampleIndices` (Mulberry32, seed 1, E5's sampler). The medoid and the average are both over it, and the overlay still shows the selection. It's labelled **"approximate (N of M)"**:
+  - in the panel;
+  - in the SVG's title and as visible text under the shapes, so the PNG (a raster of the SVG) shows it too;
+  - in the file names (`…-17052-of-37818-shapes-approximate-average.svg`);
+  - in the selection CSV's header: `# average: approximate (…): over a fixed-seed sample (Mulberry32, seed 1) of the shapes listed`. `parseSelectionCsv` skips it, as it skips every `#` line.
+- **The outline budget** comes from `navigator.deviceMemory` (`outlineBudgetBytes`, used in `store/engine.ts`): 50 MB at 4 GB or less; otherwise E2's 64 MiB default. Firefox and Safari don't report it, so they get the default.
+
+### A bug found by the e2e test: Escape in the dialog also cleared the selection
+- **What happened:** after Escape, the panel went to "declined" and then "empty".
+- **Why:** regl-scatterplot deselects on an Escape **keyup** on `window` (`deselectOnEscape`). The dialog closes on the keydown, so the keyup reached the plot.
+- **Fix:** `swallowEscapeKeyUp()` stops the next Escape keyup in the capture phase on `window`, which runs before the plot's listener. It gives up after 1 s in case the keyup never comes.
+- The test now checks that the selection is still there after Escape. A real user would have lost their selection, so this is an app fix.
+- **For R5:** the group editor's dialog probably has the same problem. I'll check it there.
+
+### Checked on Experiment 3 (`e2e/r1-exp3.spec.ts`, development only, WebKit, 4 cores, no `deviceMemory`)
+The test selects all 37,818 shapes with a lasso, reads the dialog, chooses "Run it", then selects again and chooses the sample. Each part is timed in the page (from the click to "Averaging" for the medoid; to the result for the total). Two runs:
+
+| | Projected | Measured |
+|---|---|---|
+| All 37,818: medoid | 3.1 s | 2.91 s |
+| All 37,818: total | 3.9 s | 3.59-3.61 s |
+| Sample of 17,052: medoid | 0.63 s | 0.61 s |
+| Sample of 17,052: total | 1.0 s | 1.02-1.06 s |
+
+- My first timings came from Node (from the click until Playwright saw "done"). They gave the sample 1.4 s, and 2.2 s when it ran after the exact run. That included Playwright's polling, and the exact run's 1,000-outline overlay still being drawn. Timed in the page, the projections are within 10%. The formula is unchanged.
+- **Memory:** the outlines kept are 4.1 MB, within both budgets by construction. The cache evicts least-recently-used outlines above its budget (E2's tests), and the overlay is capped at 1,000.
+- **The done-when's device part waits for R4's 4 GB machine** (noted in the plan's R1 row). These constants come from the development machine, so there the dialog's "about" may be further off. R4 should compare the dialog with a timed run, as this test does.
+
+### Tests
+- `limits.test.ts`: the projections reproduce E5's 0.82 s and E6's 3.1 s; the pool spreads the stream; the medoid grows with the square and stops at 40,000; the memory parts; the budget from `deviceMemory` (0.5, 4, 8, missing, not a number); when to ask (time, half the budget, a lowered threshold); the sample's size; units.
+- `average-panel.test.ts`: asking, Run it, Use a sample (the right fixed-seed members, the label, the overlay over the whole selection), Cancel and Choose again, hiding the tab while asking.
+- `e2e/limits.spec.ts` on the fixture, with the threshold at 0 s (`window.__SSE_LIMITS__`, set by an init script; nothing in the viewer sets it). It covers the dialog's figures and units, focus on "Use a sample", Escape keeping the selection, Choose again, the labelled sample in the panel, the SVG (title, note, file name) and the CSV, and Run it unlabelled.
+
+### Checks (on `b8-r1`)
+- typecheck, lint and build: clean.
+- Vitest with the example data: **557 passed**.
+- Playwright, whole suite in WebKit: **42 passed, 8 skipped**.
