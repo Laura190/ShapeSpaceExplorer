@@ -266,9 +266,9 @@ Each line traces to a client decision in architecture §0.
 | 5 | ~~E4,~~ E5, E7 (index sets, groups, FFT fields) (**M2 sign-off**, day 4), lint to oxlint with TypeScript 7 (after E5; closes #56) | ~~U6~~ E7 (slicer strips and squares), **U1** (from A), U6 editor (stretch) | P1 started (versioning, executables) |
 | 6 | ~~U1,~~ U2 | U6 editor (if not done), U3 | P1 |
 | 7 | U2 (client's check), U5, CI for docs-only PRs, R2 started | U3 (finished), U4 started | (light: week-9 hand-over, executables check) |
-| 8 | ~~U5,~~ ~~R2~~ (*R2 finished in week 7, 2026-12-24*) | ~~U3,~~ U4 | (light) |
-| 9 | R3, review | U4, R1 | P1 tested by a non-developer |
-| 10 | Experiment 3 performance pass | R4, R5 | P3 (converter guide) |
+| 8 | ~~U5,~~ ~~R2~~ (*R2 finished in week 7, 2026-12-24*) R3, Experiment 3 performance pass, §8 dry run, P3 viewer pages | ~~U3,~~ U4 (checks without the client), R1, R5 | P3 format spec, P5 licence texts, C4 (Experiment 3 with the executable) |
+| 9 | ~~R3,~~ review, the client's checks (U2, U4) | U4 (client's check), ~~R1~~ | P1 tested by a non-developer (*when the client is back*) |
+| 10 | ~~Experiment 3 performance pass~~ | R4, ~~R5~~ | P3 (converter guide) |
 | 11 | P3, P4 | P4 | P3, P4 |
 | 12 | P4, P5, P6 (contingency) | P4 (contingency) | P4 |
 
@@ -277,6 +277,8 @@ Each line traces to a client decision in architecture §0.
 *Changed 2026-12-23 by Claude (Opus 5.5, `claude-opus-5-5`) as technical lead:* A's week 5 also takes the move from ESLint + typescript-eslint to oxlint + `oxlint-tsgolint`, with TypeScript 7. The project owner decided it on 2026-12-23 (week 3), but the record stayed on an unmerged branch (`a-week3-docs`), so no brief carried it. It's done after E5, so that B isn't waiting, and Dependabot's #56 then closes. Reasons and the trial: `briefs/week-05/A-engineering-log.md`.
 
 *Changed 2026-12-24 by Claude (Opus 5.5, `claude-opus-5-5`) as technical lead (week-6 review):* week 6 merged U2 and U3's working view, so both A and B are about half a week ahead. In week 7 A closes U2 with the client's check, builds U5 and starts R2; B finishes U3 and starts U4. Week 8 is left with R2 for A and U4 for B. Briefs: `briefs/week-07/`.
+
+*Changed 2026-12-25 by Claude (Opus 5.5, `claude-opus-5-5`) as technical lead (week-7 review), with the project owner:* the client is away for week 8, and every client check is queued (U2's three selections, U4's behaviour, P1's Windows run, later P3's review and P4). So week 8 takes the work that needs no client from weeks 9 and 10: A does R3, the Experiment 3 performance pass, a dry run of §8 and the viewer guide pages; B does U4's own checks, R1 and R5; C does the published format spec, P5's licence texts and C4's Experiment 3 timing. A writes one message for the client's return (`briefs/week-08/client-return.md`). Weeks 9-11 keep the client's checks, R4 (which needs the client's Mac and laptop) and UAT. P1's Windows run moves to the first week the client is back. Briefs: `briefs/week-08/`.
 
 ### 9.2 External dependencies (blocking questions)
 
@@ -309,6 +311,7 @@ Each line traces to a client decision in architecture §0.
 | Safari-specific bugs (WebGL, workers, memory limits) found late | Medium | Rework late in M4 | WebKit runs in CI from F3; the client's Mac for manual checks in R4 (not available earlier: Q10) |
 | Every user must run the converter before they can see anything (no hosted datasets in Release 1) | High | Fewer people try the viewer | P1's packaged converter is one command, tested by a non-developer; the user guide puts converting first; hosted example datasets in Phase 2b |
 | Scope creep into Phase 2 views | Medium | Release 1 slips | Phase 2 requests go to a backlog; X0 and M2 reviews re-check scope |
+| The client's time: every remaining "done when" that names S (U2, U4, P1, P3, P4, R4's Mac) waits on one person, who is away in week 8 (*added 2026-12-25, week-7 review*) | High | Tickets can't close; P1, P4 and the release slip with the client's return | Week 8 pulls forward all work that needs no client; one ordered request for the client's return (`briefs/week-08/client-return.md`); U2's check made as strong as it can be without them (the golden sets through `validate --selection`); weeks 9-12 keep contingency |
 
 ## 10. Follow-through
 
