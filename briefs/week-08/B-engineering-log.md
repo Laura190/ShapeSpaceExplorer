@@ -211,3 +211,49 @@ The figures in A's review of #129 ("a quarter low": 5.0-5.7 s) came from loaded 
 
 Since #124 (`5275a7e`), `npm run perf` answers the dialog with "Run it" and prints the projection beside the measured time, so each weekly run will show any drift.
 
+
+## End of week 8 (records PR, `b8-records`)
+
+### The brief's list
+- [x] **U4:**
+  - Experiment 3 checked by hand, with screenshots in `b-u4-exp3/`;
+  - the shape-space panel timed and its background moved to a canvas (frame step from 300 ms to 67-83 ms);
+  - an e2e test for "Open its track".
+
+  Merged in #126 (`99f84f8`).
+- [x] **R1:**
+  - the dialog states seconds and MB, and offers "Run it", a fixed-seed sample or "Cancel";
+  - a sample is labelled "approximate (N of M)" in the panel, the figure, the CSV and the file name;
+  - the outline budget comes from `deviceMemory`;
+  - the plan's R1 row says the 4 GB device check waits for R4.
+
+  Merged in #129 (`c4c34a1`). A's quiet runs confirmed the projection (above).
+- [x] **R5:**
+  - the keyboard: tabs, sliders, number boxes and both dialogs;
+  - the Okabe-Ito palette option;
+  - axe-core: no critical issues, and none of any rating in all three browsers.
+
+  Merged in #131 (`3c03e5d`).
+- [x] **Reviews:** A's R3 (#123, twice: at `f2e060f` and again at `9391b81`), and A's performance script (#124), compared with my timings.
+- [x] **This log,** and this records PR.
+- The client's 3 × 7 export didn't arrive, so `layout.test.ts` is unchanged.
+
+### Tests that failed and then passed
+- "Open its track" (`e2e/tracks.spec.ts`) failed 1 in 20 under load. It's fixed, with 90 of 90 runs passing after the fix; the output is in the U4 section.
+- `limits.spec.ts` failed in CI's Firefox on #129. That wasn't flaky: the test was missing a skip for browsers without WebGL2. It's fixed (`a5e7f99`); the output is in the R1 section.
+
+### Left for week 9
+- **U4:** the client's check of Experiment 3 (plan: "S confirms the behaviour"), from the screenshots in `b-u4-exp3/`.
+- **R1:**
+  - the 4 GB device check, with R4's machine;
+  - the overlay's page-process growth (300-500 MiB, A's log) isn't in the dialog's figures, which count only outline data. It's A's to look at, under the overlay read path.
+- **For the UAT list:** a "Run without asking for the rest of this visit" checkbox, if the client finds the cost dialog tiring (A's review of #129).
+- **R5, in the viewer guide (A is adding these with the rectangle brush, #130):**
+  - the plot has no keyboard way to select; the Slicer's squares and "Open its track" are the keyboard route;
+  - Okabe-Ito's yellow is pale on white.
+- **CI's Firefox has no WebGL2,** so the Explorer's plot, lasso and R1 dialog are tested only in Chromium and WebKit there.
+- **The 3 × 7 export,** when the client sends it: its CSVs go into `layout.test.ts`.
+- **For the owner:** when I pushed, GitHub reported 8 Dependabot alerts on `master` (1 high, 6 moderate, 1 low). I haven't looked at them; they're outside this brief.
+
+### A note on the sandbox
+`git branch --set-upstream-to` failed this week on `.git/config.lock`. That file is the sandbox's placeholder (`/dev/null` as seen from a sandboxed command), not a stale lock, so there's nothing to clean up. Pushing by branch name, outside the sandbox, works.
