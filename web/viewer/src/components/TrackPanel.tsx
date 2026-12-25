@@ -10,16 +10,19 @@
  *   URL hash (`trk`).
  * - **Panels** (`tracks/drawing.ts`): the shape space with the track's path and the current frame
  *   (SVG, like the Slicer: drawing the path over the Explorer's WebGL scatter would need more new
- *   code); and the raw contours with the centre-of-mass path. Both with equal axes, y up.
+ *   code), over every shape drawn once on a canvas; and the raw contours with the centre-of-mass path.
+ *   Both with equal axes, y up.
  * - The index is read when the tab is first shown; a track's block when the track is chosen.
  *
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-24 (ticket U4).
+ * Updated by Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-25: the shape space's background
+ * on a canvas (a frame step repainted 37,818 SVG dots, about 300 ms in WebKit).
  */
 import { memo } from 'preact/compat';
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { errorMessage } from '../data/errors';
 import { ready, settings } from '../store/store';
-import { bounds, dotsPath, linePath, scaleToBox, trackPositions, TRACK_COLOURS, viewBox } from '../tracks/drawing';
+import { bounds, dotsPath, drawDots, linePath, meet, scaleToBox, trackPositions, TRACK_COLOURS, viewBox, viewBoxNumbers, type Box } from '../tracks/drawing';
 import { FramePlayer, frameLabel } from '../tracks/frames';
 import { frameContour, trackLabel, type TrackBlocks, type TrackData, type TrackRecord } from '../tracks/reader';
 import { ensureTrackIndex, openTrack, trackIndex } from '../tracks/store';
@@ -156,9 +159,35 @@ function TrackView({ records, blocks, active }: { records: TrackRecord[]; blocks
   );
 }
 
-/** Every shape in grey: one path, drawn once per bundle (in the scaled box). */
-const AllPoints = memo(function AllPoints({ xy }: { xy: Float64Array }) {
-  return <path class="track-all" d={dotsPath(xy)} stroke={TRACK_COLOURS.others} stroke-width={3} stroke-linecap="round" vector-effect="non-scaling-stroke" fill="none" />;
+/**
+ * Every shape in grey, on a canvas under the SVG, with the SVG's mapping (`meet`). Drawn once per bundle
+ * and again only when the panel's size changes, so a frame step repaints the SVG's few paths only.
+ */
+const AllPoints = memo(function AllPoints({ xy, view }: { xy: Float64Array; view: Box }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    if (canvas === null) return;
+    const vb = viewBoxNumbers(view);
+    const draw = (): void => {
+      const width = canvas.clientWidth;
+      const height = canvas.clientHeight;
+      const ratio = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, Math.round(width * ratio));
+      canvas.height = Math.max(1, Math.round(height * ratio));
+      const ctx = canvas.getContext('2d');
+      if (ctx === null || width === 0 || height === 0) return;
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+      // Radius 1.5 px: the SVG's dots were round caps on a 3 px stroke.
+      canvas.dataset.dots = String(drawDots(ctx, xy, meet(vb, width, height), 1.5, TRACK_COLOURS.others));
+    };
+    draw();
+    const observer = new ResizeObserver(draw);
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, [xy, view]);
+  return <canvas ref={ref} class="track-layer" data-testid="track-all" aria-hidden="true" />;
 });
 
 function ShapeSpace({ record, frame, score, dims }: { record: TrackRecord; frame: number; score: Float64Array; dims: number }) {
@@ -176,12 +205,14 @@ function ShapeSpace({ record, frame, score, dims }: { record: TrackRecord; frame
   if (scaled === null || path === null) return null;
   const at = path.subarray(2 * frame, 2 * frame + 2);
   return (
-    <svg class="track-svg" data-testid="track-shape-space" viewBox={viewBox(scaled.view)} preserveAspectRatio="xMidYMid meet" role="img" aria-label={`Shape space with track entry ${record.id + 1}, frame ${frame + 1}`}>
-      <AllPoints xy={scaled.xy} />
-      <path data-testid="track-path" d={linePath(path)} stroke={TRACK_COLOURS.path} stroke-width={1.5} fill="none" vector-effect="non-scaling-stroke" />
-      <path d={dotsPath(path)} stroke={TRACK_COLOURS.path} stroke-width={7} stroke-linecap="round" vector-effect="non-scaling-stroke" />
-      <Current x={at[0]} y={at[1]} />
-    </svg>
+    <div class="track-space">
+      <AllPoints xy={scaled.xy} view={scaled.view} />
+      <svg class="track-layer" data-testid="track-shape-space" viewBox={viewBox(scaled.view)} preserveAspectRatio="xMidYMid meet" role="img" aria-label={`Shape space with track entry ${record.id + 1}, frame ${frame + 1}`}>
+        <path data-testid="track-path" d={linePath(path)} stroke={TRACK_COLOURS.path} stroke-width={1.5} fill="none" vector-effect="non-scaling-stroke" />
+        <path d={dotsPath(path)} stroke={TRACK_COLOURS.path} stroke-width={7} stroke-linecap="round" vector-effect="non-scaling-stroke" />
+        <Current x={at[0]} y={at[1]} />
+      </svg>
+    </div>
   );
 }
 
