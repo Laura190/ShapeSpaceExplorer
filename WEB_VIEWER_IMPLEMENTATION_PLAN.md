@@ -207,7 +207,7 @@ Estimates are in developer-days (d) and do not include contingency. "Done when" 
 | Engine unit tests | Vitest | Every PR | FFT against numpy vectors, BAM, reference rules, bin edges, LRU, sampling seed |
 | End-to-end | Playwright on the fixture bundle (Chromium, Firefox and WebKit in CI; Edge is Chromium, real Safari is checked manually in R4) | Every PR | Load, lasso, average, slicer, track viewer, local-folder fallback, error paths |
 | Golden validation | E7 harness against `golden_exp1.json` | On demand and before each milestone sign-off (data is not in CI) | Numerical agreement with MATLAB |
-| Scale and performance | Scripted Experiment 3 run, recording load time, frame rate and average time | Weekly from M3 | Regressions; feeds R4 |
+| Scale and performance | Scripted Experiment 3 run, recording load time, frame rate and average time. *Scripted 2026-12-25 (A, week 8):* `cd web/viewer && npm run perf -- --bundle "$SSE_EXAMPLE_DATA/bundles/exp3"` (`scripts/perf.mjs`) drives the built app in Playwright's WebKit and times, in the page, the open, the frame rate idle and while panning, the all-shape average (twice) and its overlay, choosing a feature (first time and again), the Slicer's strips at 5 × 5 and the Track Viewer's first showing; it samples the page process's memory and the outline cache against its budget, prints a table and writes JSON. Each week's review reruns it and compares with the first results, `briefs/week-08/exp3-performance.md` | Weekly from M3 (development machine; needs the data) | Regressions; feeds R4 and R1; §8's memory line |
 
 ### 7.2 Fidelity tolerance
 
@@ -247,7 +247,7 @@ Each line traces to a client decision in architecture §0.
 - [ ] Space Slicer with configurable slices, per-slice averages, square histograms and group colouring; matches MATLAB on Experiment 1.
 - [ ] Cell Track Viewer with a time slider, shape-space path and raw contours; Experiment 3 stack labels 1-114 shown as in the files.
 - [ ] Colouring by any scalar shape feature.
-- [ ] Outline memory never exceeds the configured budget (heap profile on Experiment 3) (R2); every warning names its unit (R3).
+- [ ] Outline memory never exceeds the configured budget (heap profile on Experiment 3) (R2); every warning names its unit (R3). *Measured 2026-12-25 (A, week 8, `npm run perf`, WebKit): the outline cache peaks at 3.9 MiB of its 64 MiB budget; the page process grows from about 440 MiB to 915-973 MiB during two all-shape averages and overlays, without growing from the first to the second (`briefs/week-08/exp3-performance.md`).*
 - [ ] No request carries bundle data off the machine (DevTools network log reviewed) (R4).
 - [ ] Golden validation passes (7.2).
 - [ ] Works in current desktop Chrome, Edge, Firefox and Safari, and on the documented minimum spec.
