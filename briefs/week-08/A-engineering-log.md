@@ -117,20 +117,43 @@
 
   The "before sending" lines name the files to attach.
 
+### Day 5, the brush (#130, reviewer B): the project owner asked for it
+- The project owner answered the dry run's question directly: **add a rectangular brush tool.**
+- **The dry run's estimate was wrong.** It said regl-scatterplot has no rectangle mode. Version 1.16.0 does (`lassoType: 'rectangle'`); only its `types.d.ts` leaves the option out. So the brush is a few lines in `Scatter.tsx`, not half a day: the points inside are found by the library's own lasso code.
+- On the toolbar: **Select (shift-drag): Lasso / Rectangle.** Rectangle selections have origin `'brush'`, which the store had since U1 and nothing set. The choice goes in the hash as `sel=rect`. The lasso is the default.
+- Test: on the fixture, a rectangle selects 2-131 shapes, and **no unselected shape lies inside the selected shapes' bounding box** (from the fixture's own scores). WebKit: 3/3. Vitest: 541.
+- Still to do once #125 and #130 have both merged: the viewer guide's Explorer section names the rectangle.
+
+### Day 5, C's review of #123 and C's #128
+- **C's comment on #123 found two states the converter really leaves.** Both are fixed on `a8-r3-errors` (9391b81), each with tests:
+  1. *Converting again while the bundle is open* made a good, newer file look "damaged". A mismatch now reads `manifest.json` again: if it lists another hash, or can't be read, the message is "has changed … open the bundle folder again".
+  2. *A killed run's `<out>.tmp`* (marker, no manifest) is named "a conversion that did not finish … run sse-convert again". **WebKit's folder input leaves out the hidden marker**, which the e2e test showed, so the points table without a manifest counts as well.
+- #124 and this PR are rebased onto it (`git rebase --onto`, then a force-push with lease, to my own branches only).
+- **#128 reviewed: approved** (as a comment: every session shares one GitHub account, so `gh pr review --approve` refuses). The decision note is clear, the script follows the build, and its tests guard the kept texts. Four points for P5, none blocking:
+  - a `--release` flag that fails while the Microsoft note still says "TO BE CHECKED";
+  - a few lines on replacing libquadmath;
+  - **the viewer's MIT notices, which I've taken for week 9**;
+  - deleting the drafts once the workflow writes the file.
+- **The PyInstaller decision reached me as already made.** #128's last commit and PR comment record "yes to the executables, under GPL v3 terms (project owner, 2026-12-25)". I didn't hear it from the project owner myself, so my report asks them to confirm.
+
 ### Git in the sandbox, again
 - `git switch -c a8-viewer-guide origin/master` half-failed: the switch tried to write the new branch's upstream to `.git/config`, which the sandbox's read-only `config.lock` placeholder blocks. The working tree and index moved to `master`, but HEAD stayed on `a8-perf`. Nothing was lost: `a8-perf` was committed and pushed. `git symbolic-ref HEAD refs/heads/a8-viewer-guide` finished the switch. **From now on:** `git switch --no-track -c <branch> <start>`, which writes no config, and push by name (`git push origin <branch>`).
 
 ### End of week 8
 | Brief item | State | Where |
 |---|---|---|
-| R3: every error path with a Playwright test on the fixture; the sha256 decision in the plan | **PR open, CI rerunning** after the Firefox fix; reviewer B | #123 |
+| R3: every error path with a Playwright test on the fixture; the sha256 decision in the plan | **PR open**; C's two converter-made states added; reviewer B | #123 |
 | `npm run perf` and `exp3-performance.md`, with the heap profile against the budget; §7.1 updated | **PR open**, stacked on #123; reviewer B | #124 |
-| `acceptance-dry-run.md`, all ten lines | **Done** | this records PR |
+| `acceptance-dry-run.md`, all ten lines | **Done**. Its one gap, the brush, is now built | this records PR; brush #130 |
 | Viewer guide pages, reviewed by C | **PR open**; reviewer C | #125 |
 | `client-return.md`, ready to send | **Done** | this records PR |
 | Reviews: C's format-spec page | **Approved** with four points | #122 |
 | Reviews: B's U4 (Experiment 3 checked, the shape space on a canvas, "Open its track" e2e test) | **Approved**. Noted a likely import conflict with #123 in `TrackPanel.tsx`; whoever merges second resolves it | #126 |
-| Reviews: B's R1 and R5, C's licence texts with the PyInstaller decision | **Not yet: no PR was open** for them when this was written | |
+| Reviews: C's licence texts with the PyInstaller decision | **Approved** with four points for P5; the decision is recorded as yes (to confirm with the project owner) | #128 |
+| Reviews: B's R1 and R5 | **Not yet: no PR was open** for them when this was written | |
+| Not in the brief: a rectangle brush (the project owner asked) | **PR open**; reviewer B | #130 |
 | Log and one records PR | This PR, stacked on #124 | |
+
+**A's list for week 9:** `--url` for `npm run perf`; the viewer's third-party notices (C's find on #128); the rectangle in the viewer guide; B's R1 and R5 reviews when they open; the plan's P3 and P6 notes once #122 merges.
 
 Flaky tests this week: none seen. The Firefox failure on #123 failed on every retry: a real difference between browsers, not flakiness.

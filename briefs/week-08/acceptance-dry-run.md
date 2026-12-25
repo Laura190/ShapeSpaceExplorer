@@ -8,7 +8,7 @@
 | # | Line (short) | Proof exists | Showable today without the client | Missing (owner) |
 |---|---|---|---|---|
 | 1 | Experiment 3 opens from a local folder, from the app on Pages; points load whole | Mostly | **Yes**, but on the local build | A run against the Pages URL itself (A) |
-| 2 | Lasso **and brush**, exact average, warning when slow | Partly | Lasso and exact average: **yes** | **No brush tool** (A, to decide); the warning is R1 (B) |
+| 2 | Lasso **and brush**, exact average, warning when slow | Partly | Lasso and exact average: **yes** | ~~No brush tool~~ *Brush built the same day, #130 (the project owner asked for it)*; the warning is R1 (B) |
 | 3 | Space Slicer matches MATLAB on Experiment 1 | Yes | **Yes** | The optional 3 × 7 export (client) |
 | 4 | Track Viewer; Experiment 3 stack labels 1-114 as in the files | Mostly | **Yes** | Experiment 3 label check (B, this week); behaviour against `CellTrackViewer.m` (client) |
 | 5 | Colouring by any scalar feature | Yes | **Yes** | The client's first look (U5) is wanted but not required by this line |
@@ -40,6 +40,7 @@
 - **Today:** the lasso and the exact average, yes.
 - **Missing:**
   - **Brush: there is no brush tool.** The store has a `'brush'` selection origin, but nothing sets it; the only way to select on the plot is the shift-drag lasso. MATLAB's Interactive Shape Slicer uses MATLAB's brushing tool. **A** decides with the project owner, in week 9:
+    *Updated 2026-12-25 by Claude (Opus 5.5, `claude-opus-5-5`) as A: the project owner chose the rectangle brush. It's in #130, and it took a few lines, not half a day: regl-scatterplot 1.16 **does** have a rectangle mode (`lassoType: 'rectangle'`). Only its type definitions leave it out, which is how I missed it below.*
     - either a rectangle brush on the scatter (about half a day; regl-scatterplot has no rectangle mode, so it would be a drawn rectangle turned into a selection);
     - or the line reads "lasso selection", if the client confirms they only ever brushed freehand regions. This question is not in `client-return.md`, which keeps to its five items; the project owner can ask it in passing.
   - **The warning when the projected time is long:** R1 (B), this week and next.
@@ -112,4 +113,4 @@
   - lines 9 and 10;
   - the DevTools log of line 7;
   - a look at each view against MATLAB (lines 2-5).
-- **Open before UAT:** brush or no brush (line 2, A); R1's warnings (lines 2 and 6, B); R4's matrix (line 9, B).
+- **Open before UAT:** ~~brush or no brush (line 2, A)~~ (brush built, #130); R1's warnings (lines 2 and 6, B); R4's matrix (line 9, B).
