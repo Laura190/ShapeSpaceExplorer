@@ -117,11 +117,15 @@ def test_another_python_needs_its_text_fetched(tmp_path, capsys):
 
 def test_every_kept_text_is_used_and_documented():
     """licences/ holds exactly the texts the sections name, and its README lists each."""
+    # One Python text per version the executables carry (Linux 3.12.16; Windows and macOS 3.12.10).
+    pythons = sorted(p.name.split("-")[1] for p in gl.KEPT.glob("python-*-license.rst"))
+    assert pythons == ["3.12.10", "3.12.16"]
     named = {
-        source.name.format(python=PYTHON)
+        source.name.format(python=version)
         for section in gl.SECTIONS
         for source in section.sources
         if isinstance(source, gl.Kept)
+        for version in pythons
     }
     kept = {p.name for p in gl.KEPT.iterdir() if p.is_file() and not p.name.startswith(".")}
     kept -= {"README.md"}
