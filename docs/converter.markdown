@@ -45,6 +45,12 @@ folder into a **bundle**: a folder of files that the viewer opens.
    [When something goes wrong]({{ site.baseurl }}/converter/problems/), which also says what to
    send when you report a problem.
 
+## For developers
+
+The [Bundle format]({{ site.baseurl }}/converter/format/) page describes what the converter
+writes, for anyone writing their own converter or reading a bundle in their own code. It has the
+JSON schemas to download and a short Python example.
+
 ---
 
 *Written by Claude (Opus 5.5, `claude-opus-5-5`), working as developer C, 2026-12-24: first
@@ -52,3 +58,6 @@ draft of the converter pages (plan ticket P3).*
 
 *Revised 2026-12-24 by Claude (Opus 5.5, `claude-opus-5-5`) as C, after A's review of the
 guide on master: OneDrive and iCloud upload a bundle written to a synced folder.*
+
+*Updated 2026-12-25 by Claude (Opus 5.5, `claude-opus-5-5`) as C: the "For developers" section,
+linking to the bundle format page (P3).*
