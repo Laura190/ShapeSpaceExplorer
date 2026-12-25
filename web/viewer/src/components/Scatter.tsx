@@ -35,11 +35,14 @@
  * after the plot is destroyed is ignored (it threw now and then when a second folder replaced the first).
  * Updated 2026-12-25 by Claude (Opus 5.5, claude-opus-5-5), working as B (ticket R5): `role="img"`, so its
  * label is allowed (axe-core's aria-prohibited-attr: a plain `div` can't be labelled).
+ * Updated 2026-12-25 by Claude (Opus 5.5, claude-opus-5-5), working as A (week 8, §8 line 2): `selectTool`
+ * makes the shift-drag draw a rectangle (MATLAB's data brush) instead of a lasso, with regl-scatterplot's
+ * own `lassoType: 'rectangle'`, so the points inside are found the same way as for a lasso.
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import createScatterplot from 'regl-scatterplot';
 import { normalisePositions, stackColours, type Points } from '../data/bundle';
-import type { Camera } from '../store/hash';
+import type { Camera, SelectTool } from '../store/hash';
 import { VIEWER_DRAWING, type DrawingSettings } from './drawing';
 
 interface Props {
@@ -54,8 +57,10 @@ interface Props {
   drawing?: DrawingSettings;
   /** The selected shapes, to show; shown again whenever a different array is given. */
   selected?: Uint32Array;
-  /** Called when the user selects points (a lasso, a click), and with `[]` when they deselect. */
+  /** Called when the user selects points (a lasso, a rectangle, a click), and with `[]` when they deselect. */
   onSelect?: (indices: number[]) => void;
+  /** What a shift-drag draws: a freehand lasso (the default) or a rectangle. Changing it keeps the plot. */
+  selectTool?: SelectTool;
   /** Each point's category and the colours by category; by stack when not given. */
   colouring?: Colouring;
   /** What the points are coloured by, for the plot's label ("stack" when not given). */
@@ -106,6 +111,7 @@ export function Scatter({
   drawing = VIEWER_DRAWING,
   selected,
   onSelect,
+  selectTool = 'lasso',
   colouring,
   colourLabel = 'stack',
   camera = null,
@@ -119,6 +125,8 @@ export function Scatter({
   // The latest callbacks, so the plot's subscriptions don't need re-making.
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
+  const selectToolRef = useRef(selectTool);
+  selectToolRef.current = selectTool;
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
   const colouringRef = useRef(colouring);
@@ -223,6 +231,7 @@ export function Scatter({
         backgroundColor: '#ffffff',
         colorBy: 'valueA',
         pointColor: colours,
+        ...lassoOption(selectToolRef.current),
         ...(camera !== null ? { cameraTarget: [camera.x, camera.y] as [number, number], cameraDistance: 1 / camera.zoom } : {}),
       });
       shownCameraRef.current = cameraRef.current;
@@ -305,6 +314,11 @@ export function Scatter({
     if (p !== null && colouring !== drawnColouringRef.current) recolour(p);
   }, [colouring]);
 
+  // Another selection tool: the next shift-drag draws its shape.
+  useEffect(() => {
+    void plotRef.current?.set({ ...lassoOption(selectTool) });
+  }, [selectTool]);
+
   // A camera from outside (a hand-edited hash): move to it.
   useEffect(() => {
     const p = plotRef.current;
@@ -325,6 +339,13 @@ export function Scatter({
     </div>
   );
 }
+
+/**
+ * regl-scatterplot's option for a selection tool's shape. Version 1.16.0 reads `lassoType` (`'freeform'`,
+ * `'rectangle'` or `'brush'`) in `createScatterplot` and `set`, but its `types.d.ts` doesn't list it, hence
+ * the untyped object.
+ */
+const lassoOption = (tool: SelectTool): object => ({ lassoType: tool === 'rectangle' ? 'rectangle' : 'freeform' });
 
 /** Shows a selection on the plot without firing its select event. */
 function showSelection(plot: Scatterplot, selected: Uint32Array | undefined): void {

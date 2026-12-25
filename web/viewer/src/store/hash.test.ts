@@ -5,6 +5,7 @@
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-23 (ticket U1).
  * Updated 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as A (ticket U5): the clamp.
  * Updated 2026-12-25 by Claude (Opus 5.5, claude-opus-5-5), working as B (ticket R5): the palette.
+ * Updated 2026-12-25 by Claude (Opus 5.5, claude-opus-5-5), working as A (week 8): the selection tool.
  */
 import { describe, expect, it } from 'vitest';
 import { defaultSettings, OTHER_DATASET_NOTE, readHash, writeHash, type HashContext, type ViewSettings } from './hash';
@@ -16,7 +17,7 @@ const changed = (): ViewSettings => ({
   colourBy: { kind: 'feature', name: 'Solidity' },
   palette: 'okabe-ito',
   featureClamp: [2.5, 97.5],
-  explorer: { camera: { x: 0.0012345678, y: -3.14159, zoom: 2.71828 }, axes: ['Area', 'Dist_ratio'] },
+  explorer: { camera: { x: 0.0012345678, y: -3.14159, zoom: 2.71828 }, axes: ['Area', 'Dist_ratio'], tool: 'rectangle' },
   slicer: { xSlices: 7, ySlices: 3, equalAxes: false },
   tracks: { track: 49, frame: 31 },
 });
@@ -30,9 +31,9 @@ describe('writeHash and readHash', () => {
 
   it('round-trips every setting, the camera centre to 3 + ⌈log10 zoom⌉ decimals and the zoom to 3 figures', () => {
     const hash = writeHash(changed(), 'ab12cd34', defaults);
-    expect(hash).toBe('#v=1&b=ab12cd34&tab=slicer&colour=feature:Solidity&pal=okabe-ito&clamp=2.5,97.5&xs=7&ys=3&eq=0&cam=0.0012,-3.1416,2.72&ax=Area,Dist_ratio&trk=49,31');
+    expect(hash).toBe('#v=1&b=ab12cd34&tab=slicer&colour=feature:Solidity&pal=okabe-ito&clamp=2.5,97.5&xs=7&ys=3&eq=0&cam=0.0012,-3.1416,2.72&ax=Area,Dist_ratio&sel=rect&trk=49,31');
     const back = readHash(hash, context).settings;
-    expect(back).toEqual({ ...changed(), explorer: { camera: { x: 0.0012, y: -3.1416, zoom: 2.72 }, axes: ['Area', 'Dist_ratio'] } });
+    expect(back).toEqual({ ...changed(), explorer: { camera: { x: 0.0012, y: -3.1416, zoom: 2.72 }, axes: ['Area', 'Dist_ratio'], tool: 'rectangle' } });
   });
 
   it('brings a camera centre back within 1/2,000 of the view, however far zoomed in (A\'s review of #81)', () => {
@@ -42,7 +43,7 @@ describe('writeHash and readHash', () => {
         [-0.00001234, 0.5],
       ]) {
         const camera = { x, y, zoom };
-        const hash = writeHash({ ...defaults, explorer: { camera, axes: null } }, 'ab12cd34', defaults);
+        const hash = writeHash({ ...defaults, explorer: { camera, axes: null, tool: 'lasso' } }, 'ab12cd34', defaults);
         const back = readHash(hash, context).settings.explorer.camera!;
         const view = 2 / back.zoom; // the normalised box is 2 wide
         expect(Math.abs(back.x - x), `${hash}`).toBeLessThanOrEqual(view / 2000);
@@ -51,7 +52,7 @@ describe('writeHash and readHash', () => {
       }
     }
     // No "-0" in the hash.
-    expect(writeHash({ ...defaults, explorer: { camera: { x: -0.00001, y: 0, zoom: 1 }, axes: null } }, 'ab12cd34', defaults)).toContain('cam=0,0,1');
+    expect(writeHash({ ...defaults, explorer: { camera: { x: -0.00001, y: 0, zoom: 1 }, axes: null, tool: 'lasso' } }, 'ab12cd34', defaults)).toContain('cam=0,0,1');
   });
 
   it('ignores a hash for another dataset, with a note', () => {
@@ -73,7 +74,7 @@ describe('writeHash and readHash', () => {
   });
 
   it('falls back one setting at a time for bad values, and ignores unknown keys', () => {
-    const read = readHash('#v=1&b=ab12cd34&tab=nonsense&xs=0&ys=51&eq=no&colour=purple&cam=1,2&trk=1,-2&zz=9', context).settings;
+    const read = readHash('#v=1&b=ab12cd34&tab=nonsense&xs=0&ys=51&eq=no&colour=purple&cam=1,2&trk=1,-2&sel=round&zz=9', context).settings;
     expect(read).toEqual(defaults);
     const partly = readHash('#tab=tracks&xs=abc&ys=4', context).settings;
     expect([partly.tab, partly.slicer.xSlices, partly.slicer.ySlices]).toEqual(['tracks', 5, 4]);
@@ -86,6 +87,15 @@ describe('writeHash and readHash', () => {
     expect(readHash('#eq=1', context).settings.slicer.equalAxes).toBe(true);
     const off = { ...defaults, slicer: { ...defaults.slicer, equalAxes: false } };
     expect(writeHash(off, 'ab12cd34', defaults)).toBe('#v=1&b=ab12cd34&tab=explorer&eq=0');
+  });
+
+  it('keeps the selection tool (the lasso by default, sel=rect for the rectangle), with or without a dataset key', () => {
+    expect(defaults.explorer.tool).toBe('lasso');
+    expect(readHash('#sel=rect', context).settings.explorer.tool).toBe('rectangle');
+    expect(readHash('#sel=lasso', context).settings.explorer.tool).toBe('lasso');
+    expect(readHash('#sel=circle', context).settings.explorer.tool).toBe('lasso');
+    const rect = { ...defaults, explorer: { ...defaults.explorer, tool: 'rectangle' as const } };
+    expect(writeHash(rect, 'ab12cd34', defaults)).toBe('#v=1&b=ab12cd34&tab=explorer&sel=rect');
   });
 
   it('reads the clamp only as two percentiles with 0 ≤ low < high ≤ 100 (U5)', () => {

@@ -2,6 +2,8 @@
 // then the average and its reference appear; the selection CSV round-trips; the camera is kept in the
 // URL hash and restored from it.
 // Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-24 (ticket U2).
+// Updated 2026-12-25 by Claude (Opus 5.5, claude-opus-5-5), working as A (week 8, §8 line 2): the
+// rectangle (brush) selects exactly the shapes inside a rectangle, and the tool is kept in the hash.
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
@@ -38,6 +40,28 @@ async function lasso(page: Page, box: { x: number; y: number; width: number; hei
   }
   await page.mouse.up();
   await page.keyboard.up('Shift');
+}
+
+/** Shift-drags a rectangle from one point to another, paced like the lasso. */
+async function rectangle(page: Page, from: [number, number], to: [number, number]) {
+  await page.keyboard.down('Shift');
+  await page.mouse.move(from[0], from[1]);
+  await page.mouse.down();
+  for (let k = 1; k <= 8; k++) {
+    await page.mouse.move(from[0] + ((to[0] - from[0]) * k) / 8, from[1] + ((to[1] - from[1]) * k) / 8);
+    await page.waitForTimeout(25);
+  }
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+}
+
+/** The fixture's score dimensions 0 and 1, as the scatter plots them. */
+async function fixtureXY(): Promise<{ x: number[]; y: number[] }> {
+  const bytes = await readFile(join(FIXTURE, 'points', 'score.f64'));
+  const score = new Float64Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 8);
+  const dims = 5;
+  const n = score.length / dims;
+  return { x: Array.from({ length: n }, (_, i) => score[i * dims]), y: Array.from({ length: n }, (_, i) => score[i * dims + 1]) };
 }
 
 test('nothing selected: the panel shows a hint, not an error', async ({ page }) => {
@@ -79,6 +103,42 @@ test('a lasso, then the average and its reference appear, and the CSV round-trip
 
   const [svg] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save SVG' }).click()]);
   expect(await readFile(await svg.path(), 'utf8')).toContain('data-shape="average"');
+  expect(errors).toEqual([]);
+});
+
+test('the rectangle (brush) selects exactly the shapes inside it, and the tool is kept in the URL hash', async ({ page }) => {
+  const errors = await openFixture(page);
+  test.skip(!(await hasWebGL2(page)), 'no WebGL2 in this browser here');
+  await expect(page.getByRole('status')).toContainText(/drawn in \d+ ms/);
+  await page.getByRole('radio', { name: 'Rectangle' }).check();
+  await expect(page).toHaveURL(/[#&]sel=rect(&|$)/);
+  const box = (await page.locator('.scatter canvas').boundingBox())!;
+  await rectangle(page, [box.x + box.width * 0.2, box.y + box.height * 0.15], [box.x + box.width * 0.65, box.y + box.height * 0.8]);
+  const status = page.getByTestId('selection-status');
+  await expect(status).toContainText(/\d+ selected/);
+  const selected = Number((await status.textContent())!.match(/([\d,]+) selected/)![1].replace(/,/g, ''));
+  expect(selected).toBeGreaterThan(1);
+  expect(selected).toBeLessThan(132);
+
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save selection CSV' }).click()]);
+  const { indices } = parseSelectionCsv(await readFile(await download.path(), 'utf8'));
+  expect(indices).toHaveLength(selected);
+  // A rectangle's shapes are exactly those in their own bounding box: no other shape lies inside it
+  // (a freehand lasso's generally wouldn't pass this).
+  const { x, y } = await fixtureXY();
+  const inSelection = new Set(Array.from(indices));
+  const xs = Array.from(indices, (i) => x[i]);
+  const ys = Array.from(indices, (i) => y[i]);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const inside = x.flatMap((xi, i) => (!inSelection.has(i) && xi >= x0 && xi <= x1 && y[i] >= y0 && y[i] <= y1 ? [i] : []));
+  expect(inside).toEqual([]);
+
+  // Reopening the saved URL keeps the rectangle chosen; the lasso is the default.
+  const url = page.url();
+  await openFixture(page, url.slice(url.indexOf('/', 'https://'.length)));
+  await expect(page.getByRole('radio', { name: 'Rectangle' })).toBeChecked();
+  await page.getByRole('radio', { name: 'Lasso' }).check();
+  await expect(page).not.toHaveURL(/sel=/);
   expect(errors).toEqual([]);
 });
 
