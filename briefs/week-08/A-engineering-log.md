@@ -79,3 +79,57 @@
 3. **The Space Slicer's first showing, 2.5 s:** the toolbar shows "Averaging the strips… N%" throughout. Not stuck. No change suggested.
 4. **Panning at 9-11 fps** is headless WebKit without a GPU, and the strip shows the low rate as it should. Measure on real hardware in R4 before drawing any conclusion.
 5. **The Track Viewer's first showing was 0.49-0.59 s here,** against B's 1.25-1.52 s on #112. Not over a second here. My run comes last, after the averages and the Slicer, but the tracks files hadn't been read by then. One guess, not checked: B's figure included the first paint of the tab's panels. **Suggestion:** B reruns their measurement on `master` with this script's method (page clock, from the tab's click to `current-contour`) before moving the index read to the background.
+
+### Day 3, review of C's format-spec page (#122)
+- Read the whole diff and approved it in a comment, with four points that don't block it:
+  1. `build_format_page.py`'s `GITHUB_BLOB` names the fork. It belongs on P6's checklist, which I'll add to the plan's P6 row once #122 is merged.
+  2. `read_bundle.py` turns a missing file into a traceback (it catches only `ValueError`).
+  3. The spec's opening still says the viewer reads "from a web server"; in Release 1 it's the folder only.
+  4. The empty site search C found: mine, fixed in #125.
+- CI was green apart from the macOS converter job, still queued (not required; C to read its result).
+
+### Day 4, dry run of the §8 acceptance checklist
+- `briefs/week-08/acceptance-dry-run.md`, all ten lines: what proves each, whether it can be shown without the client, what's missing and whose it is. **Seven of ten can be shown today, in part or in full; three need the client** (9: Safari on their Mac; 10: their conversion; and MATLAB's side of 8).
+- `npm run validate` rerun on `bundles/exp1` with the golden file and the client's group CSV: **36 passed, 0 failed, 0 skipped** (4.8 s).
+- **A gap no list had: there is no brush tool.** §8 line 2 says "lasso and brush". The store has a `'brush'` origin, but nothing sets it; the only selection on the plot is the shift-drag lasso. To decide in week 9 with the project owner: a rectangle brush (about half a day), or reword the line if the client only ever brushed freehand regions.
+- Added for line 7: `npm run perf` now records every request after the app loads and fails on any. There were **none** on Experiment 3 (pushed to #124).
+- Also for line 1: let `npm run perf` take `--url`, so one run before P4 is against the Pages deployment itself (A, week 9).
+
+### Day 5, the viewer guide pages (#125, reviewer C)
+- Four pages at `/viewer-guide/` (the app stays at `/viewer/`):
+  - an overview;
+  - **Open a bundle folder:** the three ways in, recent folders, the address bar, and a table of every message the viewer gives, R3's included;
+  - **The views**, using the UI's own labels;
+  - **Browsers and limits.**
+
+  Numbers come from `exp3-performance.md`. What waits on R4 is marked "*to be confirmed after R4*".
+- **The site search was empty** (C's find on #122). The repo's own copy of the theme's search template, `docs/assets/js/zzzz-search-data.json`, had `assign pages_array =  | split:` where the theme has `"" | split: ""`: the quotes had been lost, so Liquid built an empty index. I compared it with just-the-docs 0.7.0 and 0.12.0 (gems already on this machine): that line is the only real difference, apart from the newer versions' `lunr/custom-data.json` include. Fixed the line. CI's docs job now fails if the built index has fewer than 20 entries; it's a new step, so it doesn't conflict with #122's page list. **#125's docs job passed**, so the index is built with entries.
+- I couldn't build the site locally: the gems here don't match `docs/Gemfile.lock`. CI is the check.
+- The plan's P3 row isn't changed in #125, because #122 changes the same row. It gets its line in this records PR, or after #122 merges if that comes first.
+
+### Day 5, the message to the client
+- `briefs/week-08/client-return.md`, for the project owner to send when the client is back. Five tasks in the brief's order, with times, about 1 h 15 in all plus the conversion day:
+  1. U2's three selections, 30 min;
+  2. the Track Viewer against `CellTrackViewer.m`, 20 min;
+  3. the optional 3 × 7 Slicer export, 10 min;
+  4. a day for the Windows conversion, 1 h;
+  5. a first look at feature colouring, 10 min.
+
+  The "before sending" lines name the files to attach.
+
+### Git in the sandbox, again
+- `git switch -c a8-viewer-guide origin/master` half-failed: the switch tried to write the new branch's upstream to `.git/config`, which the sandbox's read-only `config.lock` placeholder blocks. The working tree and index moved to `master`, but HEAD stayed on `a8-perf`. Nothing was lost: `a8-perf` was committed and pushed. `git symbolic-ref HEAD refs/heads/a8-viewer-guide` finished the switch. **From now on:** `git switch --no-track -c <branch> <start>`, which writes no config, and push by name (`git push origin <branch>`).
+
+### End of week 8
+| Brief item | State | Where |
+|---|---|---|
+| R3: every error path with a Playwright test on the fixture; the sha256 decision in the plan | **PR open, CI rerunning** after the Firefox fix; reviewer B | #123 |
+| `npm run perf` and `exp3-performance.md`, with the heap profile against the budget; §7.1 updated | **PR open**, stacked on #123; reviewer B | #124 |
+| `acceptance-dry-run.md`, all ten lines | **Done** | this records PR |
+| Viewer guide pages, reviewed by C | **PR open**; reviewer C | #125 |
+| `client-return.md`, ready to send | **Done** | this records PR |
+| Reviews: C's format-spec page | **Approved** with four points | #122 |
+| Reviews: B's R1 and R5, C's licence texts with the PyInstaller decision | **Not yet: no PR was open** for them when this was written | |
+| Log and one records PR | This PR, stacked on #124 | |
+
+Flaky tests this week: none seen. The Firefox failure on #123 failed on every retry: a real difference between browsers, not flakiness.
