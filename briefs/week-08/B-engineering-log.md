@@ -173,6 +173,10 @@ Ran `f2e060f` detached: typecheck and lint clean, 551 unit tests with the data, 
 - **With R1:** conflicts in the import blocks of `AverageView.tsx` and `TrackPanel.tsx`. In `average-panel.ts` the conflict is semantic: R1's `runAverage` must take A's `errorMessage`. I take the rebase whichever merges second.
 - **R1's projection doesn't count A's hashing,** 0.4-0.9 s once per open (0.90 s of hashing in my run of A's script, overlapped). To add once both are in: a term for chunks not yet checked, or a line in the dialog.
 
+**Again at `9391b81`** (A's answer to C's review: a bundle converted again while open is "changed", not "damaged"; a folder left by an unfinished conversion is named as one). Ran it detached: typecheck and lint clean, 553 unit tests, `r3-errors.spec.ts` 11 of 11 in WebKit; CI green. **Still approved** (comment on #123), with two notes, neither blocking:
+- a manifest that can't be reread is also taken as "changed" (a lost permission would be too), but the advice is the same;
+- the points table with no manifest could also be a copy that stopped part-way, so I suggested "looks like".
+
 ### #124, A's performance pass (`npm run perf`)
 I ran it once at `b88fe66` (exit 0). **Approved, with one point:** on the same machine every step was 1.5-2.5× faster than A's table:
 - the first whole average: 3.77 s, against A's 5.70 s;
