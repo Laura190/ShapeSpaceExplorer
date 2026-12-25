@@ -104,3 +104,5 @@ button.link { background: none; border: none; padding: 0; color: #0b57d0; text-d
 .cost-dialog dl { display: grid; grid-template-columns: auto 1fr; gap: 0.35rem 1rem; }
 .cost-dialog dt { font-weight: 600; }
 .cost-dialog dd { margin: 0; }
+/* R5: the palette choice beside the group legend (B, 2026-12-25). */
+.legend-block { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; }

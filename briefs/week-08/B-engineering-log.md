@@ -141,6 +141,30 @@ Both tests failed on #129 in CI's Firefox, which has no WebGL2: `expect(locator)
 - Vitest with the example data: **557 passed**.
 - Playwright, whole suite in WebKit: **42 passed, 8 skipped**.
 
+## Days 4-5: R5, accessibility (branch `b8-r5`, stacked on `b8-r1`)
+
+### The keyboard
+- **Tabs:** the tab bar already had roving `tabindex` and Left/Right. It now also has Home and End, and ignores Alt, Ctrl and Meta (Alt+Left is the browser's Back). A tab shows as soon as it has focus, as the ARIA pattern's automatic activation does.
+- **The Track Viewer's arrows against the tabs':** the Track Viewer's frame keys already skip the tab bar (week 7's U4). The test steps a frame with Right in the panel, then on the tab bar presses Left and Right: the tab changes and changes back, and the frame stays. The frame slider and the Stack list also work by keyboard.
+- **Sliders and number boxes:** native `<input type="range">` and `type="number"`, so they work already. The test steps the Slicer's slider and number box by keyboard and checks the hash (`xs=6`, `ys=6`, `ys=3`).
+- **Dialogs:** both are native `<dialog>` with `showModal`, so focus moves in and Tab stays inside. The group editor now gives focus back to what opened it, on the dialog's `close` event. R1's dialog already did.
+- **A second Escape bug, as in R1's dialog:** Escape in the group editor also cleared the Explorer's selection (regl-scatterplot deselects on Escape's **keyup** on `window`, after the dialog has gone). R1's fix moved to `components/dialog-keys.ts` (`swallowEscapeKeyUp`), and both dialogs use it. The e2e test lassos first and checks that the "N selected" text survives the Escape. Without the fix, it fails (`Expected: "132 selected Clear"`); with it, it passes.
+
+### The colour-blind-safe palette
+- `groups/colours.ts`: Okabe-Ito's eight colours, beside MATLAB's `flipud(jet(n))`, which stays the default. With more than 8 groups, Okabe-Ito can't be used, so MATLAB's is drawn and the legend says so.
+- In the hash as `pal` (`pal=okabe-ito`; the default isn't written). It's not dataset-bound, so it applies to any folder.
+- The legend has a "Palette" select. Its list is labelled "Group colours: MATLAB's (jet)" or "Group colours: Colour-blind safe (Okabe-Ito)", and carries `data-palette` with the palette actually drawn. The Slicer and the Explorer's group colouring both follow it.
+
+### axe-core
+- `@axe-core/playwright` 4.14.1 (axe-core 4.14.1) is a dev dependency, MPL-2.0. The licence report passes: 14 MPL-2.0 packages, all allowed.
+- `e2e/accessibility.spec.ts` runs it with the WCAG 2.0 and 2.1 A and AA tags on each tab, with the group editor open, and with R1's dialog open (threshold lowered to 0 s). It fails on any **critical** issue and logs all the others.
+- First run: no critical issues. One **serious** issue, `aria-prohibited-attr` on the Explorer's `.scatter` div (a `div` with no role can't carry `aria-label`). Fixed with `role="img"` in `Scatter.tsx`, which is A's file: the canvas has nothing a screen reader can read, and the Track Viewer's SVG already uses `role="img"`. After the fix, WebKit shows **no violations at all** on the three tabs and in both dialogs.
+
+### Checks (on `b8-r5`)
+- typecheck, lint and build: clean.
+- Vitest with the example data: **563 passed**.
+- Playwright, whole suite in WebKit: **52 passed, 9 skipped**; `accessibility.spec.ts` 9 of 9. Chromium and Firefox are checked by CI only.
+
 ## Reviews
 
 ### #123, A's R3 (error paths, sha256 at first read)

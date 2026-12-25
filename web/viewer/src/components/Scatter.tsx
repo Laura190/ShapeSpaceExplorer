@@ -33,6 +33,8 @@
  * a minute stop the rebuilding and ask for a reload, so a failing GPU can't loop.
  * Updated 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as A: a camera report that arrives
  * after the plot is destroyed is ignored (it threw now and then when a second folder replaced the first).
+ * Updated 2026-12-25 by Claude (Opus 5.5, claude-opus-5-5), working as B (ticket R5): `role="img"`, so its
+ * label is allowed (axe-core's aria-prohibited-attr: a plain `div` can't be labelled).
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import createScatterplot from 'regl-scatterplot';
@@ -318,7 +320,7 @@ export function Scatter({
   }, [selected]);
 
   return (
-    <div ref={box} class="scatter" aria-label={`Shape space scatter plot, dimensions 1 and 2, coloured by ${colourLabel}`}>
+    <div ref={box} class="scatter" role="img" aria-label={`Shape space scatter plot, dimensions 1 and 2, coloured by ${colourLabel}`}>
       <canvas ref={canvas} />
     </div>
   );

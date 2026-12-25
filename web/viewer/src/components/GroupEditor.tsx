@@ -1,7 +1,8 @@
 /**
  * The group editor (ticket U6): list and edit groups (a name plus stack ranges such as `1-45`), with
  * each problem shown next to its field; apply, save in this browser, forget the saved groups, export
- * and import `groups.json`. Opens in a modal `<dialog>` (keyboard and Escape work natively).
+ * and import `groups.json`. Opens in a modal `<dialog>` (keyboard and Escape work natively). *R5, 2026-12-25
+ * (B):* focus goes back to where it was when it closes, and its Escape doesn't also clear the selection.
  *
  * - **Apply** uses the groups for this visit. **Save** also keeps them in this browser for this
  *   dataset (`localStorage`, U6's data layer); they then open with the bundle next time.
@@ -16,8 +17,9 @@ import { useSignal } from '@preact/signals';
 import { useRef } from 'preact/hooks';
 import { groupMembership, groupsToJson, parseGroupsJson, GroupError, type GroupsOrigin } from '../data/groups';
 import { groupColours } from '../groups/colours';
+import { swallowEscapeKeyUp } from './dialog-keys';
 import { checkDraft, draftFromGroups, emptyRow, type DraftGroup } from '../groups/editor-model';
-import { applyGroups, forgetSavedGroups, groups, hasSavedGroups, ready, saveGroupsInBrowser } from '../store/store';
+import { applyGroups, forgetSavedGroups, groups, hasSavedGroups, paletteName, ready, saveGroupsInBrowser } from '../store/store';
 import { downloadText } from './download';
 
 const fmt = new Intl.NumberFormat('en-GB');
@@ -39,13 +41,16 @@ export function GroupEditor() {
   if (b === null) return null;
 
   const open = (): void => {
+    // Focus goes back where it was when the dialog closes (R5), however it closes.
+    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    dialog.current?.addEventListener('close', () => before?.focus(), { once: true });
     rows.value = draftFromGroups(groups.value.groups);
     message.value = groups.value.problem === null ? null : { text: `The saved groups could not be read: ${groups.value.problem}`, error: true };
     dialog.current?.showModal();
   };
   const check = checkDraft(rows.value);
   const counts = check.groups === null ? null : groupMembership(b.points.stack, check.groups);
-  const colours = groupColours(rows.value.map((r) => ({ name: r.name, stacks: [], ...(r.colour === undefined ? {} : { colour: r.colour }) })));
+  const colours = groupColours(rows.value.map((r) => ({ name: r.name, stacks: [], ...(r.colour === undefined ? {} : { colour: r.colour }) })), paletteName.value);
   const edit = (k: number, change: Partial<DraftGroup>): void => {
     rows.value = rows.value.map((r, i) => (i === k ? { ...r, ...change } : r));
   };
@@ -74,7 +79,7 @@ export function GroupEditor() {
       <button type="button" onClick={open}>
         Edit groups…
       </button>
-      <dialog ref={dialog} class="group-editor" aria-labelledby="group-editor-title">
+      <dialog ref={dialog} class="group-editor" aria-labelledby="group-editor-title" onCancel={swallowEscapeKeyUp}>
         <h2 id="group-editor-title">Groups</h2>
         <p class="muted">
           {ORIGIN_TEXT[groups.value.origin]}. A group is a name and its stacks, such as <code>1-45</code> or <code>1-10, 12</code>. Colours follow
