@@ -6,6 +6,8 @@
  * `e2e/` opens real folders in real browsers.
  *
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-23 (ticket E1).
+ * Updated 2026-12-25 by Claude (Opus 5.5, claude-opus-5-5), working as A (C's review of #123): an
+ * unfinished conversion's folder.
  */
 import { readFileSync, statSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, truncate, writeFile } from 'node:fs/promises';
@@ -16,7 +18,7 @@ import { makeTestBundle } from '../../scripts/make-test-bundle.mjs';
 import { BundleError, readPoints } from './bundle';
 import { openFsBundle } from './fs-source.node';
 import { folderFromEntry, folderFromFileList, folderFromHandle, type LocalFolder } from './local-folder';
-import { FileNotFoundError, FolderReadError, openLocalBundle, type DataSource } from './source';
+import { FileNotFoundError, FolderReadError, openLocalBundle, UNFINISHED_MARKER, type DataSource } from './source';
 
 let tmp: string;
 /** Bundles the shorter-file test changes; apart from `tmp`, whose bundles openLocalBundle counts. */
@@ -322,6 +324,29 @@ describe('openLocalBundle', () => {
     await expect(openLocalBundle(await viaInput(join(tmp, 'parent-none')))).rejects.toThrow(/has no manifest\.json/);
     await expect(openLocalBundle(await viaInput(join(tmp, 'parent-two')))).rejects.toThrow(/several bundles \(a, b\)/);
     await expect(openLocalBundle(await viaInput(join(tmp, 'parent-two')))).rejects.toBeInstanceOf(BundleError);
+  });
+
+  // C's review of #123: a run killed while writing leaves <out>.tmp with the marker and no manifest.
+  it('names a folder left by a conversion that did not finish, opened itself or as its parent', async () => {
+    const unfinished = join(tmp, 'parent-unfinished', 'exp.tmp');
+    await makeTestBundle(unfinished, { points: 10 });
+    await rm(join(unfinished, 'manifest.json'));
+    await writeFile(join(unfinished, UNFINISHED_MARKER), 'sse-convert is writing this folder\n');
+    for (const opened of [unfinished, join(tmp, 'parent-unfinished')]) {
+      await expect(openLocalBundle(await viaInput(opened))).rejects.toThrow(
+        /is a conversion that did not finish: it has a bundle's files but no manifest\.json, which sse-convert writes last\. Run sse-convert again with the same output folder/,
+      );
+    }
+    // Without the marker (a folder input that leaves hidden files out), the points table says the same.
+    await rm(join(unfinished, UNFINISHED_MARKER));
+    await expect(openLocalBundle(await viaInput(unfinished))).rejects.toThrow(/is a conversion that did not finish/);
+    // Just the marker (stopped before any file was written) too.
+    const early = join(tmp, 'parent-early', 'exp.tmp');
+    await mkdir(early, { recursive: true });
+    await writeFile(join(early, UNFINISHED_MARKER), 'sse-convert is writing this folder\n');
+    await expect(openLocalBundle(await viaInput(early))).rejects.toThrow(/is a conversion that did not finish/);
+    // A folder of other things is still just "no manifest.json".
+    await expect(openLocalBundle(await viaInput(join(tmp, 'parent-none')))).rejects.toThrow(/has no manifest\.json\. Choose/);
   });
 });
 

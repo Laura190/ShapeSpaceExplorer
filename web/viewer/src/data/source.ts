@@ -10,6 +10,8 @@
  *
  * @packageDocumentation
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-23 (ticket E1).
+ * Updated 2026-12-25 by Claude (Opus 5.5, claude-opus-5-5), working as A (C's review of #123): a folder
+ * left by a conversion that did not finish is named as such.
  */
 import { BundleError } from './bundle';
 import { FileNotFoundError, FolderReadError, findBundleRoot, subfolder, type LocalFolder } from './local-folder';
@@ -130,6 +132,22 @@ export class LocalDirSource implements DataSource {
 }
 
 /**
+ * The file sse-convert puts in `<out>.tmp` while it writes, and removes once the bundle is complete
+ * (`writer.py`'s `MARKER`). With no `manifest.json` beside it, the run was stopped or killed.
+ */
+export const UNFINISHED_MARKER = '.sse-convert-incomplete';
+
+/**
+ * Whether a folder with no manifest is what a stopped or killed sse-convert run leaves (C's review of
+ * #123): its marker, or the points table, in the folder or one subfolder down. The marker alone is not
+ * enough: a folder input can leave hidden files out (WebKit's does), and the points are written first.
+ */
+function looksUnfinished(listing: readonly { path: string }[]): boolean {
+  const names = [UNFINISHED_MARKER, 'points/score.f64'];
+  return listing.some((f) => names.some((name) => f.path === name || (f.path.endsWith(`/${name}`) && f.path.split('/').length === name.split('/').length + 1)));
+}
+
+/**
  * Finds the bundle in a folder the user opened, and returns it as a {@link DataSource}.
  *
  * @remarks
@@ -144,6 +162,12 @@ export class LocalDirSource implements DataSource {
 export async function openLocalBundle(folder: LocalFolder, signal?: AbortSignal): Promise<LocalDirSource> {
   const listing = await folder.listFiles(signal);
   const { root, candidates } = findBundleRoot(listing);
+  if (root === null && candidates.length === 0 && looksUnfinished(listing)) {
+    throw new BundleError(
+      `The folder "${folder.name}" is a conversion that did not finish: it has a bundle's files but no manifest.json, which sse-convert writes last. ` +
+        'Run sse-convert again with the same output folder: it clears the unfinished folder and writes the bundle.',
+    );
+  }
   if (root === null) {
     throw new BundleError(
       candidates.length > 1

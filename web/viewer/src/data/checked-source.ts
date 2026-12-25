@@ -1,7 +1,7 @@
 /**
  * Checks every bundle file against the sha256 its manifest lists (ticket R3): a {@link DataSource}
- * that wraps another, so a damaged file (a bad copy, a disk error, an edit by hand) is reported by
- * name instead of being drawn or averaged as if it were right.
+ * that wraps another, so a damaged file (a copy or sync that stopped half-way, a disk error) is
+ * reported by name instead of being drawn or averaged as if it were right.
  *
  * @remarks
  * **When the check runs: once per file, at its first read** (decision of 2026-12-25, A, week 8; the
@@ -16,6 +16,11 @@
  *   read) is not remembered, so it is tried again.
  * - `manifest.json` itself has no hash (BUNDLE_FORMAT §4.1), nor does any path the manifest does not
  *   list: those are read unchecked.
+ * - A file that doesn't match may belong to a **newer bundle**, not a damaged one: converting again
+ *   into the same folder while it is open swaps every file (C's review of #123), and a folder opened
+ *   with the directory picker or dropped reads the new files under the old paths. So before calling a
+ *   file damaged, `manifest.json` is read again: if it now lists another hash for the file, or can't be
+ *   read, the error is {@link BundleChangedError} ("open the folder again"), not {@link ChecksumError}.
  * - Hashing needs `crypto.subtle`, which browsers give only to secure contexts (`https:` and
  *   `localhost`, where the viewer runs). Without it nothing is checked.
  *
@@ -25,8 +30,11 @@
  *
  * @packageDocumentation
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-25 (ticket R3).
+ * Updated 2026-12-25 by Claude (Opus 5.5, claude-opus-5-5), working as A (C's review of #123): a
+ * file of a bundle converted again since it was opened is {@link BundleChangedError}, not damaged.
  */
 import { BundleError } from './bundle';
+import { OPEN_AGAIN } from './errors';
 import { abortable } from './local-folder';
 import { manifestFiles } from './folder-check';
 import type { DataSource } from './source';
@@ -41,6 +49,16 @@ export class ChecksumError extends BundleError {
       `${path} is damaged: its contents do not match the checksum in manifest.json. ` +
         'Copy the bundle again from where it came from, or convert it again with sse-convert.',
     );
+  }
+}
+
+/** A file that changed because the whole bundle did: it was converted again after it was opened. */
+export class BundleChangedError extends BundleError {
+  override name = 'BundleChangedError';
+
+  /** @param path - The file, relative to the bundle root. */
+  constructor(readonly path: string) {
+    super(`${path} has changed since the bundle was opened: it was probably converted again. ${OPEN_AGAIN}`);
   }
 }
 
@@ -61,7 +79,7 @@ export class CheckedSource implements DataSource {
   private readonly passed = new Set<string>();
   private readonly running = new Map<string, Promise<ArrayBuffer>>();
   /** Files that did not match: every later read fails the same way. */
-  private readonly failed = new Map<string, ChecksumError>();
+  private readonly failed = new Map<string, ChecksumError | BundleChangedError>();
 
   /**
    * @param inner - The source to read.
@@ -135,7 +153,7 @@ export class CheckedSource implements DataSource {
     const hash = await this.digest(bytes);
     this.stats.hashMs += performance.now() - started;
     if (hash !== this.hashes.get(path)) {
-      const error = new ChecksumError(path);
+      const error = (await this.manifestChanged(path)) ? new BundleChangedError(path) : new ChecksumError(path);
       this.failed.set(path, error);
       throw error;
     }
@@ -143,6 +161,24 @@ export class CheckedSource implements DataSource {
     this.stats.files += 1;
     this.stats.bytes += bytes.byteLength;
     return bytes;
+  }
+
+  /**
+   * Whether `manifest.json` no longer lists the hash it listed when the bundle was opened (see the
+   * file's notes).
+   *
+   * @param path - The file that didn't match.
+   * @returns `true` if the manifest gives it another hash, or can't be read or parsed now (the folder is
+   * being swapped, or is gone); `false` if it still gives the same hash (so the file is damaged).
+   */
+  private async manifestChanged(path: string): Promise<boolean> {
+    try {
+      const manifest: unknown = JSON.parse(new TextDecoder().decode(await this.inner.readFile('manifest.json')));
+      const listed = manifestFiles(manifest).find((f) => f.path === path);
+      return listed?.sha256.toLowerCase() !== this.hashes.get(path);
+    } catch {
+      return true;
+    }
   }
 }
 

@@ -3,13 +3,16 @@
  * (`checked-source.ts`). Runs on copies of the committed fixture, damaged in the test.
  *
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-25 (ticket R3).
+ * Updated 2026-12-25 by Claude (Opus 5.5, claude-opus-5-5), working as A (C's review of #123): a bundle
+ * converted again while open is "changed", not "damaged".
  */
+import { createHash } from 'node:crypto';
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readPoints } from './bundle';
-import { CheckedSource, ChecksumError, checkedSource } from './checked-source';
+import { BundleChangedError, CheckedSource, ChecksumError, checkedSource } from './checked-source';
 import { describeReadError } from './errors';
 import { openFsBundle } from './fs-source.node';
 import type { DataSource } from './source';
@@ -116,6 +119,28 @@ describe('checkedSource', () => {
     await writeFile(join(dir, 'manifest.json'), '{ not json');
     const source = await openFsBundle(dir);
     expect(await checkedSource(source)).toBe(source);
+  });
+
+  it('a file of a bundle converted again since it was opened is "changed", not "damaged" (C\'s review)', async () => {
+    const checked = await checkedSource(await openFsBundle(dir));
+    await readPoints(checked);
+    // What converting again into the same folder leaves: a file with new contents, and a manifest that
+    // lists its new hash. The open source still holds the old manifest's hashes.
+    const path = 'features/Area.f32';
+    await damage(path);
+    const manifest = JSON.parse(await readFile(join(dir, 'manifest.json'), 'utf8')) as { layers: { features: { items: { file: { path: string; sha256: string } }[] } } };
+    const listed = manifest.layers.features.items.find((item) => item.file.path === path)!.file;
+    listed.sha256 = createHash('sha256').update(await readFile(join(dir, path))).digest('hex');
+    await writeFile(join(dir, 'manifest.json'), JSON.stringify(manifest));
+    const error = await checked.readFile(path).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(BundleChangedError);
+    expect(describeReadError(error)).toBe(
+      'features/Area.f32 has changed since the bundle was opened: it was probably converted again. Open the bundle folder again (with "Open bundle folder" or by dropping it on the page).',
+    );
+    // A manifest that can't be read now (the folder is mid-swap) says the same.
+    await damage('features/Solidity.f32');
+    await rm(join(dir, 'manifest.json'));
+    expect(await checked.readFile('features/Solidity.f32').catch((e: unknown) => e)).toBeInstanceOf(BundleChangedError);
   });
 
   it('a file the manifest does not list is read unchecked', async () => {

@@ -5,7 +5,8 @@
 //   the folder again; the view stays usable and nothing is half drawn;
 // - a newer and an older format_version, each named with the viewer's;
 // - missing optional layers (tracks, features): disabled with the reason as the tooltip, not an error;
-// - a damaged file caught by its sha256: a feature column and an outline chunk.
+// - a damaged file caught by its sha256: a feature column and an outline chunk;
+// - a conversion that did not finish (C's review): sse-convert's marker and no manifest.
 // Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-25 (ticket R3).
 import { chmod, cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -150,6 +151,16 @@ test.describe('wrong bundle version', () => {
       expect(errors).toEqual([]);
     });
   }
+});
+
+// C's review of #123: a run killed while writing leaves <out>.tmp with sse-convert's marker and no manifest.
+test('a conversion that did not finish is named as one, with what to do', async ({ page }) => {
+  await rm(join(dir, 'manifest.json'));
+  await writeFile(join(dir, '.sse-convert-incomplete'), 'sse-convert is writing this folder\n');
+  const errors = await openCopy(page, 'is a conversion that did not finish');
+  await expect(page.getByRole('status')).toContainText('Run sse-convert again with the same output folder');
+  await expect(page.getByRole('status')).toHaveClass(/error/);
+  expect(errors).toEqual([]);
 });
 
 test.describe('missing optional layers', () => {
