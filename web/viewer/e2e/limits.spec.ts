@@ -55,7 +55,7 @@ test('a costly selection asks first; Escape cancels; a sample is labelled approx
   const dialog = page.getByRole('dialog', { name: `Average ${selected} shapes?` });
   await expect(dialog).toBeVisible();
   await expect(page.getByTestId('cost-time')).toContainText(/about \d+\.\d s on this device/);
-  await expect(page.getByTestId('cost-memory')).toContainText(/about [\d.]+ MB while it runs, then [\d.]+ MB of outlines kept for drawing, of a \d+ MB budget/);
+  await expect(page.getByTestId('cost-memory')).toContainText(/outline data: about [\d.]+ MB while it runs, then [\d.]+ MB kept for drawing, of a \d+ MB budget/);
   const sampleButton = dialog.getByRole('button', { name: /Use a sample of \d+ \(fixed seed/ });
   await expect(sampleButton).toBeFocused();
   await expect(page.getByTestId('average-panel')).toHaveAttribute('data-state', 'asking');

@@ -95,7 +95,7 @@ Each constant names its source in the code:
 - **It asks** when the projected time is over **3 s**, or when the outlines kept for drawing would take more than half the budget (plan 3.5). All of Experiment 3 is projected at 3.9 s, so it asks; 10,000 shapes at about 0.4 s don't. Below the threshold nothing changes from U2.
 - **The dialog** (a modal `<dialog>`) gives:
   - "Time: about 3.9 s on this device (reference shape 3.1 s, average 0.8 s)";
-  - "Memory: about 22 MB while it runs, then 4.1 MB of outlines kept for drawing, of a 67 MB budget". Every figure has its unit (§8). MB means 10⁶ bytes throughout, so E2's 64 MiB shows as 67 MB;
+  - "Memory: outline data: about 22 MB while it runs, then 4.1 MB kept for drawing, of a 67 MB budget". Every figure has its unit (§8). MB means 10⁶ bytes throughout, so E2's 64 MiB shows as 67 MB. *"Outline data" added after A's #124:* WebKit's page process grows by about 500 MiB during an average and its overlay, so the bare "22 MB" read like the browser's memory;
   - **Run it**, **Use a sample of N (fixed seed, about T s)**, and **Cancel**.
 
   Focus moves to "Use a sample". Escape is Cancel. Cancel leaves the panel saying "Not averaged", with a "Choose again…" button. Hiding the tab forgets the question, and showing it asks again.
@@ -137,3 +137,26 @@ The test selects all 37,818 shapes with a lasso, reads the dialog, chooses "Run 
 - typecheck, lint and build: clean.
 - Vitest with the example data: **557 passed**.
 - Playwright, whole suite in WebKit: **42 passed, 8 skipped**.
+
+## Reviews
+
+### #123, A's R3 (error paths, sha256 at first read)
+Ran `f2e060f` detached: typecheck and lint clean, 551 unit tests with the data, `r3-errors.spec.ts` 10 of 10 in WebKit. **Approved** (comment on #123).
+- **A note:** on a file's first read, concurrent `readFile` callers get the same `ArrayBuffer`. A caller that moved it to a worker would detach it for the others. Nothing does today: I checked every `transfer:`, and the stream moves `readRange` results, which are copies.
+- **With R1:** conflicts in the import blocks of `AverageView.tsx` and `TrackPanel.tsx`. In `average-panel.ts` the conflict is semantic: R1's `runAverage` must take A's `errorMessage`. I take the rebase whichever merges second.
+- **R1's projection doesn't count A's hashing,** 0.4-0.9 s once per open (0.90 s of hashing in my run of A's script, overlapped). To add once both are in: a term for chunks not yet checked, or a line in the dialog.
+
+### #124, A's performance pass (`npm run perf`)
+I ran it once at `b88fe66` (exit 0). **Approved, with one point:** on the same machine every step was 1.5-2.5× faster than A's table:
+- the first whole average: 3.77 s, against A's 5.70 s;
+- the Slicer at 5 × 5: 1.28 s, against 2.53 s;
+- the pan: 22.5 fps, against 9.2 fps.
+
+The likeliest cause is load: three sessions share 4 cores, and my Experiment 3 tests overlapped A's runs. I suggested recording `os.loadavg()` in each run. Also, its JSON is written into `web/viewer/`, which git doesn't ignore.
+
+**Comparison with my timings,** as the brief asks:
+- the second average: 3.54 s (A's script) against my 3.6 s in-page from "Run it", plus 0.3-0.4 s from the lasso's release to the dialog;
+- the Track Viewer: 367 ms (A's script) against my 0.40-0.91 s after the canvas change. My first of three runs is always the slowest;
+- the Slicer on Experiment 3 isn't in my logs (I timed Experiment 1).
+
+The page process grows by about 500 MiB, mostly during the overlay (A's figures). R1's dialog now calls its figure "outline data", and R4 should watch the process's growth on the 4 GB machine.

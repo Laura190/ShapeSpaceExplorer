@@ -328,7 +328,7 @@ function CostDialog({ n, ask, onChoose }: { n: number; ask: Ask; onChoose: (choi
         </dd>
         <dt>Memory</dt>
         <dd data-testid="cost-memory">
-          about <strong>{formatMB(projection.workingBytes)}</strong> while it runs, then <strong>{formatMB(projection.keptBytes)}</strong> of outlines kept for
+          outline data: about <strong>{formatMB(projection.workingBytes)}</strong> while it runs, then <strong>{formatMB(projection.keptBytes)}</strong> kept for
           drawing, of a {formatMB(projection.budgetBytes)} budget
         </dd>
       </dl>
