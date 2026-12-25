@@ -69,3 +69,8 @@ The texts each component needs are gathered into one file per system by `packagi
   - delete `licence-drafts/` once the workflow writes the file;
   - `find_dist_info` takes the lowest version if two of a package are installed; comment on it or refuse it;
   - the viewer's own MIT notices: A, week 9 (a notices file built with the viewer).
+- *Python for Release 1, decided by A 2026-12-25 (A's comment on #133, A's week-8 log; the project owner can overrule it before the release builds):* run #30 (Python 3.12.16 on Linux, 3.12.10 on Windows and macOS) stays as the week-9 hand-over build. After the hand-over (P1/P5):
+  - set `.python-version` to `3.13`, then rebuild all three executables and run the smoke test and the contract test on them;
+  - add a workflow check that fails if the three `--version` lines report different Python patch releases;
+  - fetch `python-3.13.x-license.rst` for the patch the build gets (`gather_licences.py` fails until it exists);
+  - leave `requires-python` unchanged.

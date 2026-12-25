@@ -129,6 +129,8 @@ Branch `c22-licence-texts`, stacked on `c21-format-spec-page` (#122) so that thi
   - `gather_licences.py` needs no change: it takes the running Python's version, so on the Windows runner it already looks for `python-3.12.10-license.rst`. Before this PR it would have failed there, as intended.
 - **For A, not decided here:** the three executables run different Python patch releases. 3.12.10 (April 2025) has none of 3.12's later security fixes, and its OpenSSL is 3.0.16. Release 1 could live with that, or set `.python-version` to an exact version that every system has. Pinning `3.12.10` would bring Linux back to it; there's no newer 3.12 binary for Windows and macOS. Moving to 3.13, which has current binaries everywhere, would need the converter and executables tested again.
 
+- **A's decision (2026-12-25, A's comment on #133):** the hand-over keeps run #30. Release 1's executables move to Python 3.13, with the same patch release on all three systems and a workflow check that they match. The steps are in `executable-licences.md`'s "For P5" list, for C after the hand-over. The project owner can overrule it before the release builds.
+
 ### End of week 8
 | Brief item | State | Where |
 |---|---|---|
