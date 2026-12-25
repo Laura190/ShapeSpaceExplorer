@@ -27,6 +27,8 @@
  * tab, and the Explorer's "Open its track" for a single selected shape.
  * Updated 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as A (ticket R2): the status strip at
  * the foot of the page, and the capability check's notice in the header.
+ * Updated 2026-12-25 by Claude (Opus 5.5, claude-opus-5-5), working as A (ticket R3): a bundle without
+ * features says so in the colour-by menu.
  */
 import { useSignal } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
@@ -335,6 +337,9 @@ function SelectionStatus() {
   );
 }
 
+/** Why there is no feature to colour by (R3). */
+export const NO_FEATURES = 'This bundle has no features layer: it was converted without shape features.';
+
 /** The colour-by menu's value for a setting: `stack`, `group` or `feature:<name>`. */
 export function colourValue(c: ColourBy): string {
   return c.kind === 'feature' ? `feature:${c.name}` : c.kind;
@@ -361,6 +366,12 @@ function ExplorerPanel({ onDrawn, onDrawError, onRestored }: { onDrawn: (ms: num
             <option value="group" disabled={groups.value.groups.length === 0}>
               Group
             </option>
+            {b.featureItems.length === 0 && (
+              // A bundle without a features layer (R3): said, not an error.
+              <option value="feature:" disabled title={NO_FEATURES}>
+                Features: none in this bundle
+              </option>
+            )}
             {b.featureItems.length > 0 && (
               <optgroup label="Features">
                 {b.featureItems.map((item) => (

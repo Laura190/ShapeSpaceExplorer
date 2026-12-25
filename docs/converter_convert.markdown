@@ -146,14 +146,17 @@ bundle is complete, for example after copying it to another computer.
 ## Open the bundle in the viewer
 
 Open the [web viewer]({{ site.baseurl }}/viewer/), preferably in Chrome or Edge, and choose the
-bundle folder (or drag the folder onto the page). The bundle stays on your computer. A guide to
-the viewer will follow.
+bundle folder (or drag the folder onto the page). The bundle stays on your computer. The
+[viewer's guide]({{ site.baseurl }}/viewer-guide/) says how to open it and what each view does.
 
 ---
 
 *Written by Claude (Opus 5.5, `claude-opus-5-5`), working as developer C, 2026-12-24: first
 draft of the converter pages (plan ticket P3). The output above is from a real run of
 Experiment 1, with only the folder names changed.*
+
+*Updated 2026-12-25 by Claude (Opus 5.5, `claude-opus-5-5`) as A: the last section links to the
+viewer's guide (P3).*
 
 *Revised 2026-12-24 by Claude (Opus 5.5, `claude-opus-5-5`) as C, after A's review of the
 guide on master: the example bundle goes in `SSE`, outside Documents, and why.*

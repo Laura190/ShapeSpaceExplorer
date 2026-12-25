@@ -17,6 +17,7 @@
  */
 import { memo } from 'preact/compat';
 import { useEffect, useMemo, useState } from 'preact/hooks';
+import { errorMessage } from '../data/errors';
 import { ready, settings } from '../store/store';
 import { bounds, dotsPath, linePath, scaleToBox, trackPositions, TRACK_COLOURS, viewBox } from '../tracks/drawing';
 import { FramePlayer, frameLabel } from '../tracks/frames';
@@ -69,7 +70,7 @@ function TrackView({ records, blocks, active }: { records: TrackRecord[]; blocks
     const controller = new AbortController();
     blocks.track(record, controller.signal).then(
       (d) => !controller.signal.aborted && setData({ id: record.id, data: d }),
-      (e: unknown) => !controller.signal.aborted && setData({ id: record.id, error: e instanceof Error ? e.message : String(e) }),
+      (e: unknown) => !controller.signal.aborted && setData({ id: record.id, error: errorMessage(e) }),
     );
     return () => controller.abort();
   }, [record.id, blocks]);

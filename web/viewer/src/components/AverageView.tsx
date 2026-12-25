@@ -10,6 +10,7 @@
 import { useSignal, useSignalEffect } from '@preact/signals';
 import { useEffect, useMemo } from 'preact/hooks';
 import { readTrackColumns } from '../data/bundle';
+import { errorMessage } from '../data/errors';
 import { AveragePanel, type PanelRequest } from '../explorer/average-panel';
 import { describeFilters, figureSvg, selectionCsv } from '../explorer/export';
 import { svgToPng } from '../explorer/save';
@@ -20,7 +21,7 @@ import { coalescer, engine } from '../store/engine';
 import { activeTab, filters, groups, hiddenSelected, ready, selectedVisible } from '../store/store';
 
 const fmt = new Intl.NumberFormat('en-GB');
-const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+const message = errorMessage;
 const SIZE = { width: 360, height: 360 };
 
 /** A file-name-safe version of the dataset id. */

@@ -283,6 +283,22 @@ describe('errors other than "not found" (A\'s review)', () => {
   });
 
   // Added 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5) as B: A's review of #66, points 1 and 4.
+  it("gives FolderReadError for Firefox's AbortError on a file gone since opening, unless the read was cancelled (R3)", async () => {
+    const cause = new DOMException('The operation was aborted.', 'AbortError');
+    const file = new File(['0123456789'], 'score.f64');
+    Object.defineProperty(file, 'webkitRelativePath', { value: 'bundle/score.f64' });
+    vi.spyOn(file, 'arrayBuffer').mockImplementation(() => Promise.reject(cause));
+    const folder = folderFromFileList([file]);
+    const error: unknown = await folder.readFile('score.f64').catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(FolderReadError);
+    expect((error as FolderReadError).cause).toBe(cause);
+    // A cancelled read still rejects with the abort reason.
+    const controller = new AbortController();
+    const read = folder.readFile('score.f64', controller.signal);
+    controller.abort();
+    await expect(read).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
   it('gives FolderReadError when a snapshot File cannot be read any more (NotReadableError)', async () => {
     const cause = new DOMException('changed on disk', 'NotReadableError');
     const file = new File(['0123456789'], 'score.f64');
