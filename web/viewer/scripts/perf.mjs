@@ -23,7 +23,7 @@
 //   --no-build           serve the existing dist/ instead of building first
 //   --headed             show the browser
 // It needs the data, so it isn't in CI. Exit 0 when every step ran, 1 when one failed (its row says
-// why), 2 for bad options.
+// why), the page threw, or a request was made after the app loaded; 2 for bad options.
 //
 // Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-25 (week 8, Experiment 3
 // performance pass).
@@ -158,6 +158,13 @@ const context = await browser.newContext({ viewport: { width: 1400, height: 900 
 const page = await context.newPage();
 const pageErrors = [];
 page.on('pageerror', (e) => pageErrors.push(e.message));
+// Plan §8: no request may carry bundle data off the machine. Every request after the app has loaded is
+// recorded, except the app's own built scripts (the engine's worker, fetched when a bundle opens).
+const requests = [];
+let recordRequests = false;
+page.on('request', (r) => {
+  if (recordRequests && !/\/assets\/[^/]+\.js$/.test(new URL(r.url()).pathname)) requests.push(`${r.method()} ${r.url()}`);
+});
 
 let sampling = true;
 const sampler = (async () => {
@@ -238,6 +245,7 @@ const device = await page.evaluate(`({ userAgent: navigator.userAgent, cores: na
     return gl ? gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : null; })() })`);
 phase = 'idle';
 await page.waitForTimeout(1000);
+recordRequests = true;
 const idleRss = samples.at(-1)?.rss ?? 0;
 
 // 1. Open.
@@ -396,7 +404,7 @@ const machine = {
   browser: `${options.browser} ${browser.version()}`,
   ...device,
 };
-const result = { when: new Date().toISOString(), bundle, shapes, machine, rows, memory, checksums, pageErrors, samples };
+const result = { when: new Date().toISOString(), bundle, shapes, machine, rows, memory, checksums, requests, pageErrors, samples };
 const out = resolve(options.out ?? `perf-${options.browser}-${result.when.slice(0, 10)}.json`);
 writeFileSync(out, JSON.stringify(result, null, 2));
 
@@ -410,6 +418,7 @@ console.log(
     `peak during the averages ${memory.peakDuringAverageMiB.toFixed(0)} MiB, peak overall ${memory.peakRssMiB.toFixed(0)} MiB.`,
 );
 console.log(`Outline cache: peak ${memory.outlineCachePeakMiB.toFixed(1)} MiB of a ${memory.outlineCacheBudgetMiB?.toFixed(0) ?? '?'} MiB budget (${memory.withinBudget ? 'within' : 'OVER'}).`);
+console.log(`Requests after the app loaded (plan §8: none may carry bundle data): ${requests.length === 0 ? 'none' : requests.join(', ')}.`);
 if (pageErrors.length > 0) console.log(`Page errors: ${pageErrors.join(' | ')}`);
 console.log(`Written: ${out}`);
-process.exitCode = rows.some((r) => r.error) || pageErrors.length > 0 ? 1 : 0;
+process.exitCode = rows.some((r) => r.error) || pageErrors.length > 0 || requests.length > 0 ? 1 : 0;

@@ -50,6 +50,9 @@ The sha256 check (R3) costs the first whole-selection average **about 0.7 s** he
   - **For R1 (B):** a 4 GB machine has perhaps 1-1.5 GB for the browser. A page process at about 1 GB after one whole-selection average is worth R1's dialog knowing about. The 50 MB cache budget at 4 GB (plan) is the small part.
   - The overlay's rise is in my log as a "slow step" to look into (it also takes 0.7-1.6 s).
 
+## No request carries bundle data (§8)
+The script records every request the page makes after the app has loaded, except the app's own built scripts (the engine's worker). A fourth run, the same in every other way, recorded **none** across the whole run: the open, the averages, the features, the Slicer and the Track Viewer. That run fails (exit 1) if any request is made.
+
 ## Rerunning it weekly
 ```bash
 cd web/viewer
