@@ -369,6 +369,18 @@ jobs:
             converter/problems/index.html; do
             test -s "$RUNNER_TEMP/site/$page" || { echo "missing: $page"; exit 1; }
           done
+      # The viewer guide pages (P3), and the site search's index, which was an empty {} until
+      # docs/assets/js/zzzz-search-data.json got back the quotes it had lost. Added by Claude
+      # (Opus 5.5, claude-opus-5-5), working as A, 2026-12-25.
+      - name: Check the viewer guide pages and the search index
+        run: |
+          for page in viewer-guide/index.html viewer-guide/open/index.html \
+            viewer-guide/views/index.html viewer-guide/browsers/index.html; do
+            test -s "$RUNNER_TEMP/site/$page" || { echo "missing: $page"; exit 1; }
+          done
+          index="$RUNNER_TEMP/site/assets/js/search-data.json"
+          python3 -c 'import json, sys; n = len(json.load(open(sys.argv[1]))); print(f"search index: {n} entries"); sys.exit(n < 20)' "$index" \
+            || { echo "the search index is empty or nearly: $(head -c 200 "$index")"; exit 1; }
 
   large-files:
     name: Large-file guard (5 MB)
