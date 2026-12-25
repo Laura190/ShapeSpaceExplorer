@@ -15,6 +15,7 @@
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-24 (ticket U3).
  */
 import { signal, type ReadonlySignal } from '@preact/signals';
+import { errorMessage } from '../data/errors';
 import { LatestPerFrame, type FrameScheduler } from '../engine/latest-per-frame';
 import type { RestartCoalescer } from '../engine/restarts';
 import type { SlicerLayout } from './layout';
@@ -65,7 +66,7 @@ export class StripsController {
         },
         onError: (error, job) => {
           if (job.layout !== this.wanted) return;
-          this.current.value = { kind: 'error', nx: job.layout.nx, ny: job.layout.ny, message: error instanceof Error ? error.message : String(error) };
+          this.current.value = { kind: 'error', nx: job.layout.nx, ny: job.layout.ny, message: errorMessage(error) };
         },
       },
       frames,

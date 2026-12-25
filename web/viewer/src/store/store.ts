@@ -21,7 +21,9 @@
  * ({@link featureColumn}, {@link featureView}).
  */
 import { batch, computed, effect, signal, untracked } from '@preact/signals';
-import { BundleError, readPoints, type Points } from '../data/bundle';
+import { readPoints, type Points } from '../data/bundle';
+import { checkedSource } from '../data/checked-source';
+import { describeReadError } from '../data/errors';
 import { forgetGroups, groupMembership, initialGroups, readBundleGroups, saveGroups, savedGroupsOrNull, storageKey, type Group, type GroupsOrigin } from '../data/groups';
 import type { LocalFolder } from '../data/local-folder';
 import { openLocalBundle, type DataSource } from '../data/source';
@@ -432,7 +434,8 @@ export async function openFolder(folder: LocalFolder, env: StoreEnvironment = br
   bundle.value = { kind: 'loading', folder: folder.name };
   const started = performance.now();
   try {
-    const source = await openLocalBundle(folder, signal);
+    // Every file is checked against the manifest's sha256 at its first read (R3; data/checked-source.ts).
+    const source = await checkedSource(await openLocalBundle(folder, signal), signal);
     const points = await readPoints(source, signal);
     const { manifest } = points;
     const [key, bundleGroups] = await Promise.all([
@@ -507,12 +510,15 @@ export function syncHash(win: Window = window): () => void {
   };
 }
 
-/** Shows a problem to the person who opened the folder: bundle problems as worded, others with their cause. */
+/**
+ * Shows a problem to the person who opened the folder: bundle problems as worded, others with their cause.
+ * *Updated 2026-12-25 by Claude (Opus 5.5, claude-opus-5-5) as A (ticket R3): read problems are worded by
+ * `data/errors.ts`, the same in every view.*
+ */
 export function describeError(error: unknown): string {
-  if (error instanceof BundleError) return error.message;
+  const read = describeReadError(error);
+  if (read !== null) return read;
   if (error instanceof Error) {
-    if (error.name === 'NotFoundError') return `The bundle is missing a file: ${error.message}.`;
-    if (error.name === 'FolderReadError') return `${error.message}. If the folder was moved or changed, open it again.`;
     if (error.name === 'GroupError') return error.message;
     return `Could not read the bundle: ${error.message}`;
   }

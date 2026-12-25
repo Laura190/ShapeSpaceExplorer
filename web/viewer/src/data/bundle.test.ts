@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { makeTestBundle, type TestBundleOptions } from '../../scripts/make-test-bundle.mjs';
-import { BundleError, normalisePositions, readPoints, stackColours } from './bundle';
+import { BundleError, normalisePositions, parseManifest, readPoints, stackColours } from './bundle';
 import { FsSource, openFsBundle } from './fs-source.node';
 
 let dir: string;
@@ -40,6 +40,11 @@ describe('readPoints', () => {
     await expect(readPoints(await bundle({ broken: 'version' }))).rejects.toThrow(
       /format version 2, but this viewer reads version 1\. Open it with a newer version/,
     );
+  });
+
+  it('refuses an older format version, naming both (R3)', () => {
+    const text = JSON.stringify({ format: 'sse-bundle', format_version: 0, layers: {} });
+    expect(() => parseManifest(text)).toThrow(/format version 0, but this viewer reads version 1\. Convert the analysis again/);
   });
 
   it('refuses a file whose size does not match the manifest', async () => {
