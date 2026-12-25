@@ -195,6 +195,22 @@ The likeliest cause is load: three sessions share 4 cores, and my Experiment 3 t
 
 The page process grows by about 500 MiB, mostly during the overlay (A's figures). R1's dialog now calls its figure "outline data", and R4 should watch the process's growth on the 4 GB machine.
 
+### #130, A's rectangle brush (§8 line 2)
+I ran `098c09d`, rebased onto `master` with R5, detached:
+- typecheck and lint clean;
+- 577 unit tests with the data;
+- the whole WebKit e2e suite: 64 passed, 9 skipped;
+- the rectangle test: 10 of 10 with `--repeat-each=10`.
+
+CI is green. **Approved** (comment on #130). The `sel`/`pal` merge in `hash.ts` is right. I checked that regl-scatterplot 1.16.0 really reads `lassoType: 'rectangle'`.
+
+Three points, none blocking:
+- a single click with Rectangle chosen is stored as `'brush'` (nothing reads `origin` yet);
+- the store's `'brush'` and regl-scatterplot's own `'brush'` lasso type are different things, and a doc line would keep them apart;
+- the test hard-codes 5 score dimensions.
+
+My first comment also called a line in `Scatter.tsx`'s header stale. It isn't: it's part of my own dated note from 2026-12-23. I corrected that in a second comment.
+
 ## Rebased onto `master` after #123 merged (`8c053d1`)
 - `b8-u4`: one conflict, `TrackPanel.tsx`'s imports (`useRef` from U4, `errorMessage` from R3); kept both.
 - `b8-r1`: one conflict, `AverageView.tsx`'s imports; kept both. R1's `runAverage` took R3's `errorMessage` without a conflict (`average-panel.ts`). R3 added no header lines to the files R1 touches, so none were lost.
