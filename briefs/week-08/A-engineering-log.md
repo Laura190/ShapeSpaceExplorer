@@ -129,6 +129,7 @@
 | Viewer guide pages, reviewed by C | **PR open**; reviewer C | #125 |
 | `client-return.md`, ready to send | **Done** | this records PR |
 | Reviews: C's format-spec page | **Approved** with four points | #122 |
+| Reviews: B's U4 (Experiment 3 checked, the shape space on a canvas, "Open its track" e2e test) | **Approved**. Noted a likely import conflict with #123 in `TrackPanel.tsx`; whoever merges second resolves it | #126 |
 | Reviews: B's R1 and R5, C's licence texts with the PyInstaller decision | **Not yet: no PR was open** for them when this was written | |
 | Log and one records PR | This PR, stacked on #124 | |
 
