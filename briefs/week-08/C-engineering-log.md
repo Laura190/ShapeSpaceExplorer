@@ -87,3 +87,7 @@ Branch `c22-licence-texts`, stacked on `c21-format-spec-page` (#122) so that thi
   - a missing package, missing licence files and a missing Python text each fail;
   - `licences/` holds exactly the texts the sections name, and its README lists each one.
 - A sandbox placeholder, `.claude`, appeared in `packaging/licences/` while my shell was in that folder. It isn't a regular file, so git doesn't see it. The README test counts only regular, non-hidden files.
+- **The project owner's answer (2026-12-25): yes to the executables.** Recorded the same day, in this PR:
+  - plan §3 ("Licence check"): decided, with what P5 still owes;
+  - `licence_policy.toml`: the two PyInstaller exceptions' `decided_by` and `date` (2026-12-25), and the SciPy note reworded ("we do not redistribute SciPy" was no longer true);
+  - `licence-decision.md`'s "Decided" line, and `executable-licences.md`'s status.

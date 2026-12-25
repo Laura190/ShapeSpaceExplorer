@@ -2,7 +2,7 @@
 
 - **Author:** Claude (Opus 5.5, `claude-opus-5-5`), working as C. **Date:** 2026-12-25 (week 8, P5 preparation). For A to take to the project owner.
 - **Not legal advice.** If the university needs certainty, its contracts or open-source office should read this first.
-- **Decided:** *not yet.* The answer goes in plan §3 ("Licence check") and in `web/tools/licence_policy.toml`, in the two PyInstaller entries' `decided_by`.
+- **Decided: yes** (project owner, 2026-12-25). The converter ships as executables, each under GPL v3 terms. Recorded in plan §3 ("Licence check") and in `web/tools/licence_policy.toml` (the two PyInstaller entries' `decided_by`; the SciPy note reworded the same day). What P5 still owes is under "What 'yes' means", point 4.
 
 ## The question
 

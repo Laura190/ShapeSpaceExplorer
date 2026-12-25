@@ -39,8 +39,10 @@ when_declared = "BSD License (classifier)"
 licence = "BSD-3-Clause"
 reason = """SciPy's own code is BSD-3-Clause (LICENSE.txt in the 1.18.1 wheel). The Linux wheel also \
 bundles the GCC Fortran runtime (GPL-3.0-or-later WITH GCC-exception-3.1), libquadmath \
-(LGPL-2.1-or-later) and OpenBLAS (BSD-3-Clause-Open-MPI). We do not redistribute SciPy: users \
-install it themselves."""
+(LGPL-2.1-or-later) and OpenBLAS (BSD-3-Clause-Open-MPI). The converter's executables \
+redistribute SciPy and these libraries (project owner's yes to the executables, 2026-12-25), so \
+their texts ship beside each executable (web/converter/packaging/gather_licences.py). Users of the \
+pipx route install SciPy themselves."""
 
 [[correction]]
 ecosystem = "python"
@@ -90,8 +92,8 @@ licences = ["GPL-2.0-or-later WITH Bootloader-exception"]
 reason = """The repository's own licence (GPL-2.0-or-later), plus an exception that only adds \
 permissions. A build tool: the executables carry its bootloader, under the exception. The \
 Apache-2.0 run-time hooks it embeds make an executable a GPL v3 distribution (plan section 3)."""
-decided_by = "Proposed by C (Claude) in the P1 executables PR; for A and the project owner to accept"
-date = "2026-12-23"
+decided_by = "Proposed by C (Claude) in the P1 executables PR (2026-12-23); accepted by the project owner: yes to the executables, under GPL v3 terms (web/converter/docs/licence-decision.md)"
+date = "2026-12-25"
 
 [[correction]]
 ecosystem = "python"
@@ -106,8 +108,8 @@ ecosystem = "python"
 package = "pyinstaller-hooks-contrib"
 licences = ["GPL-2.0-or-later"]
 reason = "The repository's own licence. Its GPL hooks run at build time only; see pyinstaller."
-decided_by = "Proposed by C (Claude) in the P1 executables PR; for A and the project owner to accept"
-date = "2026-12-23"
+decided_by = "Proposed by C (Claude) in the P1 executables PR (2026-12-23); accepted by the project owner: yes to the executables, under GPL v3 terms (web/converter/docs/licence-decision.md)"
+date = "2026-12-25"
 
 # Found by the executables workflow's first Windows run (#84, 2026-12-23; C): two packages present
 # only on Windows. Neither is imported by the converter, so neither goes into the executable.
