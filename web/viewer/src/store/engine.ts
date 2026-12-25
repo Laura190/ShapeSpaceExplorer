@@ -26,6 +26,8 @@
  * B for U3).
  * Updated 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as A (ticket R2): each coalescer job is
  * an activity on the status strip while it runs.
+ * Updated 2026-12-25 by Claude (Opus 5.5, claude-opus-5-5), working as B (ticket R1): the outline cache's
+ * budget comes from the device's memory (`outlineBudgetBytes`: 50 MB at 4 GB or less).
  */
 import { effect, signal, type ReadonlySignal } from '@preact/signals';
 import { OutlineCache, readOutlineLayout, type OutlineLayout, type OutlineManifest } from '../data/outline-cache';
@@ -34,6 +36,7 @@ import { createEngineWorker } from '../engine/medoid-job';
 import { RestartCoalescer, type CancelSpacing } from '../engine/restarts';
 import { defaultPoolSize, WorkerPool } from '../workers/pool';
 import { startActivity } from '../status/activity';
+import { deviceMemoryGB, outlineBudgetBytes } from '../explorer/limits';
 import { ready } from './store';
 
 /** What a view gets to run its jobs on. */
@@ -133,7 +136,7 @@ export function followBundle(factory: PoolFactory = browserPool): () => void {
       (layout) => {
         if (controller.signal.aborted) return;
         opening = null;
-        current.value = { pool: makePool(), source, layout, spacing, outlines: new OutlineCache(source, layout) };
+        current.value = { pool: makePool(), source, layout, spacing, outlines: new OutlineCache(source, layout, { budgetBytes: outlineBudgetBytes(deviceMemoryGB()) }) };
       },
       (error: unknown) => {
         // The store has read the same tables' manifest already; a failure here is shown by the views

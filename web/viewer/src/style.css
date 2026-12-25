@@ -97,3 +97,10 @@ button.link { background: none; border: none; padding: 0; color: #0b57d0; text-d
 .status-strip { flex: 0 0 1.6rem; display: flex; align-items: center; gap: 1.25rem; padding: 0 1rem; border-top: 1px solid #ddd; font-size: 0.85em; color: #444; white-space: nowrap; overflow: hidden; }
 .status-strip .warning { color: #7a4b00; font-weight: 600; }
 .status-strip .warning:empty { display: none; }
+/* R1: the dialog before a costly average (B, 2026-12-25). */
+.cost-dialog { max-width: 34rem; border: 1px solid #999; border-radius: 6px; padding: 1rem 1.25rem; }
+.cost-dialog::backdrop { background: rgb(0 0 0 / 0.3); }
+.cost-dialog h2 { margin-top: 0; font-size: 1.1em; }
+.cost-dialog dl { display: grid; grid-template-columns: auto 1fr; gap: 0.35rem 1rem; }
+.cost-dialog dt { font-weight: 600; }
+.cost-dialog dd { margin: 0; }

@@ -16,6 +16,8 @@
  *
  * @packageDocumentation
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-24 (ticket U2).
+ * Updated by Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-25 (ticket R1): a sampled average
+ * says so in the CSV's header (`average`) and as visible text in the figure (`note`), so the PNG shows it too.
  */
 import { formatRanges } from '../data/ranges';
 import type { ComplexArray } from '../engine/complex';
@@ -34,6 +36,8 @@ export interface CsvContext {
   filters: string;
   /** Selected shapes hidden by the filters (not listed). */
   hidden: number;
+  /** R1: how the average shown was computed, when it was over a sample: "approximate (5,000 of 37,818), …". */
+  average?: string;
 }
 
 /** Characters that would end a header line. */
@@ -58,6 +62,7 @@ export function selectionCsv(
     `# dataset: ${oneLine(context.dataset.id)}, revision ${oneLine(context.dataset.revision)} (${oneLine(context.dataset.title)})`,
     `# filters: ${oneLine(context.filters)}`,
     `# shapes: ${indices.length} listed; ${context.hidden} more selected but hidden by the filters, not listed`,
+    ...(context.average !== undefined ? [`# average: ${oneLine(context.average)}`] : []),
     '# indices are 1-based, as in MATLAB: index = CellShapeData.point index' +
       (tracks ? '; track = BigCellDataStruct entry (AbsIdx); frame = position in the track, from 1' : ''),
     "# MATLAB: T = readtable('this-file.csv', 'CommentStyle', '#'); idx = T.index;",
@@ -122,6 +127,8 @@ export interface Figure {
   mean: ComplexArray | null;
   /** A title line, or none. */
   title?: string;
+  /** R1: a line drawn under the shapes, visible in the PNG too (for example "approximate (5,000 of 37,818)"). */
+  note?: string;
 }
 
 const escapeXml = (text: string): string =>
@@ -160,6 +167,9 @@ export function figureSvg(figure: Figure, size: { width: number; height: number 
   }
   if (!(x1 > x0) || !(y1 > y0)) [x0, x1, y0, y1] = [-1, 1, -1, 1];
   const pad = 0.06 * Math.max(x1 - x0, y1 - y0);
+  // A note takes a band under the shapes, a tenth of the view high.
+  const band = figure.note ? 0.1 * Math.max(x1 - x0, y1 - y0) : 0;
+  y1 += band;
   const view = [x0 - pad, y0 - pad, x1 - x0 + 2 * pad, y1 - y0 + 2 * pad].map((v) => v.toPrecision(6)).join(' ');
   const out = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${size.width}" height="${size.height}" viewBox="${view}" preserveAspectRatio="xMidYMid meet">`,
@@ -176,6 +186,10 @@ export function figureSvg(figure: Figure, size: { width: number; height: number 
   }
   if (figure.mean) {
     out.push(`<path data-shape="average" d="${pathData(figure.mean)}" fill="none" stroke="${AVERAGE_COLOUR}" stroke-width="3" vector-effect="non-scaling-stroke"/>`);
+  }
+  if (figure.note) {
+    const size = (0.45 * band).toPrecision(4);
+    out.push(`<text data-note="" x="${((x0 + x1) / 2).toPrecision(6)}" y="${(y1 - 0.25 * band).toPrecision(6)}" font-family="sans-serif" font-size="${size}" text-anchor="middle" fill="#333333">${escapeXml(figure.note)}</text>`);
   }
   out.push('</svg>');
   return out.filter((s) => s !== '').join('\n');
