@@ -39,3 +39,29 @@
 - **Browsers:** in WebKit, a deleted or `chmod 000` file read through the folder input gives `NotReadableError`, so `FolderReadError`. Chromium and Firefox are left to CI.
 - **CI's Firefox failed 2 of the 10 on #123's first run,** the two feature-column tests (deleted, and `chmod 000`): the legend said "Could not read the bundle: The operation was aborted." Firefox rejects the read of a file that's gone or unreadable since the folder was opened with a `DOMException` named **`AbortError`**, though nothing was cancelled, and `asNotFound` (`local-folder.ts`) passed every `AbortError` through as a cancel. Now only an `AbortError` while the caller's signal is aborted counts as a cancel; any other is `FolderReadError`. New unit test in `local-folder.test.ts`. Not a flaky test: it failed on all three of CI's retries.
   - Chromium and WebKit passed all 10 on CI's first run.
+- **PR:** #123, reviewer B.
+
+### Days 2-4, the Experiment 3 performance pass (branch `a8-perf`, stacked on `a8-r3-errors`)
+- **`npm run perf -- --bundle <folder>`** (`web/viewer/scripts/perf.mjs`): builds, serves with `vite preview`, drives Playwright's WebKit, prints a table, writes JSON. Results and the machine: `briefs/week-08/exp3-performance.md`. The plan's §7.1 row now says how to rerun it weekly; §8's memory line has the first numbers.
+- **`window.sseViewer`** (`src/status/diagnostics.ts`): read-only figures for the script, the sha256 check's counts and the outline cache's bytes against its budget. Nothing in the app reads them.
+- **Three things the first run got wrong, fixed before any number was kept:**
+  - **Opening "took" 25.6 s.** That was Playwright handing the folder's 1,000-odd files to the browser for `setInputFiles` (22-25 s every run), not the app (read 66 ms, drawn 768 ms). Every time is now taken on the page's clock, from the folder input's `change` event, the lasso's `pointerup`, and so on, until the result shows (`waitForFunction` with `raf` polling returning `performance.now()`).
+  - **The lasso missed 11 points** at the plot's edge (37,807 of 37,818). The script zooms out one wheel step first.
+  - **The Slicer step timed nothing:** 5 × 5 is the Slicer's default. It now times the first showing (5 × 5), then 3 × 3 and back to 5 × 5.
+  - Also, the memory sampler found no process: Playwright's Linux WebKit is the WPE build, whose page process is `WPEWebProcess`, not `WebKitWebProcess`.
+- **Heap profile without Chromium:** WebKit can't report its heap to the page, but on Linux the page process's RSS can be read from `/proc`, as E5 did for Chromium's renderers. That answers §8's line, so I didn't ask to install Chromium. Disk is unchanged.
+- **Three runs, medians** (WebKit, headless, i5-3550, 7.7 GB):
+  - open until drawn 1.19 s;
+  - 60 fps idle, 9.2 fps panning;
+  - all-shape average 5.70 s the first time (with the sha256 check), 5.03 s the second; the overlay 1.4 s and 0.7 s after that;
+  - a feature 188 ms the first time, 136 ms again;
+  - Slicer 5 × 5 2.53 s;
+  - Track Viewer first showing 575 ms.
+  - Outline cache peak 3.9 MiB of 64 MiB; page process 440 MiB opened, peak 915-973 MiB.
+
+### Slow steps (over a second, or feeling stuck): suggestions, not fixed this week
+1. **The overlay after a whole-selection average** takes 0.7-1.6 s more, and the page process grows by about 300 MiB while it runs, in both runs; the average itself adds less. It reads 1,000 sampled outlines as 1,000 single 4 KiB slot reads (`readOutline` in `stream-mean.ts`), through `File.slice()`. **Suggestion:** read them through the outline cache (E2), which batches a chunk's shapes into one whole-chunk read when enough of them are wanted, and check whether WebKit's `Blob.slice` reads are what holds the memory. Owner: A (U2's code), week 9 or 10.
+2. **The all-shape average, 5-5.7 s,** shows progress the whole time, so it doesn't feel stuck. It is R1's case (B): the dialog's projected time should be about 5 s on this machine in WebKit.
+3. **The Space Slicer's first showing, 2.5 s:** the toolbar shows "Averaging the strips… N%" throughout. Not stuck. No change suggested.
+4. **Panning at 9-11 fps** is headless WebKit without a GPU, and the strip shows the low rate as it should. Measure on real hardware in R4 before drawing any conclusion.
+5. **The Track Viewer's first showing was 0.49-0.59 s here,** against B's 1.25-1.52 s on #112. Not over a second here. My run comes last, after the averages and the Slicer, but the tracks files hadn't been read by then. One guess, not checked: B's figure included the first paint of the tab's panels. **Suggestion:** B reruns their measurement on `master` with this script's method (page clock, from the tab's click to `current-contour`) before moving the index read to the background.
