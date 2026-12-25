@@ -431,7 +431,9 @@ function normalisePath(path: string): string {
  * @remarks
  * "Not there" is a `DOMException` named `NotFoundError`, or `TypeMismatchError` (a folder where a file
  * was asked for, or the reverse), or the `TypeError` thrown for a name the file system cannot hold.
- * Abort reasons and this module's own errors pass through unchanged.
+ * Abort reasons and this module's own errors pass through unchanged; an `AbortError` while the call's
+ * signal is not aborted is a refused read ({@link FolderReadError}), as Firefox gives for a file gone
+ * since the folder was opened.
  *
  * @param error - What the browser threw.
  * @param path - The path that was asked for.
@@ -444,7 +446,11 @@ function asNotFound(error: unknown, path: string, signal?: AbortSignal): unknown
   if (signal?.aborted && error === signal.reason) return error;
   if (error instanceof FileNotFoundError || error instanceof FolderReadError) return error;
   if (error instanceof DOMException) {
-    if (error.name === 'AbortError') return error;
+    // Firefox rejects the read of a file deleted or made unreadable since the folder was opened with an
+    // AbortError ("The operation was aborted."), though nothing was cancelled. Only an abort of the
+    // caller's own signal is a cancel. *Fixed 2026-12-25 by Claude (Opus 5.5, claude-opus-5-5) as A
+    // (R3), found by e2e/r3-errors.spec.ts in CI's Firefox.*
+    if (error.name === 'AbortError') return signal?.aborted ? error : new FolderReadError(path, error);
     if (error.name === 'NotFoundError' || error.name === 'TypeMismatchError') return new FileNotFoundError(path);
   }
   if (error instanceof TypeError) return new FileNotFoundError(path);
