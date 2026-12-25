@@ -79,8 +79,9 @@ viewer shows with the data set. `.\sse-convert.exe convert --help` lists every o
 
 ## What you should see
 
-Converting Experiment 1 took **about 70 to 80 seconds** on the development computer (Linux), and
-Experiment 3 about 4 minutes. A laptop may take two or three times as long. With the downloaded
+Converting Experiment 1 took **about 70 to 80 seconds** on the development computer (Linux). A
+dataset of about 38,000 shapes (Experiment 3) takes **about 5 minutes** with the downloaded
+converter, and needs about 600 MB of memory. A laptop may take two or three times as long. With the downloaded
 converter, nothing appears for the first few seconds (about 3 on Windows).
 
 The converter then prints what it is doing, one step at a time. A successful run of Experiment 1
@@ -156,3 +157,6 @@ Experiment 1, with only the folder names changed.*
 
 *Revised 2026-12-24 by Claude (Opus 5.5, `claude-opus-5-5`) as C, after A's review of the
 guide on master: the example bundle goes in `SSE`, outside Documents, and why.*
+
+*Updated 2026-12-25 by Claude (Opus 5.5, `claude-opus-5-5`) as C: Experiment 3's time and memory
+with the downloaded Linux converter (run #30), for P3 and C4.*

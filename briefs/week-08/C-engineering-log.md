@@ -41,3 +41,21 @@
 
 ### Checks before the PR
 - Converter tests with `SSE_EXAMPLE_DATA` set: **370 passed, 4 skipped** (3 Windows-only, and the `SSE_EXECUTABLE` test); 354 before, plus the 16 new runs. `check_converter_version.py origin/master`: no version change needed (no file users install changed). Tools tests: 64 passed (46 before). Ruff check and format clean over `web/converter`, `web/tools` and `web/schema`.
+
+### Task 3: Experiment 3 with the executable (C4, P3's guide)
+- **The executable:** run #30's Linux artifact (run 51721711300, `master` at `866f1cd`), downloaded with `gh run download` into the scratchpad. `sse-convert --version` says `0.2.0 (commit 866f1cd73170; Python 3.12.16 on Linux)`.
+- **Command:** `sse-convert convert "<experiment 3>" <out> --dataset-id sse-experiment-3 --dataset-revision 1 --title "Experiment 3" --licence CC-BY-4.0 --pixel-size-um 0.322 --frame-interval-min 5 --image-size-px 1024 1024`, timed with `/usr/bin/time -v`.
+- **Results, two runs:**
+
+  | | Run 1 | Run 2 |
+  |---|---:|---:|
+  | Wall time | 5 min 21 s | **5 min 9 s** |
+  | model / points / features / shapes / tracks | 72 / 21 / 125 / 39 / 63 s | 88 / 25 / 124 / 29 / 42 s |
+  | Peak memory (`time -v`, max RSS) | 541 MB | 572 MB |
+  | CPU share | 87% | 88% |
+
+  - **Bundle:** 215.6 MB (215,658,941 bytes), 158 files. **Byte-identical** to the development converter's Experiment 3 bundle in `$SSE_EXAMPLE_DATA/bundles/exp3`: every file's sha256 is the same.
+  - **`sse-convert check`:** passes, in 2.7 s and 118 MB.
+- **Why slower than `size-report.md`'s 3 min 51 s:** the machine is shared with the other team sessions. The load average was 6-7 on 4 cores during both runs, and I was downloading wheels during run 1. The executable runs the same code, so a quiet-machine time should be near 3 min 51 s, plus a few seconds of unpacking. The guide says **"about 5 minutes"**, which holds either way, and keeps "a laptop may take two or three times as long".
+- **Changed:** the guide's "What you should see" (`docs/converter_convert.markdown`: "a dataset of about 38,000 shapes (Experiment 3) takes about 5 minutes … about 600 MB of memory"), and the plan's C4 row.
+- Both bundles were deleted the same day. The three executables stay in the scratchpad for task 2 until it's done.
