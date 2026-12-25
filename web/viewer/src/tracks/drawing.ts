@@ -8,8 +8,12 @@
  *   the current frame's centre in orange; the current contour in thick orange. Equal axes.
  *
  * Both panels use a `viewBox` in data units with `preserveAspectRatio="xMidYMid meet"` (equal axes),
- * and strokes with `vector-effect: non-scaling-stroke`. A point is a zero-length round-capped stroke,
- * so all of Experiment 3's 37,818 shapes are one path, the same size at any scale. y is negated.
+ * and strokes with `vector-effect: non-scaling-stroke`. A point is a zero-length round-capped stroke.
+ * y is negated.
+ *
+ * The shape space's grey background (every shape: 37,818 in Experiment 3) is drawn on a canvas under
+ * the SVG, with the same mapping ({@link meet}, {@link drawDots}). As one SVG path it was repainted at
+ * every frame step: about 300 ms a step in WebKit (week-8 log, U4).
  *
  * @packageDocumentation
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-24 (ticket U4).
@@ -65,10 +69,72 @@ export function bounds(xy: ArrayLike<number>, stride = 2): Box | null {
  * @returns `"minX minY width height"`.
  */
 export function viewBox(b: Box, pad = 0.04): string {
+  return viewBoxNumbers(b, pad).join(' ');
+}
+
+/**
+ * The numbers of {@link viewBox}, as drawn: min x, min y, width, height (y up, so min y is -top).
+ *
+ * @param b - The box.
+ * @param pad - The margin (default 4%).
+ * @returns The four numbers, each to 7 significant figures.
+ */
+export function viewBoxNumbers(b: Box, pad = 0.04): [number, number, number, number] {
   const w = Math.max(b.x1 - b.x0, 1e-12);
   const h = Math.max(b.y1 - b.y0, 1e-12);
   const m = pad * Math.max(w, h);
-  return [b.x0 - m, -(b.y1 + m), w + 2 * m, h + 2 * m].map(n4).join(' ');
+  const [x, y, vw, vh] = [b.x0 - m, -(b.y1 + m), w + 2 * m, h + 2 * m].map((v) => Number(n4(v)));
+  return [x, y, vw, vh];
+}
+
+/** Maps a point in data units (y up) to pixels: `px = x * scale + dx`, `py = -y * scale + dy`. */
+export interface Mapping {
+  scale: number;
+  dx: number;
+  dy: number;
+}
+
+/**
+ * The mapping an SVG with `preserveAspectRatio="xMidYMid meet"` uses for a `viewBox` in an element of
+ * `width` × `height` pixels: one scale (equal axes), the view centred on the spare side.
+ *
+ * @param vb - The viewBox, from {@link viewBoxNumbers}.
+ * @param width - The element's width, pixels.
+ * @param height - Its height, pixels.
+ * @returns The mapping.
+ */
+export function meet(vb: readonly [number, number, number, number], width: number, height: number): Mapping {
+  const [x, y, w, h] = vb;
+  const scale = Math.min(width / w, height / h);
+  return { scale, dx: (width - w * scale) / 2 - x * scale, dy: (height - h * scale) / 2 - y * scale };
+}
+
+/**
+ * Draws dots (filled circles), as {@link dotsPath} with a round cap, on a canvas, skipping NaN.
+ *
+ * @param ctx - The canvas's 2D context, already scaled for the device's pixel ratio.
+ * @param xy - The points, `[x, y, …]`, y up.
+ * @param m - The mapping, from {@link meet}.
+ * @param radius - The dot's radius, pixels (half the SVG's stroke width).
+ * @param colour - The fill.
+ * @returns The number of dots drawn.
+ */
+export function drawDots(ctx: CanvasRenderingContext2D, xy: ArrayLike<number>, m: Mapping, radius: number, colour: string): number {
+  ctx.beginPath();
+  let n = 0;
+  for (let k = 0; k + 1 < xy.length; k += 2) {
+    const x = xy[k];
+    const y = xy[k + 1];
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    const px = x * m.scale + m.dx;
+    const py = -y * m.scale + m.dy;
+    ctx.moveTo(px + radius, py);
+    ctx.arc(px, py, radius, 0, 2 * Math.PI);
+    n++;
+  }
+  ctx.fillStyle = colour;
+  ctx.fill();
+  return n;
 }
 
 /**

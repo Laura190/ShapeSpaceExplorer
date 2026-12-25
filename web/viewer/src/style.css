@@ -88,6 +88,9 @@ button.link { background: none; border: none; padding: 0; color: #0b57d0; text-d
 .track-panels figcaption { font-size: 0.9em; color: #444; margin-bottom: 0.25rem; }
 .track-svg { flex: 1; min-height: 0; width: 100%; height: 100%; }
 .track-status { padding: 1rem; }
+/* The shape space: every shape on a canvas, the track over it in an SVG of the same size (B, 2026-12-25). */
+.track-space { flex: 1; min-height: 0; position: relative; }
+.track-layer { position: absolute; inset: 0; width: 100%; height: 100%; }
 
 /* R2: the status strip at the foot of the page. One line of fixed height that never wraps, so a changing
    frame rate never resizes the plot above it. Added 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as A. */
