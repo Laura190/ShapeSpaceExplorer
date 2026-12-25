@@ -59,3 +59,31 @@
 - **Why slower than `size-report.md`'s 3 min 51 s:** the machine is shared with the other team sessions. The load average was 6-7 on 4 cores during both runs, and I was downloading wheels during run 1. The executable runs the same code, so a quiet-machine time should be near 3 min 51 s, plus a few seconds of unpacking. The guide says **"about 5 minutes"**, which holds either way, and keeps "a laptop may take two or three times as long".
 - **Changed:** the guide's "What you should see" (`docs/converter_convert.markdown`: "a dataset of about 38,000 shapes (Experiment 3) takes about 5 minutes … about 600 MB of memory"), and the plan's C4 row.
 - Both bundles were deleted the same day. The three executables stay in the scratchpad for task 2 until it's done.
+
+### Task 2: the licence texts for the executables (P5 preparation)
+Branch `c22-licence-texts`, stacked on `c21-format-spec-page` (#122) so that this log isn't added by two PRs at once.
+
+- **Listed again: run #30** (51721711300, `866f1cd`), all three artifacts downloaded with `gh run download`. PyInstaller 6.22.3 went into a separate scratchpad environment (`uv venv`; the converter's `.venv` here doesn't have it), and a short script listed each archive with `CArchiveReader`, the reader `build_executable.py` uses.
+  - Outer entries: Linux 234, Windows 231, macOS 220 (295, 251 and 278 in week 6, before Pillow, readline, setuptools, pluggy and pytest were left out).
+  - The `PYZ`'s top-level packages outside the standard library are `numpy`, `scipy`, `h5py` and `sse_convert` on every system. Nothing else came in.
+  - Native libraries: Linux 19, Windows 56 (47 of them Microsoft's runtime), macOS 6. `docs/executable-licences.md` has the new table.
+- **Versions read from the libraries** (extracted from the archive, then their version strings): OpenSSL 3.0.2, zlib 1.2.11, liblzma 5.2.5, bzip2 1.0.8 and libstdc++ `GLIBCXX_3.4.30` (GCC 12) on Linux. These are **Ubuntu 22.04's** libraries: `executables.yml` builds on ubuntu-22.04 for glibc reasons. libaec is 1.1.4 (its source path is in the library), OpenBLAS is 0.3.34, and HDF5 is 2.0.0. On Windows and macOS, OpenSSL is 3.0.16 and h5py's zlib is 1.3.2.
+- **Found:**
+  - **expat and libmpdec** are built into Python on all three systems (`pyexpat`, `_decimal`), and the first list didn't name them. CPython's `Doc/license.rst` covers them.
+  - **python.org has no Windows build of 3.12.16** (NuGet's `python` package stops at 3.12.10, the last 3.12 release with Windows binaries). setup-python's 3.12.16 is built from source, so there is no official Windows `LICENSE.txt` to copy. I keep `Doc/license.rst` at `v3.12.16` instead, for every system. It holds the PSF licence and the incorporated software's licences (OpenSSL's Apache 2.0, expat, libffi, zlib, libmpdec).
+  - **numpy's Windows wheel brings `msvcp140`.** That's one more Microsoft file, so Microsoft's terms apply through numpy as well as Python.
+  - **SciPy's licence file names libquadmath's LGPL 2.1 without its text**, so the full text is kept from GCC (`COPYING.LIB`).
+  - **The deployed viewer has no licence notices:** `main-*.js` on Pages (74 KB) contains none, yet it bundles preact, @preact/signals and regl-scatterplot (MIT). This isn't part of the executables; it's in the decision note as an either-way item for P5 or A.
+  - SciPy's macOS `macosx_14_0` wheel carries libgfortran, libquadmath and libgcc_s, but the macOS executable doesn't contain them: nothing in `scipy.io`'s imports links them there. The wheel's licence file is shipped whole anyway, which is harmless.
+- **The texts not in the build environment** were fetched once into `web/converter/packaging/licences/`, with a README giving each one's version, licence and URL: CPython `Doc/license.rst` (v3.12.16), libaec `LICENSE.txt` (v1.1.4, GitHub mirror), bzip2 `LICENSE` (1.0.8, sourceware), xz `COPYING` (v5.2.5), and GCC 12's `COPYING3`, `COPYING.RUNTIME` and `COPYING.LIB`.
+- **`packaging/gather_licences.py`** (standard library only) writes one `THIRD-PARTY-LICENCES.txt` per system: a contents list, then a numbered section per component with its licence and every text. Wheel texts come from the build environment's `dist-info` (all of `licenses/`, the main `LICENSE` first). It exits 1 if a package or kept text is missing, so a new Python pin fails until its text is fetched. **Not added to the workflow** (brief: that's P5).
+- **Drafts**, in `web/converter/docs/licence-drafts/`, made from each system's pinned wheels (how: its README): Linux 6,648 lines and 11 sections; Windows 5,317 and 9; macOS 5,331 and 8. A second run gave identical files.
+- **Decision note:** `web/converter/docs/licence-decision.md`, for A to take to the project owner. It's a little over a page. Recommendation: yes. **The project owner's answer isn't in yet**, so plan §3 says "pending" and `licence_policy.toml` is unchanged; both get the answer and `decided_by` when it comes.
+- **Tests:** `tests/test_gather_licences.py`, 10 tests on fake wheels laid out like the real ones:
+  - every system gathers with the kept texts;
+  - the system-specific sections;
+  - the order of the files;
+  - the contents list agrees with the section numbers;
+  - a missing package, missing licence files and a missing Python text each fail;
+  - `licences/` holds exactly the texts the sections name, and its README lists each one.
+- A sandbox placeholder, `.claude`, appeared in `packaging/licences/` while my shell was in that folder. It isn't a regular file, so git doesn't see it. The README test counts only regular, non-hidden files.
