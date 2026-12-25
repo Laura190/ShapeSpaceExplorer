@@ -18,6 +18,16 @@ Email attachments aren't an option: the zip is about 54 MB.
 
 ## Day 4 of week 9: build and send
 
+> **Built early, 2026-12-25 (week 7), when the project owner asked C to do it.** Steps 1–3 are done; step 3's upload to the file share and step 4 are the owner's.
+> - Run [#30](https://github.com/Laura190/ShapeSpaceExplorer/actions/runs/51721711300) on `master` at `866f1cd`. All three jobs passed.
+> - Version line: `sse-convert 0.2.0 (commit 866f1cd73170; Python 3.12.10 on Windows)`.
+> - `sse-convert-Windows-X64.zip`: 53,670,306 bytes, SHA-256 `a8ecd7e2beaf26c4d9132143d9b7284c0f8320dd9886167592584ebf16b174b9`. It holds one file, `sse-convert.exe` (54.0 MB).
+> - The build's archive check passed (1287 entries).
+> - **The GitHub artifact expires on 2027-01-08.** The downloaded zip doesn't expire.
+> - **Rebuild on day 4 only if the converter changes before then:** if a PR changes `web/converter/` (other than Markdown) or bumps the version, rerun steps 1–3. Otherwise this build is the one the client gets, and the day-5 `--version` line must name `866f1cd73170`.
+>
+> *Added 2026-12-25 by Claude (Opus 5.5, `claude-opus-5-5`), working as C.*
+
 1. **Build from `master`.** On GitHub: **Actions**, then **Converter executables**, then **Run workflow**, with branch `master`. Or run `gh workflow run executables.yml --ref master`. It takes a few minutes. If the macOS job waits for a runner, ignore it: only Windows matters here.
 2. **Record the build** in C's week-9 log: the run's number, the commit, and the version line. The Windows job's summary shows the version line, for example `sse-convert 0.2.0 (commit 1c3f946458ed; Python 3.12.16 on Windows)`.
 3. **Download** `sse-convert-Windows-X64` from the run's **Artifacts**, then put the zip on your file share. Keep the file's name.

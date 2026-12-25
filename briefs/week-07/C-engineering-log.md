@@ -109,3 +109,33 @@ Two points to fix, and one note:
 
   Both macOS jobs were first cancelled with "not acquired by Runner of type hosted" (capacity, as in week 6's problem 5). I reran the failed jobs, and both passed: all 16 checks are green.
 - The install page's size table now says 54, 31 and 72 MB.
+
+## Review of A's #116 (follow-ups to my reviews of #109 and #113)
+- **Approved** in a [comment](https://github.com/Laura190/ShapeSpaceExplorer/pull/116#issuecomment-8044971139), at head `ce963ee`.
+- **CI:** I ran the step's two tests on nine file lists. All gave the intended `code` / `python-os`, and a Markdown-only converter PR no longer asks for macOS.
+  - Nit, fine to leave: in a mixed PR, a converter Markdown file still asks for macOS. Dropping Markdown before the path test would fix it.
+- **U5:** the viewer's new NaN check can't refuse a bundle the converter wrote:
+  - `writer.py` computes `missing` from the float32 values, after refusing infinite values;
+  - `sse-convert check` already verifies the same count;
+  - `missing` is required by `manifest.schema.json`, so the viewer's default of 0 only covers an invalid manifest.
+- #111, #114 and #116 merged the same day.
+
+## The client's executable, built early (2026-12-25)
+The project owner asked for the week-9 build now, so I ran the hand-over checklist's steps 1–3 two weeks early.
+- **Build:** run [#30](https://github.com/Laura190/ShapeSpaceExplorer/actions/runs/51721711300) of *Converter executables* on `master` at `866f1cd` (after #118). All three jobs passed. The zipped artifacts (the executables are 54.0, 72.3 and 30.6 MB, as in #111):
+
+  | System | Artifact |
+  |---|---|
+  | Windows | 53.7 MB |
+  | Linux | 71.7 MB |
+  | macOS | 30.3 MB |
+- **Windows checks:**
+  - the archive check passed (1287 entries);
+  - version line `sse-convert 0.2.0 (commit 866f1cd73170; Python 3.12.10 on Windows)`.
+- **Download:** the artifact's zip, byte for byte, is at `~/Downloads/sse-convert-Windows-X64.zip` on the project owner's machine:
+  - SHA-256 `a8ecd7e2beaf26c4d9132143d9b7284c0f8320dd9886167592584ebf16b174b9`;
+  - it holds only `sse-convert.exe`.
+- **Not done by C:** the upload to the owner's file share and the email to the client (checklist step 4). Both are the owner's; C has no access to the share.
+- **Written back** into `web/converter/docs/week9-handover.md`:
+  - the GitHub artifact expires on 2027-01-08;
+  - day 4 rebuilds only if the converter changes before then.
