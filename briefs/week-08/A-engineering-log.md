@@ -139,10 +139,10 @@
 ### Day 5, B's R1 (#129) and R5 (#131) reviewed; B re-approved #123
 - **#123:** B approved it again at 9391b81 (C's two states). B left two notes, both left as they are: an unreadable manifest also reads as "changed", with the same advice; and "looks like" could soften "a conversion that did not finish".
 - **#129 (R1): approved.** Three points, none blocking:
-  - **the projection is about a quarter low in WebKit.** Its stream constant is E5's Chromium run; `npm run perf` measured 5.0-5.7 s for all of Experiment 3 against a projected 3.9 s. To recalibrate once #123, #124 and #129 are in;
+  - **the projection is about a quarter low in WebKit.** Its stream constant is E5's Chromium run; `npm run perf` measured 5.0-5.7 s for all of Experiment 3 against a projected 3.9 s. To recalibrate once #123, #124 and #129 are in. ~~(wrong)~~ *Corrected the same day: the 5.0-5.7 s were taken under load. On a quiet machine the projection is close (3.9 s against 3.42-3.70 s measured); correction posted on #129;*
   - the memory trigger can't fire with `OVERLAY_MAX` at 1,000;
   - a modal on every costly drag is a UAT question.
-- **What I owe from it:** after #129, `npm run perf`'s all-shapes step would wait for ever at the cost dialog. Whichever merges second, I make the script click **Run it** and record the projected seconds beside the measured ones.
+- **What I owe from it:** after #129, `npm run perf`'s all-shapes step would wait for ever at the cost dialog. *Done the same day in #124 (5275a7e): the script clicks **Run it** and records the projected seconds.*
 - **#131 (R5): approved.** Three points, none blocking:
   - the plot has no keyboard selection, so the guide should point to the Slicer and "Open its track";
   - Okabe-Ito's yellow is pale on white;
@@ -167,6 +167,6 @@
 | Not in the brief: a rectangle brush (the project owner asked) | **PR open**; reviewer B | #130 |
 | Log and one records PR | This PR, stacked on #124 | |
 
-**A's list for week 9:** `--url` for `npm run perf`; the viewer's third-party notices (C's find on #128); the rectangle in the viewer guide, with the keyboard route to a selection and a line on Okabe-Ito's yellow; `npm run perf` clicking R1's "Run it", then recalibrating R1's projection with B; #130's conflicts with #131; the plan's P3 and P6 notes once #122 merges.
+**A's list for week 9:** `--url` for `npm run perf`; the viewer's third-party notices (C's find on #128); the rectangle in the viewer guide, with the keyboard route to a selection and a line on Okabe-Ito's yellow; #130's conflicts with #131; the plan's P3 and P6 notes once #122 merges.
 
 Flaky tests this week: none seen. The Firefox failure on #123 failed on every retry: a real difference between browsers, not flakiness.
