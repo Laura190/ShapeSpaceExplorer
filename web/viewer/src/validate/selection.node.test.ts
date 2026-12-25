@@ -3,7 +3,13 @@
  * command line on the committed fixture bundle.
  *
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-24 (ticket U2).
+ * Updated 2026-12-25 by Claude (Opus 5.5, claude-opus-5-5), working as A (U2, while the client is away):
+ * with `SSE_EXAMPLE_DATA`, the whole command against MATLAB's own numbers for the five index sets of
+ * `golden_exp1.json`, which MATLAB averaged by the Explorer's rule (reference = medoid of `SCORE(:,1:2)`,
+ * then `shapemean`). Each set is written as the Explorer's CSV, and its golden reference and mean in
+ * `average_selection.m`'s format. Only `average_selection.m` itself is not exercised.
  */
+import { existsSync, readFileSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -64,5 +70,41 @@ describe('npm run validate -- --selection', () => {
     expect(await main(['--selection', csv], () => undefined)).toBe(2);
     await writeFile(csv, selectionCsv(Uint32Array.of(0), { stack: new Uint16Array(132) }, { ...ctx, dataset: { ...ctx.dataset, id: 'other' } }));
     expect(await main(['--bundle', FIXTURE, '--selection', csv, '--matlab', json], () => undefined)).toBe(2);
+  });
+});
+
+const DATA = process.env.SSE_EXAMPLE_DATA;
+const BUNDLE = DATA === undefined ? '' : join(DATA, 'bundles', 'exp1');
+const GOLDEN = DATA === undefined ? '' : join(DATA, 'golden', 'golden_exp1.json');
+const haveData = DATA !== undefined && existsSync(join(BUNDLE, 'manifest.json')) && existsSync(GOLDEN);
+
+interface GoldenSet {
+  name: string;
+  indices: number[];
+  reference_index: number;
+  mean: { re: number[]; im: number[] };
+}
+
+describe.skipIf(!haveData)('npm run validate -- --selection, against MATLAB (golden_exp1.json)', () => {
+  let dir = '';
+  afterAll(() => rm(dir, { recursive: true, force: true }));
+  const sets = haveData ? (JSON.parse(readFileSync(GOLDEN, 'utf8')) as { index_sets: { sets: GoldenSet[] } }).index_sets.sets : [];
+
+  it('passes every case on all five golden index sets', { timeout: 60_000 }, async () => {
+    expect(sets.map((s) => s.name)).toEqual(['first_50', 'stack_1', 'random_500_seed_42', 'siKif1C_stacks_1_45', 'all']);
+    dir = await mkdtemp(join(tmpdir(), 'sse-selection-golden-'));
+    for (const set of sets) {
+      const csv = join(dir, `${set.name}.csv`);
+      const json = join(dir, `${set.name}.json`);
+      // The Explorer saves ascending indices; MATLAB's mean doesn't depend on the order.
+      const indices = [...set.indices].sort((a, b) => a - b);
+      const ctx = { dataset: { id: 'sse-experiment-1', revision: '1', title: 't' }, filters: 'none', hidden: 0 };
+      await writeFile(csv, selectionCsv(Uint32Array.from(indices, (i) => i - 1), { stack: new Uint16Array(7845) }, ctx));
+      await writeFile(json, JSON.stringify(matlab({ n: indices.length, indices, reference_index: set.reference_index, mean: set.mean })));
+      const log: string[] = [];
+      const code = await main(['--bundle', BUNDLE, '--selection', csv, '--matlab', json], (l) => log.push(l));
+      expect(code, `${set.name}:\n${log.join('\n')}`).toBe(0);
+      expect(log.join('\n')).toMatch(/4 passed, 0 failed, 0 skipped/);
+    }
   });
 });

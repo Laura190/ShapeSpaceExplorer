@@ -139,3 +139,32 @@ GitHub reported the PR **`CLEAN`, `MERGEABLE`**, so the skipped and step-skipped
   - **Fix:** the handler and the timer return once the plot is cancelled or its context lost.
   - **Result:** 40 runs out of 40 passed; the whole WebKit suite gave 40 passed and 7 skipped. Fixed in this PR rather than a separate one, because CI on any viewer PR could hit it.
 - **Merged `master` into this branch** (#112, #114 and #116 had landed): the log conflicted with #116's sections, and both are kept, #116's first. Rechecked after the merge: typecheck and lint clean, 539 unit tests passed with the data, and WebKit e2e as above.
+
+### Reviews and `master` runs, the rest of the day (records)
+- **B's #112, second look:** B fixed everything in `bd0c5e7`. The shared read no longer holds one caller's signal (`untilAborted`). The index is keyed by the opened bundle (`of: Opened`). `readTrackIndex` checks shape ranges and overlaps. The byte order is stated, and Experiment 3's first showing is timed at 1.25-1.52 s. I read the diff and **approved** it, ready to merge. Merged; its `master` run passed.
+- **The `master` run after #113 (mine) was marked failed**, but every test job had passed. The macOS job never got a runner ("not acquired by Runner of type hosted … capacity constraints") and was cancelled after 15 minutes. A rerun failed the same way. I left it: the next `master` run, after #111, passed every job including macOS, on code that contains #113. A push to `master` still asks for macOS whatever changed, so this can happen again: read the other jobs before calling such a run a code failure.
+- **`master` runs after #117, #116 and #118** (mine): all passed, macOS included. The run after C's #114 was cancelled; that one is C's.
+- **#116 and #118 each conflicted with `master`** in this log, after the other's merge. C might have pulled #116 to review it, so I merged `master` into each branch instead of rebasing and force-pushing. Both sections are kept, in merge order.
+- **C's review of #116: approved,** with one nit: converter Markdown in a mixed PR still asked for macOS. Fixed below.
+
+## 2026-12-25
+
+### U2: everything short of the client's files (branch `a7-records`)
+The client is away, so their three JSON and PNG files won't come this week. The project owner said to do what can be done without them.
+- **The whole `validate --selection` path against real MATLAB numbers.**
+  - `golden_exp1.json`, which the client ran in MATLAB R2024a in week 3, already holds five index sets averaged by **the Explorer's rule**: its `index_sets.rule` says reference = medoid of `SCORE(:,1:2)` (`getCenterCoordinate`, first minimum), mean = `shapemean(set, reference)`. The sets are `first_50`, `stack_1`, `random_500_seed_42`, `siKif1C_stacks_1_45` (5,009) and `all` (7,845).
+  - For each, I wrote the Explorer's selection CSV and a JSON in `average_selection.m`'s format (`sse-matlab-selection` 1) holding the golden reference and mean. Then I ran `npm run validate -- --bundle exp1 --selection <csv> --matlab <json>`.
+  - **All 4 cases pass on all 5 sets.** Every reference matches. The largest differences are 9.4e-9, 8.8e-9, 3.0e-9, 8.1e-10 and 1.3e-9 against the 1e-5 gate. Each run takes 0.6-1.3 s.
+  - The golden index lists are already ascending, as the Explorer saves them, so no reordering was needed.
+  - **Each wrong answer is caught:** reference 18 for 17, one value of the mean moved by 1e-4 of its largest, or one shape dropped. Each fails its own case only, and exits 1.
+  - **Now a test:** `selection.node.test.ts` runs the five sets when `SSE_EXAMPLE_DATA` is set (1.3 s), and skips without it.
+- **Our side hasn't moved since the client was sent the files:** `scripts/client-selections.mjs`, run with `master`'s code on the Experiment 1 bundle, re-makes the three CSVs, the three `-viewer.svg` files and `summary.json` **byte for byte**. References 3479, 5014 and 3872 are as sent.
+- **Still not covered:** `average_selection.m`'s first run (I read it line by line against MATLAB on day 1; it has never run), and the client's look at their PNGs beside our SVGs. U2 stays open until those come back; the plan's U2 row says so.
+
+### C's nit on #116: converter Markdown in a mixed PR no longer asks for macOS (branch `a7-records`)
+- `ci.yml`'s `What changed` drops Markdown before the converter-path test, as C suggested: `grep -vE '\.(md|markdown)$' | grep -E '^(web/converter/|\.github/workflows/ci\.yml$)' >/dev/null`. The `code = false` test isn't needed any more.
+- **The last `grep` has no `-q`.** The step has no `pipefail` (the `changes` job sets no `shell:`, so GitHub runs `bash -e`). But if `pipefail` were ever added, a `-q` that stops reading early could make the first `grep` fail on a closed pipe, and macOS would be wrongly skipped.
+- **Ran the step's script outside GitHub** on C's nine file lists plus a push and a 1,700-file converter list, each with and without `pipefail`. All gave the intended `code` and `python-os`. C's row 8 (converter `.md` plus viewer `.ts`) now gets no macOS. Converter code, `ci.yml` and a push still get everything.
+
+### Week 8
+R2 is finished (#117, #118), a week early, and U2 waits only on the client. So A's week 8 is free for the owner to plan; the plan's §9.1 row 8 already shows R2 struck out.

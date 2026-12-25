@@ -40,6 +40,7 @@ jobs:
   # empty output counts as "changed", so a fault here runs more, never less.
   # Added by Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-24. Updated the same day, after
   # C's review of #109: `.markdown` counts as Markdown, and a Markdown-only PR never asks for macOS.
+  # Updated 2026-12-25 (A, C's nit on #116): converter Markdown in a mixed PR doesn't ask for macOS.
   changes:
     name: What changed
     runs-on: ubuntu-24.04
@@ -70,9 +71,12 @@ jobs:
             # An empty list prints one empty line, which is not Markdown, so it counts as code.
             # Markdown is *.md and *.markdown (the converter guide's pages in docs/; C's review of #109).
             printf '%s\n' "$files" | grep -qvE '\.(md|markdown)$' || code=false
-            # macOS only for a converter or workflow change that is not Markdown alone: a skipped
-            # job would still wait in the macOS queue (C's review of #109, point 1).
-            if [ "$code" = false ] || ! printf '%s\n' "$files" | grep -qE '^(web/converter/|\.github/workflows/ci\.yml$)'; then
+            # macOS only for a converter or workflow file that is not Markdown: a skipped job would
+            # still wait in the macOS queue (C's review of #109, point 1). Markdown is dropped first, so
+            # converter docs in a mixed PR don't ask for macOS either (C's nit on #116). The step has no
+            # pipefail (no `shell:`), but the last grep reads all its input (no -q) so it stays right if
+            # one is added: the first grep can't then fail from a closed pipe.
+            if ! printf '%s\n' "$files" | grep -vE '\.(md|markdown)$' | grep -E '^(web/converter/|\.github/workflows/ci\.yml$)' >/dev/null; then
               os='["ubuntu-24.04","windows-latest"]'
             fi
           fi
