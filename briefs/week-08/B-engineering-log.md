@@ -160,6 +160,9 @@ Both tests failed on #129 in CI's Firefox, which has no WebGL2: `expect(locator)
 - `e2e/accessibility.spec.ts` runs it with the WCAG 2.0 and 2.1 A and AA tags on each tab, with the group editor open, and with R1's dialog open (threshold lowered to 0 s). It fails on any **critical** issue and logs all the others.
 - First run: no critical issues. One **serious** issue, `aria-prohibited-attr` on the Explorer's `.scatter` div (a `div` with no role can't carry `aria-label`). Fixed with `role="img"` in `Scatter.tsx`, which is A's file: the canvas has nothing a screen reader can read, and the Track Viewer's SVG already uses `role="img"`. After the fix, WebKit shows **no violations at all** on the three tabs and in both dialogs.
 
+### axe-core in CI's Chromium and Firefox (A's point 3 on #131)
+From the CI run on `3adce0a`: **no violations of any rating** in Chromium (three tabs, the group editor, R1's dialog) or Firefox (three tabs, the group editor). Firefox's R1-dialog check was skipped: CI's Firefox has no WebGL2. For the same reason, its Explorer tab ran without the plot, so that check there is weaker than in the other two. There are no serious rule ids to pass to R4.
+
 ### Checks (on `b8-r5`)
 - typecheck, lint and build: clean.
 - Vitest with the example data: **563 passed**.
@@ -191,3 +194,11 @@ The likeliest cause is load: three sessions share 4 cores, and my Experiment 3 t
 - the Slicer on Experiment 3 isn't in my logs (I timed Experiment 1).
 
 The page process grows by about 500 MiB, mostly during the overlay (A's figures). R1's dialog now calls its figure "outline data", and R4 should watch the process's growth on the 4 GB machine.
+
+## Rebased onto `master` after #123 merged (`8c053d1`)
+- `b8-u4`: one conflict, `TrackPanel.tsx`'s imports (`useRef` from U4, `errorMessage` from R3); kept both.
+- `b8-r1`: one conflict, `AverageView.tsx`'s imports; kept both. R1's `runAverage` took R3's `errorMessage` without a conflict (`average-panel.ts`). R3 added no header lines to the files R1 touches, so none were lost.
+- `b8-r5`: no conflicts.
+- On `b8-r5`: typecheck, lint and build clean; Vitest with the data **576 passed**; Playwright in WebKit **63 passed, 9 skipped**.
+- #126, #129 and #131 are each based on `master`, so merging and deleting one branch won't close the next PR (A's warning, after #124 was closed that way).
+
