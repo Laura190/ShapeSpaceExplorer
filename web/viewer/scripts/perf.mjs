@@ -6,7 +6,9 @@
 //   1. opening the bundle (folder input) until the points are drawn; the app's own read and draw times;
 //   2. the frame rate while panning the scatter (requestAnimationFrame in the page, and R2's strip);
 //   3. the average of every shape: a lasso round the whole plot, until the average is drawn, then until
-//      the overlay is drawn. Twice: the first run also checks every outline chunk's sha256 (R3);
+//      the overlay is drawn. Twice: the first run also checks every outline chunk's sha256 (R3). If R1's
+//      cost dialog asks first, "Run it" is chosen, its projected time is recorded beside the measured one,
+//      and the times are taken from that click;
 //   4. choosing a feature, the first time and again after another;
 //   5. the Space Slicer's strips at 5 × 5;
 //   6. the Track Viewer's first showing, until the first track's contour is drawn.
@@ -15,11 +17,15 @@
 //     the page, its workers and the chunk buffers they hold off the JS heap. This works for WebKit,
 //     which can't report its heap to the page; for Chromium it counts the renderer processes;
 //   - the outline cache's bytes against its budget (`window.sseViewer`, `src/status/diagnostics.ts`).
+// Load: other work on the machine slows every step alike (B's review of #124: the same machine ran
+// 1.5-2.5× faster when nobody else was testing). The 1-minute load average is recorded before the run,
+// through it and at the end, and a warning is printed when it was over 1 before the run started.
 //
 // Options:
 //   --bundle <folder>    the bundle (required; Experiment 3: $SSE_EXAMPLE_DATA/bundles/exp3)
 //   --browser <name>     webkit (default), chromium or firefox: whichever Playwright has installed
-//   --out <file.json>    where to write the results (default perf-<browser>-<date>.json here)
+//   --out <file.json>    where to write the results (default test-results/perf-<browser>-<date>.json,
+//                        which git ignores)
 //   --no-build           serve the existing dist/ instead of building first
 //   --headed             show the browser
 // It needs the data, so it isn't in CI. Exit 0 when every step ran, 1 when one failed (its row says
@@ -27,10 +33,12 @@
 //
 // Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-25 (week 8, Experiment 3
 // performance pass).
+// Updated 2026-12-25 by Claude (Opus 5.5, claude-opus-5-5), working as A (B's review of #124): the load
+// average, the JSON under test-results/, and R1's cost dialog answered with "Run it".
 import console from 'node:console';
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import process, { argv } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -38,6 +46,8 @@ import { build, preview } from 'vite';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const MIB = 2 ** 20;
+/** The 1-minute load average before anything starts (other work on the machine). */
+const loadBefore = os.loadavg()[0];
 
 let options;
 try {
@@ -172,7 +182,7 @@ const sampler = (async () => {
     const pids = pageProcesses(rootPid);
     const total = pids.reduce((sum, pid) => sum + rss(pid), 0);
     const cache = await page.evaluate('window.sseViewer?.outlineCache() ?? null').catch(() => null);
-    samples.push({ t: Math.round(performance.now() - t0), phase, rss: total, cacheBytes: cache?.bytes ?? null, budgetBytes: cache?.budgetBytes ?? null });
+    samples.push({ t: Math.round(performance.now() - t0), phase, rss: total, cacheBytes: cache?.bytes ?? null, budgetBytes: cache?.budgetBytes ?? null, load1: os.loadavg()[0] });
     await new Promise((r) => setTimeout(r, 100));
   }
 })();
@@ -201,6 +211,22 @@ async function timed(action, condition) {
 const text = (css) => `(document.querySelector(${JSON.stringify(css)})?.textContent ?? '')`;
 /** The page's clock at the last pointer release, set by a listener the script adds. */
 const RELEASES = `window.__releasedAt = 0; document.addEventListener('pointerup', () => { window.__releasedAt = performance.now(); }, true);`;
+
+/**
+ * After a lasso: if R1's cost dialog asks first (#129), chooses "Run it" and returns the projected time
+ * it showed and the page's clock at the click; otherwise `null` (the average started at the release).
+ */
+async function answerCostDialog() {
+  const panel = '[data-testid=average-panel]';
+  await pageUntil(`['asking', 'running', 'done', 'error'].includes(document.querySelector('${panel}')?.dataset.state)`);
+  if ((await page.locator(panel).getAttribute('data-state')) !== 'asking') return null;
+  const dialog = page.getByTestId('cost-dialog');
+  const figures = (await dialog.locator('#cost-figures').textContent()) ?? '';
+  const projected = /about ([\d.]+ (?:s|min))/.exec(figures)?.[1] ?? '?';
+  await page.evaluate(`window.__runAt = 0; document.addEventListener('click', () => { window.__runAt = performance.now(); }, { capture: true, once: true });`);
+  await dialog.getByRole('button', { name: 'Run it' }).click();
+  return { projected, runAt: await page.evaluate('window.__runAt') };
+}
 
 const status = page.getByRole('status').first();
 const LONG = { timeout: 180_000 };
@@ -312,8 +338,9 @@ for (const run of ['first (sha256 checked)', 'second']) {
     const release = await lassoAll();
     phase = `average ${run}`;
     await release();
+    const asked = await answerCostDialog();
     const done = await pageUntil(`document.querySelector('[data-testid=average-panel]')?.dataset.state === 'done'`);
-    const start = await page.evaluate('window.__releasedAt');
+    const start = asked?.runAt ?? (await page.evaluate('window.__releasedAt'));
     const averageMs = done - start;
     phase = `overlay ${run}`;
     const overlayMs = (await pageUntil(`/^Showing/.test(${text('[data-testid=overlay-note]')})`)) - start;
@@ -326,7 +353,11 @@ for (const run of ['first (sha256 checked)', 'second']) {
       overlayMs,
       selected,
       hashed,
-      detail: `${selected.trim()}; average drawn ${Math.round(averageMs)} ms, overlay ${Math.round(overlayMs)} ms` + (hashed && hashed.files > 0 ? `; hashed ${hashed.files} files, ${hashed.mib.toFixed(1)} MiB in ${Math.round(hashed.hashMs)} ms` : ''),
+      projected: asked?.projected ?? null,
+      detail:
+        `${selected.trim()}; average drawn ${Math.round(averageMs)} ms, overlay ${Math.round(overlayMs)} ms` +
+        (asked ? ` (from "Run it"; R1 projected about ${asked.projected})` : '') +
+        (hashed && hashed.files > 0 ? `; hashed ${hashed.files} files, ${hashed.mib.toFixed(1)} MiB in ${Math.round(hashed.hashMs)} ms` : ''),
     };
   });
 }
@@ -404,10 +435,16 @@ const machine = {
   browser: `${options.browser} ${browser.version()}`,
   ...device,
 };
-const result = { when: new Date().toISOString(), bundle, shapes, machine, rows, memory, checksums, requests, pageErrors, samples };
-const out = resolve(options.out ?? `perf-${options.browser}-${result.when.slice(0, 10)}.json`);
+const loads = samples.map((s) => s.load1);
+const load = { before: loadBefore, peakDuring: Math.max(loadBefore, ...loads), after: os.loadavg()[0] };
+const result = { when: new Date().toISOString(), bundle, shapes, machine, load, rows, memory, checksums, requests, pageErrors, samples };
+const out = options.out ? resolve(options.out) : resolve(root, `test-results/perf-${options.browser}-${result.when.slice(0, 10)}.json`);
+mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, JSON.stringify(result, null, 2));
 
+console.log('');
+console.log(`Load average (1 minute, ${machine.cores} cores): ${load.before.toFixed(2)} before, ${load.peakDuring.toFixed(2)} at most during, ${load.after.toFixed(2)} after.`);
+if (load.before > 1) console.log(`WARNING: the machine was already busy (load ${load.before.toFixed(2)} before the run), so every time below is slower than on a quiet machine. Rerun when nothing else is running to compare with other runs.`);
 console.log('');
 console.log(`| Step | Time | Detail |`);
 console.log(`|---|---:|---|`);

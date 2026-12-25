@@ -58,6 +58,20 @@
   - Slicer 5 × 5 2.53 s;
   - Track Viewer first showing 575 ms.
   - Outline cache peak 3.9 MiB of 64 MiB; page process 440 MiB opened, peak 915-973 MiB.
+- **Those runs were under load** (B's review of #124: the same machine, 1.5-2.5× faster when nobody else was testing). Rerun after B's review, three runs at a load of 0.7-0.8 before each:
+  - open 0.66 s;
+  - panning 23.3 fps;
+  - all-shape average 3.96 s first (hashing about 1.0 s, overlapped), 3.51 s second;
+  - features 77 ms, then 89 ms again;
+  - Slicer 5 × 5 1.49 s;
+  - Track Viewer 382 ms.
+  - Memory is the same: peak 932-1,010 MiB.
+- **Changes to the script from that review:**
+  - it records the load average and warns when the machine was busy before a run;
+  - the JSON goes to `test-results/`, which git ignores;
+  - it answers R1's cost dialog with "Run it" and records the projected time. That was checked on B's `b8-r1` merged with this branch in a throwaway worktree: projected about 3.9 s, measured 3.70 and 3.42 s.
+- **This corrects my review of #129:** R1's projection is close on a quiet machine, not "a quarter low". I posted the correction there.
+- **CI on #124 failed once** in "Converter version raised when the converter changed": `fatal: couldn't find remote ref a8-r3-errors`. That run's base was still the deleted R3 branch. It is not flaky and not the code: the next push runs against `master`.
 
 ### Slow steps (over a second, or feeling stuck): suggestions, not fixed this week
 1. **The overlay after a whole-selection average** takes 0.7-1.6 s more, and the page process grows by about 300 MiB while it runs, in both runs; the average itself adds less. It reads 1,000 sampled outlines as 1,000 single 4 KiB slot reads (`readOutline` in `stream-mean.ts`), through `File.slice()`. **Suggestion:** read them through the outline cache (E2), which batches a chunk's shapes into one whole-chunk read when enough of them are wanted, and check whether WebKit's `Blob.slice` reads are what holds the memory. Owner: A (U2's code), week 9 or 10.
