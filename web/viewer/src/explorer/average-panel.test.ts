@@ -3,10 +3,12 @@
  * the hidden tab. The jobs are fakes driven by hand, behind a real `RestartCoalescer`.
  *
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-24 (ticket U2).
+ * Updated by Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-25 (ticket R1): asking first.
  */
 import { describe, expect, it } from 'vitest';
 import { RestartCoalescer } from '../engine/restarts';
-import { AveragePanel, type PanelRequest } from './average-panel';
+import { AveragePanel, type Ask, type PanelRequest } from './average-panel';
+import { sampleIndices } from '../engine/stream-mean';
 import type { Overlay, SelectionAverage } from './selection-average';
 
 interface Pending {
@@ -26,7 +28,7 @@ const average = (indices: Uint32Array): SelectionAverage => ({
 });
 
 /** A panel whose average jobs wait to be resolved by the test; cancels have no gap. */
-function harness(overlay?: (a: SelectionAverage, i: Uint32Array, s: AbortSignal) => Promise<Overlay>) {
+function harness(overlay?: (a: SelectionAverage, i: Uint32Array, s: AbortSignal) => Promise<Overlay>, check?: (i: Uint32Array) => Ask | null) {
   const runs: Pending[] = [];
   const coalescer = new RestartCoalescer<PanelRequest, SelectionAverage>(
     (request, signal) =>
@@ -40,6 +42,7 @@ function harness(overlay?: (a: SelectionAverage, i: Uint32Array, s: AbortSignal)
     average: (r) => coalescer.request(r),
     cancel: () => coalescer.cancel(),
     overlay: overlay ?? ((_a, i) => Promise.resolve({ outlines: [], shapes: i })),
+    ...(check !== undefined ? { check } : {}),
   });
   return { panel, runs };
 }
@@ -166,5 +169,77 @@ describe('AveragePanel', () => {
     panel.dispose();
     await tick();
     expect(runs[0].signal.aborted).toBe(true);
+  });
+
+  describe('asking first (R1)', () => {
+    const ask: Ask = {
+      projection: { n: 10, seconds: 5, medoidSeconds: 4, streamSeconds: 1, keptBytes: 0, workingBytes: 0, budgetBytes: 1 },
+      sampleSize: 4,
+      sampleSeconds: 2,
+    };
+    // Ask for selections of more than 5 shapes.
+    const check = (i: Uint32Array): Ask | null => (i.length > 5 ? ask : null);
+    const big = Uint32Array.from({ length: 10 }, (_, k) => 10 + k);
+
+    it('a small selection runs at once; a costly one waits for an answer, running nothing', () => {
+      const { panel, runs } = harness(undefined, check);
+      panel.update(Uint32Array.of(1, 2), 0);
+      expect(panel.state.value.kind).toBe('running');
+      panel.update(big, 3);
+      expect(panel.state.value).toEqual({ kind: 'asking', n: 10, hidden: 3, ask });
+      expect(runs).toHaveLength(1); // only the small one
+    });
+
+    it('"Run it" averages every selected shape, with no label', async () => {
+      const { panel, runs } = harness(undefined, check);
+      panel.update(big, 0);
+      panel.choose('exact');
+      expect(panel.state.value).toMatchObject({ kind: 'running', n: 10 });
+      expect(runs[0].indices).toBe(big);
+      runs[0].resolve(average(big));
+      await tick();
+      const s = panel.state.value;
+      expect(s.kind === 'done' && s.average.sampled).toBeUndefined();
+    });
+
+    it('"Use a sample" averages the fixed-seed sample, labelled; the overlay is still the selection', async () => {
+      const { panel, runs } = harness(undefined, check);
+      panel.update(big, 0);
+      panel.choose('sample');
+      expect(panel.state.value).toMatchObject({ kind: 'running', n: 10, sampled: { count: 4, of: 10, seed: 1 } });
+      expect(Array.from(runs[0].indices)).toEqual(Array.from(sampleIndices(big, 4, 1)));
+      runs[0].resolve(average(runs[0].indices));
+      await tick();
+      const s = panel.state.value;
+      expect(s.kind).toBe('done');
+      if (s.kind === 'done') {
+        expect(s.average.sampled).toEqual({ count: 4, of: 10, seed: 1 });
+        expect(s.overlay?.shapes).toBe(big);
+      }
+    });
+
+    it('"Cancel" runs nothing; it can be reconsidered; a new selection asks afresh', () => {
+      const { panel, runs } = harness(undefined, check);
+      panel.update(big, 0);
+      panel.choose('cancel');
+      expect(panel.state.value).toEqual({ kind: 'declined', n: 10, hidden: 0, ask });
+      panel.choose('exact'); // not asking: ignored
+      expect(runs).toHaveLength(0);
+      panel.reconsider();
+      expect(panel.state.value.kind).toBe('asking');
+      panel.choose('cancel');
+      panel.update(Uint32Array.from(big), 0);
+      expect(panel.state.value.kind).toBe('asking');
+    });
+
+    it('hiding the tab while asking forgets the question; showing it asks again', () => {
+      const { panel, runs } = harness(undefined, check);
+      panel.update(big, 0);
+      panel.setShown(false);
+      panel.choose('exact'); // a stale answer: the question was forgotten
+      expect(runs).toHaveLength(0);
+      panel.setShown(true);
+      expect(panel.state.value.kind).toBe('asking');
+    });
   });
 });
