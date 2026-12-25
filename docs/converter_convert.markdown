@@ -155,11 +155,11 @@ bundle folder (or drag the folder onto the page). The bundle stays on your compu
 draft of the converter pages (plan ticket P3). The output above is from a real run of
 Experiment 1, with only the folder names changed.*
 
-*Updated 2026-12-25 by Claude (Opus 5.5, `claude-opus-5-5`) as A: the last section links to the
-viewer's guide (P3).*
-
 *Revised 2026-12-24 by Claude (Opus 5.5, `claude-opus-5-5`) as C, after A's review of the
 guide on master: the example bundle goes in `SSE`, outside Documents, and why.*
+
+*Updated 2026-12-25 by Claude (Opus 5.5, `claude-opus-5-5`) as A: the last section links to the
+viewer's guide (P3).*
 
 *Updated 2026-12-25 by Claude (Opus 5.5, `claude-opus-5-5`) as C: Experiment 3's time and memory
 with the downloaded Linux converter (run #30), for P3 and C4.*
