@@ -136,13 +136,26 @@
   - deleting the drafts once the workflow writes the file.
 - **The PyInstaller decision reached me as already made.** #128's last commit and PR comment record "yes to the executables, under GPL v3 terms (project owner, 2026-12-25)". I didn't hear it from the project owner myself, so my report asks them to confirm.
 
+### Day 5, B's R1 (#129) and R5 (#131) reviewed; B re-approved #123
+- **#123:** B approved it again at 9391b81 (C's two states). B left two notes, both left as they are: an unreadable manifest also reads as "changed", with the same advice; and "looks like" could soften "a conversion that did not finish".
+- **#129 (R1): approved.** Three points, none blocking:
+  - **the projection is about a quarter low in WebKit.** Its stream constant is E5's Chromium run; `npm run perf` measured 5.0-5.7 s for all of Experiment 3 against a projected 3.9 s. To recalibrate once #123, #124 and #129 are in;
+  - the memory trigger can't fire with `OVERLAY_MAX` at 1,000;
+  - a modal on every costly drag is a UAT question.
+- **What I owe from it:** after #129, `npm run perf`'s all-shapes step would wait for ever at the cost dialog. Whichever merges second, I make the script click **Run it** and record the projected seconds beside the measured ones.
+- **#131 (R5): approved.** Three points, none blocking:
+  - the plot has no keyboard selection, so the guide should point to the Slicer and "Open its track";
+  - Okabe-Ito's yellow is pale on white;
+  - any *serious* axe issues in Chromium or Firefox should go in B's log for R4.
+- **Conflicts with #130:** `sel` (#130) and `pal` (#131) sit in the same lines of `hash.ts` and `hash.test.ts`, and both add a line to `Scatter.tsx`'s header. I resolve them in #130, whichever merges first.
+
 ### Git in the sandbox, again
 - `git switch -c a8-viewer-guide origin/master` half-failed: the switch tried to write the new branch's upstream to `.git/config`, which the sandbox's read-only `config.lock` placeholder blocks. The working tree and index moved to `master`, but HEAD stayed on `a8-perf`. Nothing was lost: `a8-perf` was committed and pushed. `git symbolic-ref HEAD refs/heads/a8-viewer-guide` finished the switch. **From now on:** `git switch --no-track -c <branch> <start>`, which writes no config, and push by name (`git push origin <branch>`).
 
 ### End of week 8
 | Brief item | State | Where |
 |---|---|---|
-| R3: every error path with a Playwright test on the fixture; the sha256 decision in the plan | **PR open**; C's two converter-made states added; reviewer B | #123 |
+| R3: every error path with a Playwright test on the fixture; the sha256 decision in the plan | **Approved by B** (again after C's two converter-made states); ready to merge | #123 |
 | `npm run perf` and `exp3-performance.md`, with the heap profile against the budget; §7.1 updated | **PR open**, stacked on #123; reviewer B | #124 |
 | `acceptance-dry-run.md`, all ten lines | **Done**. Its one gap, the brush, is now built | this records PR; brush #130 |
 | Viewer guide pages, reviewed by C | **PR open**; reviewer C | #125 |
@@ -150,10 +163,10 @@
 | Reviews: C's format-spec page | **Approved** with four points | #122 |
 | Reviews: B's U4 (Experiment 3 checked, the shape space on a canvas, "Open its track" e2e test) | **Approved**. Noted a likely import conflict with #123 in `TrackPanel.tsx`; whoever merges second resolves it | #126 |
 | Reviews: C's licence texts with the PyInstaller decision | **Approved** with four points for P5; the decision is recorded as yes (to confirm with the project owner) | #128 |
-| Reviews: B's R1 and R5 | **Not yet: no PR was open** for them when this was written | |
+| Reviews: B's R1 and R5 | **Approved**, three points each | #129, #131 |
 | Not in the brief: a rectangle brush (the project owner asked) | **PR open**; reviewer B | #130 |
 | Log and one records PR | This PR, stacked on #124 | |
 
-**A's list for week 9:** `--url` for `npm run perf`; the viewer's third-party notices (C's find on #128); the rectangle in the viewer guide; B's R1 and R5 reviews when they open; the plan's P3 and P6 notes once #122 merges.
+**A's list for week 9:** `--url` for `npm run perf`; the viewer's third-party notices (C's find on #128); the rectangle in the viewer guide, with the keyboard route to a selection and a line on Okabe-Ito's yellow; `npm run perf` clicking R1's "Run it", then recalibrating R1's projection with B; #130's conflicts with #131; the plan's P3 and P6 notes once #122 merges.
 
 Flaky tests this week: none seen. The Firefox failure on #123 failed on every retry: a real difference between browsers, not flakiness.
