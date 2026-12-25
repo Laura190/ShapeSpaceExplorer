@@ -284,6 +284,27 @@ describe.each(SOURCES)('%s', (_label, open) => {
 // ---------------------------------------------------------------------------------------------
 // Finding the bundle in what was opened.
 
+describe('LocalDirSource, a file gone after the folder was opened (R3)', () => {
+  it('says FolderReadError, not NotFoundError: the file was listed when the folder was opened', async () => {
+    // A directory handle or a dropped entry looks each file up again when it is read.
+    const folder: LocalFolder = {
+      name: 'exp',
+      method: 'directory-picker',
+      listFiles: () => Promise.resolve([{ path: 'manifest.json', size: 2 }, { path: 'a.f32', size: 8 }]),
+      readFile: (path) => Promise.reject(new FileNotFoundError(path)),
+      readRange: (path) => Promise.reject(new FileNotFoundError(path)),
+    };
+    const source = await openLocalBundle(folder);
+    for (const call of [() => source.readFile('a.f32'), () => source.readRange('a.f32', 0, 4)]) {
+      const error: unknown = await call().catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(FolderReadError);
+      expect((error as FolderReadError).path).toBe('a.f32');
+    }
+    // A file that was never listed is still "no such file".
+    await expect(source.readFile('b.f32')).rejects.toBeInstanceOf(FileNotFoundError);
+  });
+});
+
 describe('openLocalBundle', () => {
   it('finds the bundle when its parent folder was opened', async () => {
     const source = await openLocalBundle(await viaInput(tmp));

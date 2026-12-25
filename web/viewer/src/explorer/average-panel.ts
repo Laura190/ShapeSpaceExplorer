@@ -19,6 +19,7 @@
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-24 (ticket U2).
  */
 import { signal, type ReadonlySignal } from '@preact/signals';
+import { errorMessage } from '../data/errors';
 import { isCancel } from '../engine/latest-per-frame';
 import type { AverageProgress, Overlay, SelectionAverage } from './selection-average';
 
@@ -129,7 +130,7 @@ export class AveragePanel {
       },
       (error: unknown) => {
         if (run !== this.run || isCancel(error)) return;
-        this.current.value = { kind: 'error', n, hidden: this.wanted.hidden, message: error instanceof Error ? error.message : String(error) };
+        this.current.value = { kind: 'error', n, hidden: this.wanted.hidden, message: errorMessage(error) };
       },
     );
   }
@@ -145,7 +146,7 @@ export class AveragePanel {
       (error: unknown) => {
         const s = this.current.value;
         if (run !== this.run || isCancel(error) || s.kind !== 'done') return;
-        this.current.value = { ...s, overlayError: error instanceof Error ? error.message : String(error) };
+        this.current.value = { ...s, overlayError: errorMessage(error) };
       },
     );
   }

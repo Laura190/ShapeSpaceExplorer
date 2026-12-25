@@ -120,6 +120,10 @@ export class LocalDirSource implements DataSource {
       // the browser took a snapshot of becomes unreadable instead: LocalFolder reports that as
       // FolderReadError itself.)
       if (error instanceof RangeError) throw new FolderReadError(path, new Error('the file is shorter than when the folder was opened'));
+      // It was listed when the folder was opened, so it was moved or deleted since (a folder opened with
+      // the directory picker or dropped looks files up again at each read). *Added 2026-12-25 by Claude
+      // (Opus 5.5, claude-opus-5-5) as A (ticket R3): "can no longer be read", not "the bundle has no file".*
+      if (error instanceof FileNotFoundError) throw new FolderReadError(path, new Error('the file is no longer in the folder'));
       throw error;
     }
   }

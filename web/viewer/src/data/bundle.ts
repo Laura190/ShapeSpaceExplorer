@@ -73,7 +73,14 @@ export function parseManifest(text: string): Manifest {
         'Open it with a newer version of the viewer.',
     );
   }
-  if (version < 1) throw new BundleError(`Unknown format version ${version}.`);
+  // Older than any version a viewer has read: version 1 is the first (BUNDLE_FORMAT §10). Named, like
+  // the newer case, with both versions (R3, 2026-12-25, A).
+  if (version < 1) {
+    throw new BundleError(
+      `This bundle uses format version ${version}, but this viewer reads version ${SUPPORTED_FORMAT_VERSION}. ` +
+        'Convert the analysis again with the current sse-convert.',
+    );
+  }
   const points = isObject(m.layers) && isObject(m.layers.points) ? m.layers.points : null;
   const files = points && isObject(points.files) ? points.files : null;
   if (files === null) throw new BundleError('manifest.json has no points layer.');
