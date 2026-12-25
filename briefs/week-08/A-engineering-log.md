@@ -149,6 +149,17 @@
   - any *serious* axe issues in Chromium or Firefox should go in B's log for R4.
 - **Conflicts with #130:** `sel` (#130) and `pal` (#131) sit in the same lines of `hash.ts` and `hash.test.ts`, and both add a line to `Scatter.tsx`'s header. I resolve them in #130, whichever merges first.
 
+### Day 5, the records PRs: B's #132 and C's #133; a Python decision
+- **#132 (B's records): approved.** It matches the merges and the brief. B flagged the **Dependabot alerts on `master`**, which are for the project owner or week 9's briefs:
+  - one high and six moderate/low in `activesupport`, through `docs/Gemfile.lock` (the docs site's Jekyll build, not anything shipped);
+  - one moderate in `pillow`, through `web/converter/requirements-dev.txt` (a dev requirement, left out of the executables since #101).
+- **#133 (C's records): approved.** It corrects #128: run #30's Windows and macOS executables carry **Python 3.12.10**, and only Linux has 3.12.16. The 3.12.10 licence text is added and the drafts are remade.
+- **My decision on the Python version:** leave run #30 for the week-9 hand-over, and **build Release 1's executables with Python 3.13**, the same patch release on all three systems.
+  - Why: 3.12.10 stopped getting security fixes in April 2025, and there are no newer 3.12 binaries for Windows or macOS. 3.13 has current binaries everywhere, and sits between the 3.12 and 3.14 that CI already tests.
+  - C does it after the hand-over, as P1/P5 work: rebuild and retest the executables, and add a workflow check that all three report the same Python patch.
+  - The project owner can overrule it at no cost before the release builds.
+- **#130** is rebased onto `master` after #131 (`sel` and `pal` in `hash.ts`, both kept); CI passes all 12 checks. R5's new dev dependency needed `npm ci` in my worktree, with `--cache $TMPDIR/npm-cache` because the sandbox's npm cache is read-only.
+
 ### Git in the sandbox, again
 - `git switch -c a8-viewer-guide origin/master` half-failed: the switch tried to write the new branch's upstream to `.git/config`, which the sandbox's read-only `config.lock` placeholder blocks. The working tree and index moved to `master`, but HEAD stayed on `a8-perf`. Nothing was lost: `a8-perf` was committed and pushed. `git symbolic-ref HEAD refs/heads/a8-viewer-guide` finished the switch. **From now on:** `git switch --no-track -c <branch> <start>`, which writes no config, and push by name (`git push origin <branch>`).
 
@@ -164,7 +175,8 @@
 | Reviews: B's U4 (Experiment 3 checked, the shape space on a canvas, "Open its track" e2e test) | **Approved**. Noted a likely import conflict with #123 in `TrackPanel.tsx`; whoever merges second resolves it | #126 |
 | Reviews: C's licence texts with the PyInstaller decision | **Approved** with four points for P5; the decision is recorded as yes (to confirm with the project owner) | #128 |
 | Reviews: B's R1 and R5 | **Approved**, three points each | #129, #131 |
-| Not in the brief: a rectangle brush (the project owner asked) | **PR open**; reviewer B | #130 |
+| Not in the brief: a rectangle brush (the project owner asked) | **PR open**, rebased after #131; reviewer B | #130 |
+| Reviews: B's and C's records | **Approved**; the Python version decided (3.13 for the release builds) | #132, #133 |
 | Log and one records PR | This PR, stacked on #124 | |
 
 **A's list for week 9:** `--url` for `npm run perf`; the viewer's third-party notices (C's find on #128); the rectangle in the viewer guide, with the keyboard route to a selection and a line on Okabe-Ito's yellow; #130's conflicts with #131; the plan's P3 and P6 notes once #122 merges.
