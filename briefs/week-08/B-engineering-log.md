@@ -202,3 +202,12 @@ The page process grows by about 500 MiB, mostly during the overlay (A's figures)
 - On `b8-r5`: typecheck, lint and build clean; Vitest with the data **576 passed**; Playwright in WebKit **63 passed, 9 skipped**.
 - #126, #129 and #131 are each based on `master`, so merging and deleting one branch won't close the next PR (A's warning, after #124 was closed that way).
 
+## R1's projection against A's quiet runs (no recalibration)
+A ran `b8-r1` merged with `a8-perf` on a quiet machine:
+- **Projected:** "about 3.9 s" for all 37,818 shapes.
+- **Measured from "Run it":** 3.70 s first (with about 1.0 s of sha256 hashing, overlapped), 3.42 s second.
+
+The figures in A's review of #129 ("a quarter low": 5.0-5.7 s) came from loaded runs, and A posted the correction there. **The projection stays as it is.** Hashing didn't add to the first run beyond 0.3 s, so the hashing term I'd planned after #123 isn't needed.
+
+Since #124 (`5275a7e`), `npm run perf` answers the dialog with "Run it" and prints the projection beside the measured time, so each weekly run will show any drift.
+
