@@ -228,6 +228,9 @@ jobs:
       - name: Validation harness on the golden fixture (E7)
         run: npm run validate -- --fixture ../fixtures/golden-exp1
       - run: npm run build
+      # R4: the WebDriver smoke set (e2e/webdriver/) must never reach the production build (A, week 9).
+      - name: The build holds no test-only code
+        run: node scripts/check-dist-clean.mjs
 
   # CI gap 3 (plan §7.3): the converter writes bundles from its synthetic analysis folders (all
   # three .mat format mixes), and the viewer's own reader opens them in Node. The committed fixture

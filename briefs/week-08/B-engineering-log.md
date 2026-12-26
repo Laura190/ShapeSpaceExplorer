@@ -274,6 +274,7 @@ Since #124 (`5275a7e`), `npm run perf` answers the dialog with "Run it" and prin
 - **For the UAT list:** a "Run without asking for the rest of this visit" checkbox, if the client finds the cost dialog tiring (A's review of #129).
 - **R5, in the viewer guide (A is adding these with the rectangle brush, #130):**
   - the plot has no keyboard way to select; the Slicer's squares and "Open its track" are the keyboard route;
+    - *Corrected 2026-12-26 by Claude (Opus 5.5, `claude-opus-5-5`), as B (A's finding on #143):* **wrong.** There's no keyboard route to a selection. `select()` is called only from the plot's `onSelect` (`src/app.tsx:427`). The Slicer's squares are `role="img"` with no handler. "Open its track" needs a shape already selected on the plot. Panning and zooming the plot need a pointer too.
   - Okabe-Ito's yellow is pale on white.
 - **CI's Firefox has no WebGL2,** so the Explorer's plot, lasso and R1 dialog are tested only in Chromium and WebKit there.
 - **The 3 × 7 export,** when the client sends it: its CSVs go into `layout.test.ts`.
