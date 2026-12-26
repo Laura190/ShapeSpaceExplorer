@@ -27,12 +27,19 @@
 //   --out <file.json>    where to write the results (default test-results/perf-<browser>-<date>.json,
 //                        which git ignores)
 //   --no-build           serve the existing dist/ instead of building first
+//   --url <address>      drive an app that is already served, such as the Pages deployment
+//                        (https://laura190.github.io/ShapeSpaceExplorer/viewer/), instead of building and
+//                        serving the local one. Everything else is the same. The requests the page makes
+//                        while it loads (the app's own files) are listed in the output; any request after
+//                        that still fails the run
 //   --headed             show the browser
 // It needs the data, so it isn't in CI. Exit 0 when every step ran, 1 when one failed (its row says
 // why), the page threw, or a request was made after the app loaded; 2 for bad options.
 //
 // Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-25 (week 8, Experiment 3
 // performance pass).
+// Updated 2026-12-26 by Claude (Opus 5.5, claude-opus-5-5), working as A (week 9): --url, to time the
+// deployed app (plan §8 line 1), and the requests made while the app loads.
 // Updated 2026-12-25 by Claude (Opus 5.5, claude-opus-5-5), working as A (B's review of #124): the load
 // average, the JSON under test-results/, and R1's cost dialog answered with "Run it".
 import console from 'node:console';
@@ -58,11 +65,17 @@ try {
       browser: { type: 'string', default: 'webkit' },
       out: { type: 'string' },
       'no-build': { type: 'boolean', default: false },
+      url: { type: 'string' },
       headed: { type: 'boolean', default: false },
     },
   }));
   if (!options.bundle) throw new Error('--bundle <folder> is required');
   if (!['webkit', 'chromium', 'firefox'].includes(options.browser)) throw new Error('--browser must be webkit, chromium or firefox');
+  if (options.url !== undefined) {
+    const parsed = new URL(options.url); // throws on a malformed address
+    if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('--url must be an http or https address');
+    if (options['no-build']) throw new Error('--url and --no-build both say what to serve; give one');
+  }
 } catch (error) {
   console.error(`perf: ${error.message}`);
   process.exit(2);
@@ -152,12 +165,19 @@ async function step(name, run) {
   }
 }
 
-if (!options['no-build']) {
-  console.log('perf: building the app…');
-  await build({ root, logLevel: 'warn' });
+/** The local build's preview server, or null when --url names an app that is already served. */
+let server = null;
+let url = options.url;
+if (url === undefined) {
+  if (!options['no-build']) {
+    console.log('perf: building the app…');
+    await build({ root, logLevel: 'warn' });
+  }
+  server = await preview({ root, preview: { port: 4175, strictPort: false }, logLevel: 'warn' });
+  url = server.resolvedUrls.local[0];
 }
-const server = await preview({ root, preview: { port: 4175, strictPort: false }, logLevel: 'warn' });
-const url = server.resolvedUrls.local[0];
+const target = options.url === undefined ? `local production build (${url})` : url;
+console.log(`perf: timing ${target}`);
 
 const playwright = await import('@playwright/test');
 const browserType = playwright[options.browser];
@@ -171,9 +191,12 @@ page.on('pageerror', (e) => pageErrors.push(e.message));
 // Plan §8: no request may carry bundle data off the machine. Every request after the app has loaded is
 // recorded, except the app's own built scripts (the engine's worker, fetched when a bundle opens).
 const requests = [];
+/** The requests made while the app loads, before the folder is opened: the app's own files. */
+const loadRequests = [];
 let recordRequests = false;
 page.on('request', (r) => {
-  if (recordRequests && !/\/assets\/[^/]+\.js$/.test(new URL(r.url()).pathname)) requests.push(`${r.method()} ${r.url()}`);
+  if (!recordRequests) loadRequests.push(`${r.method()} ${r.url()}`);
+  else if (!/\/assets\/[^/]+\.js$/.test(new URL(r.url()).pathname)) requests.push(`${r.method()} ${r.url()}`);
 });
 
 let sampling = true;
@@ -265,7 +288,9 @@ async function clearSelection() {
   await page.getByTestId('average-panel').and(page.locator('[data-state="empty"]')).waitFor(LONG);
 }
 
-await page.goto(url);
+const loadStart = performance.now();
+await page.goto(url, { waitUntil: 'load' });
+const loadMs = performance.now() - loadStart;
 const device = await page.evaluate(`({ userAgent: navigator.userAgent, cores: navigator.hardwareConcurrency,
   renderer: (() => { const gl = document.createElement('canvas').getContext('webgl'); const ext = gl && gl.getExtension('WEBGL_debug_renderer_info');
     return gl ? gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : null; })() })`);
@@ -409,7 +434,7 @@ await sampler;
 const checksums = await page.evaluate('window.sseViewer.checksums()');
 await browser.close();
 await browserServer.close();
-await server.close();
+await server?.close();
 
 // ---------------------------------------------------------------------------------------------
 // Report.
@@ -437,12 +462,16 @@ const machine = {
 };
 const loads = samples.map((s) => s.load1);
 const load = { before: loadBefore, peakDuring: Math.max(loadBefore, ...loads), after: os.loadavg()[0] };
-const result = { when: new Date().toISOString(), bundle, shapes, machine, load, rows, memory, checksums, requests, pageErrors, samples };
-const out = options.out ? resolve(options.out) : resolve(root, `test-results/perf-${options.browser}-${result.when.slice(0, 10)}.json`);
+const result = { when: new Date().toISOString(), target, appLoadMs: loadMs, bundle, shapes, machine, load, rows, memory, checksums, loadRequests, requests, pageErrors, samples };
+const suffix = options.url === undefined ? '' : `-${new URL(options.url).hostname}`;
+const out = options.out ? resolve(options.out) : resolve(root, `test-results/perf-${options.browser}${suffix}-${result.when.slice(0, 10)}.json`);
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, JSON.stringify(result, null, 2));
 
 console.log('');
+console.log(`Timed: ${target}. The app loaded in ${Math.round(loadMs).toLocaleString('en-GB')} ms (Playwright's clock, to the load event; not part of the steps below).`);
+console.log(`Requests while the app loaded (its own files, before any folder was opened): ${loadRequests.length}`);
+for (const r of loadRequests) console.log(`  ${r}`);
 console.log(`Load average (1 minute, ${machine.cores} cores): ${load.before.toFixed(2)} before, ${load.peakDuring.toFixed(2)} at most during, ${load.after.toFixed(2)} after.`);
 if (load.before > 1) console.log(`WARNING: the machine was already busy (load ${load.before.toFixed(2)} before the run), so every time below is slower than on a quiet machine. Rerun when nothing else is running to compare with other runs.`);
 console.log('');
