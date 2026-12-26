@@ -89,7 +89,7 @@ What it doesn't test:
 7. Firefox under Xvfb in `ci.yml`: its own small PR, once `real-browsers.yml` has shown it green twice. That PR also removes the Firefox WebGL skips and records the llvmpipe renderer.
 
 ### `real-browsers.yml`: first runs
-Built on `b9-real-browsers`, with a temporary push trigger for the branch (removed before review). Run [51925560126](https://github.com/Laura190/ShapeSpaceExplorer/actions/runs/51925560126) (`dc17c2f`) and run [51926176344](https://github.com/Laura190/ShapeSpaceExplorer/actions/runs/51926176344) (`1b78819`).
+Built on `b9-real-browsers`, with a temporary push trigger for the branch (removed before review, after run 51937210306). Run [51925560126](https://github.com/Laura190/ShapeSpaceExplorer/actions/runs/51925560126) (`dc17c2f`) and run [51926176344](https://github.com/Laura190/ShapeSpaceExplorer/actions/runs/51926176344) (`1b78819`).
 
 **A real failure, read and fixed: `app-shell.spec.ts`, "a scatter created in a hidden tab is drawn at full size", in Firefox with WebGL2** (run 51925560126; it failed on all three tries, so it's not flaky):
 ```
@@ -108,7 +108,7 @@ Expected [871, 518], received [871, 519]   (canvas width, height in device pixel
 | Microsoft Edge | 159.0.4402.55 | `windows-latest` | the whole suite | 66 passed, 9 skipped |
 | Playwright's Firefox, WebGL2 (llvmpipe) | 162.0.1 | `ubuntu-24.04`, `xvfb-run` | the whole suite | first run: 65 passed, 1 failed (above), 9 skipped; after the fix: **66 passed, 9 skipped** |
 | Installed Firefox | 161.0, geckodriver 0.37.1 | `ubuntu-24.04`, `xvfb-run` | WebDriver smoke set, 10 steps, axe on 3 tabs | **10 of 10 passed**, axe: no violations |
-| Safari | 27.2, safaridriver 21625.2.8.18.4 | `macos-latest` (macos26 20261215.0569.1) | WebDriver smoke set | **9 of 10**: the lasso gives no selection (below); axe: no violations |
+| Safari | 27.2, safaridriver 21625.2.8.18.4 | `macos-latest` (macos26 20261215.0569.1) | WebDriver smoke set | **9 of 10**: the lasso gives no selection (below); axe: no violations. With the lasso as a known failure, the whole workflow is green: run [51937210306](https://github.com/Laura190/ShapeSpaceExplorer/actions/runs/51937210306) (`3918a9b`), all 8 jobs |
 
 About the skips:
 - Windows skips one more test than Ubuntu: R3's unreadable-file case, which skips there because `chmod` can't remove read permission (`r3-errors.spec.ts:107`).

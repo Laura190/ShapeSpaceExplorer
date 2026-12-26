@@ -18,8 +18,7 @@ name: Real browsers
 
 on:
   push:
-    # TEMPORARY: b9-real-browsers, while the workflow is built (workflow_dispatch needs it on master first). Removed before review.
-    branches: [master, b9-real-browsers]
+    branches: [master]
     paths:
       - 'web/viewer/**'
       - 'web/fixtures/**'
