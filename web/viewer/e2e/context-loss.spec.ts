@@ -4,6 +4,7 @@
 // Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-24 (ticket R2).
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { checkWebGL2 } from './webgl';
 
 const FIXTURE = join(import.meta.dirname, '..', '..', 'fixtures', 'exp1-subset');
 const LOADED = '132 shapes in 12 stacks, 18 tracks';
@@ -68,8 +69,8 @@ async function loseContexts(page: Page, restore: boolean, afterMs = 100): Promis
 async function openFixture(page: Page) {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  // As explorer.spec.ts: CI's Firefox has no WebGL. Checked on the blank page, before contexts are recorded.
-  test.skip(!(await page.evaluate<boolean>("document.createElement('canvas').getContext('webgl2') !== null")), 'no WebGL2 in this browser here');
+  // No WebGL2 here: skipped locally, a failure in CI (e2e/webgl.ts). Checked on the blank page, before contexts are recorded.
+  test.skip(!(await checkWebGL2(page)), 'no WebGL2 in this browser here (CI fails instead: e2e/webgl.ts)');
   await page.addInitScript(RECORD_CONTEXTS);
   await page.goto('/');
   await page.getByLabel('Open bundle folder').setInputFiles(FIXTURE);
