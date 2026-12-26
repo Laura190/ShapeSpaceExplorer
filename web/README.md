@@ -119,12 +119,20 @@ From `web/viewer`:
 | `npm run typecheck` | TypeScript strict check of `src/` and of the Node-side files |
 | `npm run build` | Production build into `dist/` |
 | `npm run dev` | Development server with live reload; open the address it prints |
-| `npm run test:e2e` | Browser tests (Playwright) in Chromium, Firefox and WebKit, against the production build |
+| `npm run test:e2e` | Browser tests (Playwright) against the production build: Chromium, Firefox and WebKit, and the installed Chrome and Edge (projects `chrome`, `msedge`) |
 
 The browser tests need the browsers once: `npx playwright install chromium firefox webkit`
 (about 1.4 GB, in `~/.cache/ms-playwright` on Linux). WebKit on Linux also needs system libraries;
 `npx playwright install-deps webkit` lists them and installs them with `sudo`. To run one browser:
-`npm run test:e2e -- --project=chromium`.
+`npm run test:e2e -- --project=chromium`. The projects `chrome` and `msedge` use the Google Chrome and
+Microsoft Edge installed on the machine (Playwright's `channel`), so a bare `npm run test:e2e`
+fails for any browser that isn't there; name the projects you have.
+
+**Real Safari and the installed Firefox** (R4), which Playwright can't drive, have a smoke set run
+over WebDriver by our own small client: `npm run build`, then
+`node e2e/webdriver/smoke.mjs --browser firefox` (needs geckodriver) or `--browser safari` (macOS,
+after `sudo safaridriver --enable` once). The top of `e2e/webdriver/smoke.mjs` says what it covers
+and what it leaves out. `node scripts/check-dist-clean.mjs` checks that none of it is in `dist/`.
 
 **Test bundles.** `node scripts/make-test-bundle.mjs bundles/test-50` writes a small, valid,
 synthetic bundle (no real data) into the git-ignored `bundles/` folder. Add `--shapes` for outline
@@ -152,8 +160,9 @@ how to run the same checks locally (from the repository root):
 | Job | What it checks | Locally |
 |---|---|---|
 | Converter and tools | ruff, then pytest for `converter/` and `tools/` | `cd web/converter`, then `.venv/bin/ruff check . ../tools`, `.venv/bin/pytest` and `.venv/bin/pytest ../tools` |
-| Viewer | oxlint, TypeScript, Vitest, build | steps 6 and 7 above |
+| Viewer | oxlint, TypeScript, Vitest, build, and a check that the build holds no test-only code (`scripts/check-dist-clean.mjs`) | steps 6 and 7 above |
 | Viewer in chromium / firefox / webkit | Playwright, one job per browser | `npm run test:e2e -- --project=webkit` in `web/viewer` |
+| *Real browsers* (`real-browsers.yml`; not on pull requests, not required) | Chrome and Edge on Ubuntu and Windows, Firefox with WebGL2 under Xvfb, and the WebDriver smoke set in real Safari and the installed Firefox; on pushes to `master` that touch the viewer, weekly, and by hand | as above, with `--project=chrome` or `msedge`; the smoke set as above |
 | Large-file guard | No committed file over 5 MB, except under `web/fixtures/` and the exemptions listed in the script | `web/converter/.venv/bin/python web/tools/check_file_sizes.py` |
 | Licence report | Every Python and npm dependency, development tools included, has an allowed licence | `web/converter/.venv/bin/python web/tools/check_licences.py python`, and the same with `npm web/viewer` |
 

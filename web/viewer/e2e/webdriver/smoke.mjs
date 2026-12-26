@@ -28,6 +28,7 @@
 //
 // Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-26 (week 9, R4).
 import { readFile, readdir, stat, appendFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { extname, join, relative, resolve, sep } from 'node:path';
@@ -183,11 +184,16 @@ try {
     const pointer = [{ type: 'pointerMove', duration: 0, origin: 'viewport', x: x0, y: y0 }, { type: 'pointerDown', button: 0 }, ...moves, { type: 'pointerUp', button: 0 }];
     // Shift is held for the whole drag: the key source's ticks line up with the pointer's.
     const keys = [{ type: 'keyDown', value: '' }, ...pointer.slice(1).map(() => ({ type: 'pause', duration: 0 })), { type: 'keyUp', value: '' }];
+    // What the page receives, reported if no selection follows: WebDriver's actions differ by driver.
+    await session.execute(`window.__wdEvents = []; for (const t of ['pointerdown', 'pointermove', 'pointerup', 'keydown', 'keyup']) document.addEventListener(t, (e) => window.__wdEvents.push(t + (e.shiftKey ? '+shift' : '') + (e.pointerType ? ':' + e.pointerType + ':' + e.buttons : '')), true);`);
     await session.perform([
       { type: 'key', id: 'keyboard', actions: keys },
       { type: 'pointer', id: 'mouse', parameters: { pointerType: 'mouse' }, actions: [...pointer, { type: 'pause', duration: 0 }] },
     ]);
-    const selected = await session.until(`const t = document.querySelector('[data-testid=selection-status]')?.textContent ?? ''; return /\\d+ selected/.test(t) ? t : '';`, 'a selection');
+    const selected = await session.until(`const t = document.querySelector('[data-testid=selection-status]')?.textContent ?? ''; return /\\d+ selected/.test(t) ? t : '';`, 'a selection').catch(async (e) => {
+      const seen = await session.execute(`const c = {}; for (const e of window.__wdEvents) c[e] = (c[e] ?? 0) + 1; return JSON.stringify(c);`);
+      throw new Error(`${e.message}; events the page received: ${seen}`);
+    });
     const state = await session.until(`const s = document.querySelector('[data-testid=average-panel]')?.dataset.state; return ['asking', 'done', 'error'].includes(s) ? s : '';`, 'the average', 30_000);
     if (state === 'asking') {
       await session.click('[data-testid=cost-dialog] button');
@@ -239,7 +245,16 @@ try {
 }
 
 // --- The summary (A's condition 5: browser, driver and renderer named).
-const driverVersion = caps['moz:geckodriverVersion'] ?? caps['safari:driverVersion'] ?? caps['webkit:driverVersion'] ?? '(not reported)';
+let driverVersion = caps['moz:geckodriverVersion'] ?? caps['safari:driverVersion'] ?? caps['webkit:driverVersion'];
+if (driverVersion === undefined && isSafari) {
+  // safaridriver doesn't report itself in the session's capabilities.
+  try {
+    driverVersion = execFileSync('safaridriver', ['--version'], { encoding: 'utf8' }).trim();
+  } catch {
+    // Left as not reported.
+  }
+}
+driverVersion ??= '(not reported)';
 const lines = [
   `### ${isSafari ? 'Safari' : 'Firefox'} ${caps.browserVersion} on ${process.env.ImageOS ?? process.platform} ${process.env.ImageVersion ?? ''}`.trimEnd(),
   '',
