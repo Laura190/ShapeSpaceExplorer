@@ -17,7 +17,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "packaging"))
 import gather_licences as gl
 
-PYTHON = "3.12.16"
+PYTHON = "3.13.17"
 
 
 def fake_site_packages(root: Path) -> Path:
@@ -108,8 +108,8 @@ def test_another_python_needs_its_text_fetched(tmp_path, capsys):
     site = fake_site_packages(tmp_path)
     out = tmp_path / "out.txt"
     argv = ["--out", str(out), "--system", "linux", "--site-packages", str(site)]
-    assert gl.main([*argv, "--python-version", "3.12.99"]) == 1
-    assert "python-3.12.99-license.rst is missing" in capsys.readouterr().err
+    assert gl.main([*argv, "--python-version", "3.13.99"]) == 1
+    assert "python-3.13.99-license.rst is missing" in capsys.readouterr().err
     assert not out.exists()
     assert gl.main([*argv, "--python-version", PYTHON]) == 0
     assert out.read_text(encoding="utf-8").startswith("Third-party software")
@@ -117,9 +117,9 @@ def test_another_python_needs_its_text_fetched(tmp_path, capsys):
 
 def test_every_kept_text_is_used_and_documented():
     """licences/ holds exactly the texts the sections name, and its README lists each."""
-    # One Python text per version the executables carry (Linux 3.12.16; Windows and macOS 3.12.10).
+    # One Python text per version the executables carry: 3.13.17 on all three since week 9 (P5).
     pythons = sorted(p.name.split("-")[1] for p in gl.KEPT.glob("python-*-license.rst"))
-    assert pythons == ["3.12.10", "3.12.16"]
+    assert pythons == ["3.13.17"]
     named = {
         source.name.format(python=version)
         for section in gl.SECTIONS
@@ -133,3 +133,16 @@ def test_every_kept_text_is_used_and_documented():
     readme = (gl.KEPT / "README.md").read_text(encoding="utf-8")
     for name in named:
         assert f"`{name}`" in readme
+
+
+def test_release_refuses_a_note_still_to_be_checked(tmp_path, capsys):
+    """--release fails on Windows while the Microsoft runtime's note says TO BE CHECKED; the
+    other systems have no such note. Added 2026-12-26 by Claude (Opus 5.5, claude-opus-5-5) as
+    C (week 9, P5)."""
+    site = fake_site_packages(tmp_path)
+    out = tmp_path / "out.txt"
+    base = ["--out", str(out), "--site-packages", str(site), "--python-version", PYTHON]
+    assert gl.main([*base, "--system", "windows"]) == 0
+    assert gl.main([*base, "--system", "windows", "--release"]) == 1
+    assert "still to be checked" in capsys.readouterr().err
+    assert gl.main([*base, "--system", "linux", "--release"]) == 0

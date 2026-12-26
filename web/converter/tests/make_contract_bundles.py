@@ -10,11 +10,17 @@ viewer must find in the bundle (added 2026-12-23 after A's review). The viewer's
 the format on either side fails CI, not only the side that changed. Run from ``web/converter``::
 
     python tests/make_contract_bundles.py "$RUNNER_TEMP/contract"
+
+With ``--exe EXECUTABLE``, a built executable converts the folders instead of this environment's
+code, with the same options on its command line, so the viewer's contract test can be run on an
+executable (P5: the Python 3.13 build). *Added 2026-12-26 by Claude (Opus 5.5,
+``claude-opus-5-5``), working as C (week 9).*
 """
 
 from __future__ import annotations
 
 import argparse
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -40,7 +46,9 @@ def main(argv: list[str] | None = None) -> int:
     """
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("out", type=Path, help="folder to hold one bundle per format mix")
-    out = p.parse_args(argv).out
+    p.add_argument("--exe", type=Path, help="convert with this built executable instead")
+    args = p.parse_args(argv)
+    out = args.out
     out.mkdir(parents=True, exist_ok=True)
     for name, (index_fmt, big_fmt) in MIXES.items():
         with tempfile.TemporaryDirectory() as folder:
@@ -56,7 +64,36 @@ def main(argv: list[str] | None = None) -> int:
                 groups=[Group("early", [1, 2]), Group("late", [46])],
                 chunk_size=4,
             )
-            convert(folder, out / name, options)
+            if args.exe:
+                subprocess.run(
+                    [
+                        str(args.exe.resolve()),
+                        "convert",
+                        folder,
+                        str(out / name),
+                        "--dataset-id",
+                        options.dataset["id"],
+                        "--dataset-revision",
+                        "1",
+                        "--title",
+                        options.dataset["title"],
+                        "--licence",
+                        "CC0-1.0",
+                        "--pixel-size-um",
+                        "0.322",
+                        "--frame-interval-min",
+                        "5",
+                        "--group",
+                        "early=1-2",
+                        "--group",
+                        "late=46",
+                        "--chunk-size",
+                        "4",
+                    ],
+                    check=True,
+                )
+            else:
+                convert(folder, out / name, options)
             write_expected(out / f"{name}.expected.json", expected_values(folder))
         problems = check_bundle(out / name, verify_hashes=True)
         print(f"{name}: {'ok' if not problems else problems}")
