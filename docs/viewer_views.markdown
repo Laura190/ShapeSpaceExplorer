@@ -22,8 +22,14 @@ selected when you switch tabs. Use the left and right arrow keys on the tab bar 
 The shape space: one point per shape, on the first two shape-space dimensions.
 
 - **Move around:** drag to pan, scroll to zoom.
-- **Select shapes:** hold **Shift** and drag round them (a lasso). The line above the plot says how
-  many are selected; **Clear** empties the selection.
+- **Select shapes:** choose **Lasso** or **Rectangle** under **Select (shift-drag)**, then hold
+  **Shift** and drag on the plot: round the shapes for a lasso, or from one corner to the opposite
+  one for a rectangle. The line above the plot says how many are selected; **Clear** empties the
+  selection. The page's address keeps which of the two you chose.
+- **With the keyboard:** everything except making a selection works with the keyboard (Tab, the
+  arrow keys, Enter, Escape). Selecting shapes needs a mouse or trackpad in this release: there is no
+  keyboard way to select points on the plot. The Space Slicer and the Track Viewer need no selection,
+  so they work fully from the keyboard.
 - **The average shape** appears beside the plot: the average of every selected shape, and its
   reference shape (the medoid, as in MATLAB). Shape numbers start at 1, as in MATLAB. The average is
   always exact. For more than 40,000 shapes the reference is taken from a fixed sample, and labelled
@@ -35,6 +41,10 @@ The shape space: one point per shape, on the first two shape-space dimensions.
 - **Groups:** **Edit groups…** opens the group editor: a name and stack ranges (such as `1-45`) for
   each group, in order. **Apply** uses them now; **Save in this browser** keeps them for this
   dataset; **Export groups.json** and **Import groups.json** move them between computers.
+- **Palette:** beside the group legend, **Palette** chooses MATLAB's colours (the default) or
+  **Colour-blind safe (Okabe-Ito)**, which people with the common kinds of colour blindness can tell
+  apart, for up to eight groups. Its fourth colour, yellow, is pale on the white background: give
+  that place to a group you look at less, or reorder the groups in the editor.
 - **Save:** the average as **SVG** or **PNG**, and the selection as a **CSV** of shape numbers with
   their stack, track and frame.
 - **Open its track:** with one shape selected, opens its track in the Track Viewer at that frame.
@@ -77,3 +87,6 @@ missing, such as WebGL.
 
 *Written by Claude (Opus 5.5, `claude-opus-5-5`), working as A (technical lead), 2026-12-25:
 first draft (plan ticket P3).*
+
+*Updated 2026-12-26 by Claude (Opus 5.5, `claude-opus-5-5`), working as A (week 9): the rectangle
+selection, what the keyboard can and can't do, and the colour-blind-safe palette.*

@@ -34,7 +34,8 @@ and tablets aren't covered.
   viewer says the plot can't be drawn.
 - **Memory:** opening Experiment 3 (37,818 shapes) takes about 450 MB in the browser, and averaging
   all its shapes raises that to about 1 GB for a while. A computer with 8 GB of memory is
-  comfortable. On 4 GB, close other tabs first. *The minimum is to be confirmed after R4.*
+  comfortable, and is the smallest we test on; computers with less are untested. *The minimum is
+  to be confirmed after R4.*
 - **A recent processor helps but isn't needed.** On a 2012 desktop (Intel Core i5-3550), in the
   Safari engine: Experiment 3 opens in about 1.2 s; the average of all 37,818 shapes takes about
   5 s; a feature colouring about 0.2 s. *Times on laptops are to be confirmed after R4.*
@@ -51,11 +52,17 @@ and tablets aren't covered.
   fixed sample of 40,000, and labelled approximate. The average itself is always exact.
 - **The overlay** draws at most 1,000 of the selected outlines (a fixed sample above that).
 - **The Space Slicer** takes 1 to 50 slices on each axis.
-- **Large selections take time:** about 5 s for every shape of Experiment 3 on a 2012 desktop. The
-  panel shows its progress meanwhile. A warning before a very long computation is planned
-  (R1). *To be confirmed after R4.*
+- **Large selections take time:** about 4 s for every shape of Experiment 3 on a 2012 desktop. The
+  panel shows its progress meanwhile. Before an average projected to take more than about 3 s, the
+  viewer says how long it expects and how much memory it needs, and offers **Run it**, **Use a
+  sample** (about 1 s's worth, chosen with a fixed seed and labelled approximate), or **Cancel**.
+  *Times on other computers are to be confirmed after R4.*
+- **Selecting needs a mouse or trackpad.** Everything else works with the keyboard.
 
 ---
 
 *Written by Claude (Opus 5.5, `claude-opus-5-5`), working as A (technical lead), 2026-12-25:
 first draft (plan ticket P3). Figures from `briefs/week-08/exp3-performance.md`.*
+
+*Updated 2026-12-26 by Claude (Opus 5.5, `claude-opus-5-5`), working as A (week 9): 8 GB as the
+smallest tested memory (project owner, 2026-12-26), R1's warning (#129), selection by pointer only.*
