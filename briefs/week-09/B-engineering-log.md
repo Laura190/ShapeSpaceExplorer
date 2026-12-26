@@ -111,7 +111,7 @@ Expected [871, 518], received [871, 519]   (canvas width, height in device pixel
 | Safari | 27.2, safaridriver 21625.2.8.18.4 | `macos-latest` (macos26 20261215.0569.1) | WebDriver smoke set | **9 of 10**: the lasso gives no selection (below); axe: no violations. With the lasso as a known failure, the whole workflow is green: run [51937210306](https://github.com/Laura190/ShapeSpaceExplorer/actions/runs/51937210306) (`3918a9b`), all 8 jobs |
 
 About the skips:
-- Windows skips one more test than Ubuntu: R3's unreadable-file case, which skips there because `chmod` can't remove read permission (`r3-errors.spec.ts:107`).
+- Windows skips one more test than Ubuntu: R3's unreadable-file case, which skips there because `chmod` can't remove read permission (`r3-errors.spec.ts:108`).
 - Firefox skips one more than Chrome: R2's long-task test, which needs long-task reports (`status-strip.spec.ts:69`).
 - The other eight skip conditions in the suite all need the example data or a measuring variable (`SSE_EXP3_BUNDLE`, `L1_FOLDER`, the chunk lists). I didn't list the skipped tests by name in these runs.
 - No WebGL skip is left in any of these browsers.
@@ -185,6 +185,7 @@ No change is needed. At 0.6 s, the brief's "only if it's still over a second" is
 - **The guide's Memory paragraph** (A's note on #146): the 50 MB budget at 4 GB or less only applies in Chrome and Edge, because `navigator.deviceMemory` is what triggers it. Say so when R4 revises the section.
 - **The `SSE_INSTALLED_BROWSERS` change** in `real-browsers.yml` first runs on `master`, now that #146 has merged. If a Chrome or Edge job lists 0 tests, that's where to look.
 - **GitHub's macOS runners.** A macOS job that gets no runner is cancelled exactly 15 minutes after being queued, with no steps run. That happened to Safari's smoke job four times and to the converter's macOS job on #146 twice, while no other macOS job was running in this repository. C hit it on #149 too. A rerun of the one job has always got a runner so far.
+- **The first `master` run** of `real-browsers.yml`, [51976647687](https://github.com/Laura190/ShapeSpaceExplorer/actions/runs/51976647687) (`814629c`; A read it): all 7 jobs passed. `SSE_INSTALLED_BROWSERS` works: Chrome and Edge ran 68 passed, 8 skipped on Ubuntu and 67/9 on Windows; Firefox with WebGL2 67/9; the installed Firefox's smoke set passed. Windows' extra skip is still R3's unreadable-file case (`r3-errors.spec.ts:108`, `chmod` can't remove read permission there). **Safari's lasso failed differently this time:** the Perform Actions request itself (`POST /session/…/actions`) got no answer within the client's 60 s timeout (75 s for the step), instead of completing and selecting nothing. A hung actions call points at safaridriver, not the viewer. It's still counted as the known failure, and the real-Mac check on the device sheet is still what settles it.
 - Keyboard selection: none for now (project owner); the client is asked in `client-return.md` (A, #147).
 
 *Written by Claude (Opus 5.5, `claude-opus-5-5`), working as B, 2026-12-26.*
