@@ -43,6 +43,7 @@ import argparse
 import os
 import platform
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -380,11 +381,24 @@ class Terminal:
 
 
 def clean_env() -> dict[str, str]:
-    """This process's environment without Python's own variables.
+    """This process's environment without Python's own variables, and without CI's Python.
+
+    ``actions/setup-python`` puts its Python's folders first on ``PATH`` (and names them in
+    ``pythonLocation``). The development install of ``sse-convert`` is there, so a "new
+    terminal" that kept them would run it instead of pipx's (seen on macOS in run 51925547554).
 
     :returns: the environment a user's terminal would have, near enough.
     """
-    return {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
+    ci_python = os.environ.get("pythonLocation")
+    if ci_python:
+        keep = [
+            p
+            for p in env.get("PATH", "").split(os.pathsep)
+            if not os.path.normcase(p).startswith(os.path.normcase(ci_python))
+        ]
+        env["PATH"] = os.pathsep.join(keep)
+    return env
 
 
 def new_terminal_env() -> dict[str, str]:
@@ -617,7 +631,7 @@ def route_exe(args: argparse.Namespace) -> int:
         with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
             for f in sorted(args.artifact.iterdir()):
                 z.write(f, f.name)
-        size_mb = zip_path.stat().st_size / 2**20
+        size_mb = zip_path.stat().st_size / 1e6  # the guide's MB are 10^6 bytes
         checks.expect(
             args.artifact_name is None or name == f"{args.artifact_name}.zip",
             f"the table's zip name, {name}, is the artifact's",
@@ -776,6 +790,14 @@ def route_pipx(args: argparse.Namespace) -> int:
                 listing.output,
             )
         check_version_line(checks, version, guide, args.commit)
+        if program == "sse-convert":
+            # The command found must be pipx's, not another on PATH.
+            bin_dir = term.run(f"{pipx} environment --value PIPX_BIN_DIR").output.strip()
+            found = shutil.which("sse-convert", path=term.env["PATH"])
+            checks.expect(
+                found is not None and Path(found).parent.resolve() == Path(bin_dir).resolve(),
+                f"`sse-convert` is pipx's ({found}; pipx's folder is {bin_dir})",
+            )
 
         _, bundle, swaps = folders(root, posix=system != "Windows")
         convert_and_check(checks, term, guide, swaps, bundle, program=program)
@@ -838,6 +860,8 @@ def main(argv: list[str] | None = None) -> int:
     :param argv: the command line (default: ``sys.argv[1:]``).
     :returns: the exit status.
     """
+    # pipx prints emoji; Windows' console encoding (cp1252) can't (run 51925547554).
+    sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")  # type: ignore[union-attr]
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="route", required=True)
     exe = sub.add_parser("exe", help="the 'Download one file' route")
