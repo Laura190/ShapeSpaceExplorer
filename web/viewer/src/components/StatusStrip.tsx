@@ -12,7 +12,11 @@
  *
  * The logic is in `status/monitor.ts` and `status/activity.ts`.
  *
+ * - **The build**, at the strip's right-hand end: the viewer's version and commit, for bug reports, and a
+ *   link to the third-party notices written at build time (`scripts/third-party-notices.ts`).
+ *
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-24 (ticket R2).
+ * Updated 2026-12-26 by Claude (Opus 5.5, claude-opus-5-5), working as A (week 9, P5): the build line.
  */
 import { useSignal } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
@@ -55,6 +59,16 @@ function loading(): string[] {
   return out;
 }
 
+/**
+ * The viewer's version and commit, as the strip shows them.
+ *
+ * @param version - `package.json`'s version, set by vite.config.ts.
+ * @param commit - the commit built, set by vite.config.ts; missing when Vite didn't set it.
+ */
+export function buildText(version: string | undefined, commit: string | undefined): string {
+  return `Viewer ${version ?? '?'} (commit ${commit ?? 'unknown'})`;
+}
+
 /** The strip at the foot of the page. */
 export function StatusStrip() {
   const monitor = useSignal<MonitorState | null>(null);
@@ -78,6 +92,12 @@ export function StatusStrip() {
           {longTasks}
         </span>
       )}
+      <span class="build" data-testid="build">
+        {buildText(import.meta.env.VITE_SSE_VERSION, import.meta.env.VITE_SSE_COMMIT)} ·{' '}
+        <a href="THIRD-PARTY-NOTICES.txt" target="_blank" rel="noopener">
+          Licences
+        </a>
+      </span>
     </footer>
   );
 }

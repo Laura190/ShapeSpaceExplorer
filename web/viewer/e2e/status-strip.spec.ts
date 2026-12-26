@@ -4,8 +4,10 @@
 // appears when WebGL cannot start.
 // None of these needs the plot drawn, so none skips without WebGL2.
 // Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-24 (ticket R2).
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { productionPackages, type Lockfile } from '../scripts/third-party-notices';
 
 const FIXTURE = join(import.meta.dirname, '..', '..', 'fixtures', 'exp1-subset');
 const LOADED = '132 shapes in 12 stacks, 18 tracks';
@@ -81,4 +83,20 @@ test('without WebGL the header says the plot cannot be drawn', async ({ page }) 
   await page.goto('/');
   await expect(page.getByTestId('capability-notice')).toContainText('could not start WebGL, so the plot cannot be drawn');
   await expect(page.getByTestId('status-strip')).toHaveAttribute('title', /WebGL: could not start/);
+});
+
+// P5 (A, week 9): the build line names the version and commit, and links the third-party notices the
+// build writes, with an entry for every package installed for production. Added 2026-12-26 by Claude
+// (Opus 5.5, claude-opus-5-5), working as A.
+test('the strip gives the version and commit, and links notices naming every production package', async ({ page, request }) => {
+  const pkg = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'package.json'), 'utf8')) as { version: string };
+  const lock = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'package-lock.json'), 'utf8')) as Lockfile;
+  await page.goto('/');
+  const build = page.getByTestId('build');
+  await expect(build).toHaveText(new RegExp(`^Viewer ${pkg.version.replace(/\./g, '\\.')} \\(commit ([0-9a-f]{12}|unknown)\\) · Licences$`));
+  const href = await build.getByRole('link', { name: 'Licences' }).getAttribute('href');
+  const response = await request.get(new URL(href ?? '', page.url()).toString());
+  expect(response.status()).toBe(200);
+  const notices = await response.text();
+  for (const p of productionPackages(lock)) expect(notices, p.name).toContain(`${p.name} ${p.version} (${p.licence})`);
 });
