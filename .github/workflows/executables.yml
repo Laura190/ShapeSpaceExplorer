@@ -29,6 +29,14 @@ on:
       - web/tools/licence_policy.toml
       - .github/workflows/executables.yml
   workflow_dispatch:
+    inputs:
+      # For a release build (web/RELEASING.md, step 3): the licence file is written with
+      # --release, which fails while a note says "TO BE CHECKED". Added 2026-12-26 by Claude
+      # (Opus 5.5, claude-opus-5-5), working as C, after A's RELEASING.md (#142).
+      release:
+        description: Build for a release (the licence texts must be complete)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -94,12 +102,15 @@ jobs:
           python packaging/smoke_test.py "$exe" --commit "$commit" --python "$EXECUTABLE_PYTHON" \
             --summary "$GITHUB_STEP_SUMMARY"
       # P5: the licence texts of what was just built, beside the executable in the artifact
-      # (packaging/gather_licences.py, from this build environment). Without --release: an
-      # artifact is not a release, and the Windows file still holds the Microsoft runtime's
-      # "TO BE CHECKED" note, which --release refuses. Added by Claude (Opus 5.5,
+      # (packaging/gather_licences.py, from this build environment). With --release only when
+      # the run was started with release: true (RELEASING.md step 3): an ordinary artifact is not
+      # a release, and the Windows file still holds the Microsoft runtime's "TO BE CHECKED"
+      # note, which --release refuses. Added by Claude (Opus 5.5,
       # claude-opus-5-5), working as C, 2026-12-26 (week 9).
       - name: Write THIRD-PARTY-LICENCES.txt beside the executable
-        run: python packaging/gather_licences.py --out "$RUNNER_TEMP/dist/THIRD-PARTY-LICENCES.txt"
+        env:
+          RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.release && '--release' || '' }}
+        run: python packaging/gather_licences.py --out "$RUNNER_TEMP/dist/THIRD-PARTY-LICENCES.txt" $RELEASE
       # An artifact is a zip, which drops the executable bit on Linux and macOS: a user would have
       # to chmod +x first. A tar inside it keeps the bit. Windows needs no bit.
       - name: Keep the executable bit (Linux, macOS)
