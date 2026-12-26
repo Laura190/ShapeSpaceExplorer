@@ -211,6 +211,14 @@ Three points, none blocking:
 
 My first comment also called a line in `Scatter.tsx`'s header stale. It isn't: it's part of my own dated note from 2026-12-23. I corrected that in a second comment.
 
+### #133, C's week-8 records (Python 3.12.10 on Windows and macOS), reviewed 2026-12-26
+A is the named reviewer and has approved; I reviewed it as well. **Approved** (comment on #133). I checked the correction against its sources:
+- **Python versions:** the PR's executable build logs show 3.12.10 on Windows and macOS, and 3.12.16 on Linux.
+- **The new licence text:** byte for byte CPython's `Doc/license.rst` at `v3.12.10`, and identical to the 3.12.16 text.
+- **The remade drafts:** two lines changed in each.
+- **Tests:** `test_gather_licences.py` and `test_build_executable.py` give 39 passed, 1 skipped, and ruff is clean.
+- **The macOS converter job:** its "failure" was a cancellation with no runner, on both pushes. The macOS executable job passed.
+
 ## Rebased onto `master` after #123 merged (`8c053d1`)
 - `b8-u4`: one conflict, `TrackPanel.tsx`'s imports (`useRef` from U4, `errorMessage` from R3); kept both.
 - `b8-r1`: one conflict, `AverageView.tsx`'s imports; kept both. R1's `runAverage` took R3's `errorMessage` without a conflict (`average-panel.ts`). R3 added no header lines to the files R1 touches, so none were lost.
