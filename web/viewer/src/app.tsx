@@ -29,6 +29,8 @@
  * the foot of the page, and the capability check's notice in the header.
  * Updated 2026-12-25 by Claude (Opus 5.5, claude-opus-5-5), working as A (ticket R3): a bundle without
  * features says so in the colour-by menu.
+ * Updated 2026-12-25 by Claude (Opus 5.5, claude-opus-5-5), working as A (week 8, §8 line 2): the
+ * Explorer's selection tool, a lasso or a rectangle (the brush), both a shift-drag.
  */
 import { useSignal } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
@@ -43,7 +45,7 @@ import { unitLabel } from './features/features';
 import { OpenTrackButton } from './components/OpenTrack';
 import { TrackPanel } from './components/TrackPanel';
 import { folderFromDrop, folderFromFileList, folderFromHandle, pickDirectoryHandle, supportsDirectoryPicker, type LocalFolder } from './data/local-folder';
-import { TABS, type ColourBy, type TabId } from './store/hash';
+import { TABS, type ColourBy, type SelectTool, type TabId } from './store/hash';
 import { listRecent, openRecentStore, rememberFolder, requestRead, type RecentFolder, type RecentStore } from './store/recent';
 import {
   activeTab,
@@ -357,7 +359,27 @@ export function colourFromValue(value: string): ColourBy {
   return { kind: value === 'group' ? 'group' : 'stack' };
 }
 
-/** The Explorer (U2): colour by stack, group or a feature (U5), the legend, the scatter linked to the shared selection (shift-drag for a lasso), and the average panel. */
+/**
+ * The Explorer's selection tool: a shift-drag draws a lasso or a rectangle. The rectangle is §8's
+ * "brush" (MATLAB's data brush selects a rectangle), so its selections have origin `'brush'`.
+ */
+function SelectToolPicker() {
+  const tool = settings.value.explorer.tool;
+  const choose = (next: SelectTool) => updateSettings((s) => ({ ...s, explorer: { ...s.explorer, tool: next } }));
+  return (
+    <fieldset class="select-tool" title="Hold Shift and drag on the plot to select shapes">
+      <legend>Select (shift-drag)</legend>
+      <label>
+        <input type="radio" name="select-tool" value="lasso" checked={tool === 'lasso'} onChange={() => choose('lasso')} /> Lasso
+      </label>
+      <label>
+        <input type="radio" name="select-tool" value="rectangle" checked={tool === 'rectangle'} onChange={() => choose('rectangle')} /> Rectangle
+      </label>
+    </fieldset>
+  );
+}
+
+/** The Explorer (U2): colour by stack, group or a feature (U5), the legend, the scatter linked to the shared selection (shift-drag for a lasso or a rectangle), and the average panel. */
 function ExplorerPanel({ onDrawn, onDrawError, onRestored }: { onDrawn: (ms: number) => void; onDrawError: (message: string) => void; onRestored: (ms: number) => void }) {
   const b = ready.value;
   if (b === null) return null;
@@ -390,6 +412,7 @@ function ExplorerPanel({ onDrawn, onDrawError, onRestored }: { onDrawn: (ms: num
             )}
           </select>
         </label>
+        <SelectToolPicker />
         {colourBy.kind === 'group' && <Legend />}
         {colourBy.kind === 'feature' && <FeatureLegend />}
         <OpenTrackButton />
@@ -400,7 +423,8 @@ function ExplorerPanel({ onDrawn, onDrawError, onRestored }: { onDrawn: (ms: num
           selected={selection.value.indices}
           colouring={pointColouring.value ?? undefined}
           colourLabel={colourBy.kind === 'feature' ? colourBy.name : colourBy.kind}
-          onSelect={(indices) => (indices.length === 0 ? clearSelection() : select(indices, 'lasso'))}
+          selectTool={settings.value.explorer.tool}
+          onSelect={(indices) => (indices.length === 0 ? clearSelection() : select(indices, settings.value.explorer.tool === 'rectangle' ? 'brush' : 'lasso'))}
           onDrawn={onDrawn}
           onError={onDrawError}
           onContextLost={() => onDrawError('The graphics (WebGL) context was lost; redrawing…')}

@@ -1,7 +1,7 @@
 /**
  * The URL hash (ticket U1): view settings only, never data (the store design note, §3, and A's review).
  *
- * `#v=1&b=<dataset key>&tab=slicer&xs=5&ys=5&eq=0&colour=group&pal=okabe-ito&clamp=<lo>,<hi>&cam=<x>,<y>,<zoom>&ax=<f1>,<f2>&trk=<track id>,<frame>`
+ * `#v=1&b=<dataset key>&tab=slicer&xs=5&ys=5&eq=0&colour=group&pal=okabe-ito&clamp=<lo>,<hi>&cam=<x>,<y>,<zoom>&ax=<f1>,<f2>&sel=rect&trk=<track id>,<frame>`
  *
  * - **Never here:** shape indices, selections, group definitions, feature values, file or folder
  *   names, or the dataset's id or title.
@@ -16,11 +16,14 @@
  *   It is not dataset-bound: percentiles mean the same for any bundle.
  * - `cam` and `ax` are reserved for U2 (A): parsed and written here, used there. `cam` is the centre in
  *   the scatter's normalised coordinates, with decimals that grow with the zoom, and the zoom.
+ * - `sel` is the Explorer's selection tool: `rect` for the rectangle (brush); the lasso, the default,
+ *   is left out. Not dataset-bound.
  *
  * @packageDocumentation
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-23 (ticket U1).
  * Updated 2026-12-24 by Claude (Opus 5.5, claude-opus-5-5), working as A (ticket U5): `clamp`.
  * Updated 2026-12-25 by Claude (Opus 5.5, claude-opus-5-5), working as B (ticket R5): `pal`, the group palette.
+ * Updated 2026-12-25 by Claude (Opus 5.5, claude-opus-5-5), working as A (week 8, §8 line 2): `sel`.
  */
 import type { GroupPaletteName } from '../groups/colours';
 
@@ -46,6 +49,9 @@ export interface Camera {
   zoom: number;
 }
 
+/** The Explorer's selection tool: a freehand lasso, or a rectangle (MATLAB's data brush). Both are a shift-drag. */
+export type SelectTool = 'lasso' | 'rectangle';
+
 /** Every view setting the hash carries. */
 export interface ViewSettings {
   tab: TabId;
@@ -54,7 +60,7 @@ export interface ViewSettings {
   palette: GroupPaletteName;
   /** The percentiles a feature's colours are clamped to (U5): the 1st and 99th by default. */
   featureClamp: [number, number];
-  explorer: { camera: Camera | null; axes: [string, string] | null };
+  explorer: { camera: Camera | null; axes: [string, string] | null; tool: SelectTool };
   /**
    * `equalAxes`: one scale for both scatter axes (MATLAB's `axes_equal`), hash `eq`. *Added 2026-12-24
    * by Claude (Opus 5.5, claude-opus-5-5) as B (A's review of #98: a reload kept no state for it).*
@@ -84,7 +90,7 @@ export function defaultSettings(hasGroups: boolean): ViewSettings {
     colourBy: hasGroups ? { kind: 'group' } : { kind: 'stack' },
     palette: 'matlab',
     featureClamp: [1, 99],
-    explorer: { camera: null, axes: null },
+    explorer: { camera: null, axes: null, tool: 'lasso' },
     slicer: { xSlices: 5, ySlices: 5, equalAxes: true },
     tracks: null,
   };
@@ -154,6 +160,8 @@ export function readHash(hash: string, context: HashContext): ReadHash {
   settings.slicer.ySlices = intIn(params.get('ys'), 1, MAX_SLICES) ?? defaults.slicer.ySlices;
   const eq = params.get('eq');
   if (eq === '0' || eq === '1') settings.slicer.equalAxes = eq === '1';
+  const sel = params.get('sel');
+  if (sel === 'rect' || sel === 'lasso') settings.explorer.tool = sel === 'rect' ? 'rectangle' : 'lasso';
 
   if (sameDataset) {
     const cam = numbers(params.get('cam'), 3);
@@ -195,6 +203,7 @@ export function writeHash(settings: ViewSettings, key: string, defaults: ViewSet
     params.set('cam', [fixed(cam.x, decimals), fixed(cam.y, decimals), precise(cam.zoom, 3)].join(','));
   }
   if (settings.explorer.axes !== null) params.set('ax', settings.explorer.axes.join(','));
+  if (settings.explorer.tool !== defaults.explorer.tool) params.set('sel', settings.explorer.tool === 'rectangle' ? 'rect' : 'lasso');
   const trk = settings.tracks;
   if (trk !== null) params.set('trk', `${trk.track},${trk.frame}`);
   // URLSearchParams writes `,` and `:` as %2C and %3A; both are allowed in a fragment, so keep them readable.

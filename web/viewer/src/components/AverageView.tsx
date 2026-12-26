@@ -9,6 +9,7 @@
  * Updated 2026-12-25 by Claude (Opus 5.5, claude-opus-5-5), working as B (ticket R1): a costly selection
  * asks first ({@link CostDialog}: time in seconds and memory in MB, then run it, use a fixed-seed sample,
  * or cancel); a sampled average is labelled "approximate (N of M)" here and in the SVG, PNG and CSV.
+ * Updated 2026-12-25 by Claude (Opus 5.5, claude-opus-5-5), working as A (week 8): the hint names the rectangle too.
  */
 import { useSignal, useSignalEffect } from '@preact/signals';
 import { useEffect, useMemo, useRef } from 'preact/hooks';
@@ -111,7 +112,7 @@ export function AverageView() {
       <aside class="average" aria-label="Average shape" data-testid="average-panel" data-state="empty">
         <h2>Average shape</h2>
         <p class="muted">
-          Select shapes on the plot (shift-drag a lasso) to see their average and its reference shape.
+          Select shapes on the plot (shift-drag a lasso or a rectangle) to see their average and its reference shape.
           {hiddenNote}
         </p>
       </aside>
