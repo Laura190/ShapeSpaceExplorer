@@ -4,6 +4,7 @@
 // Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-24 (ticket U2).
 // Updated 2026-12-25 by Claude (Opus 5.5, claude-opus-5-5), working as A (week 8, §8 line 2): the
 // rectangle (brush) selects exactly the shapes inside a rectangle, and the tool is kept in the hash.
+// Updated 2026-12-26 (B's review of #130): the score's dimensions come from the fixture's manifest.
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
@@ -59,7 +60,8 @@ async function rectangle(page: Page, from: [number, number], to: [number, number
 async function fixtureXY(): Promise<{ x: number[]; y: number[] }> {
   const bytes = await readFile(join(FIXTURE, 'points', 'score.f64'));
   const score = new Float64Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 8);
-  const dims = 5;
+  const manifest = JSON.parse(await readFile(join(FIXTURE, 'manifest.json'), 'utf8')) as { layers: { points: { score_dims: number } } };
+  const dims = manifest.layers.points.score_dims;
   const n = score.length / dims;
   return { x: Array.from({ length: n }, (_, i) => score[i * dims]), y: Array.from({ length: n }, (_, i) => score[i * dims + 1]) };
 }
@@ -134,8 +136,8 @@ test('the rectangle (brush) selects exactly the shapes inside it, and the tool i
   expect(inside).toEqual([]);
 
   // Reopening the saved URL keeps the rectangle chosen; the lasso is the default.
-  const url = page.url();
-  await openFixture(page, url.slice(url.indexOf('/', 'https://'.length)));
+  const url = new URL(page.url());
+  await openFixture(page, url.pathname + url.search + url.hash);
   await expect(page.getByRole('radio', { name: 'Rectangle' })).toBeChecked();
   await page.getByRole('radio', { name: 'Lasso' }).check();
   await expect(page).not.toHaveURL(/sel=/);
