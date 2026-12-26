@@ -5,11 +5,13 @@
 - **Before sending:**
   - attach the files named in task 1 (from `briefs/week-06/client-selections/`, with `web/validation/matlab/average_selection.m` and `AVERAGE_SELECTION_GUIDE.md`);
   - fill in the week in task 4;
-  - check that the viewer link works.
+  - check that the viewer link works;
+  - attach `briefs/week-09/r4-device-sheet.md` for task 6 (from B's #146; merge that first).
+- *Updated 2026-12-26 (week 9) by Claude (Opus 5.5, `claude-opus-5-5`) as technical lead:* task 6 added, the R4 device sheet with the keyboard question (project owner: no keyboard selection for now; ask the client during testing).
 
 ---
 
-Welcome back. While you were away, all three views came together in the viewer, and it now says clearly when a bundle is damaged or has been moved. Everything that's left needs you. Below is all of it in one list, in the order that helps us most, with the time each takes. About **1 hour 15 minutes** in all, plus the conversion day in task 4.
+Welcome back. While you were away, all three views came together in the viewer, and it now says clearly when a bundle is damaged or has been moved. Everything that's left needs you. Below is all of it in one list, in the order that helps us most, with the time each takes. About **1 hour 35 minutes** in all, plus the conversion day in task 4.
 
 ## 1. The Explorer against MATLAB, on three selections (about 30 minutes)
 This is the check we sent before you left; the files are attached again.
@@ -41,6 +43,11 @@ In the viewer's **Explorer**, use **Colour by** to choose a feature: for example
 - **Clamp to percentiles** trims the extreme values from the scale. Is that useful, or confusing?
 
 A few lines is plenty.
+
+## 6. The viewer on your own computer (about 20 minutes)
+The attached sheet, *Trying the viewer on your computer*, walks through it step by step: no terminal, nothing to install. Please do it on your laptop, and on an 8 GB machine too if you have one; a copy of the sheet with your answers typed in is perfect. It tells us how the viewer runs on ordinary hardware, which our test machines can't. One step asks whether drawing a loop round the dots selects them in Safari, if you use a Mac: our automated test there can't tell us.
+
+One more question while you're in the viewer. In this release, selecting dots on the plot needs a mouse or trackpad: there is no way to do it with the keyboard alone. Everything else (the Space Slicer, the Track Viewer, the menus) works from the keyboard. **Does anyone who will use the viewer need to select with the keyboard?** If so, we'll plan it for a later release.
 
 ---
 
