@@ -68,7 +68,7 @@
   - the overlay drawing proposal (A and B; `briefs/week-09/overlay-read-path.md`), measured to the painted frame;
   - after #146 merges, read the first *Real browsers* run on `master` (its Chrome/Edge step sets `SSE_INSTALLED_BROWSERS`);
   - Safari selection is a release gate (RELEASING step 0) until R4's real Mac answers;
-  - before the Windows executable can ship: the 3.13 licence relisting (C), and reading Microsoft's runtime terms. The terms have **no owner yet**: `licence-decision.md` says only "someone". This is for the project owner to assign (raised 2026-12-26);
+  - before the Windows executable can ship, C's week-10 work: the 3.13 licence relisting, plus what Microsoft's runtime terms ask. *Updated later on 2026-12-26:* the project owner gave the terms to C, who read them (#148, which I approved at `79b1db2` and again at `b3096d2`). Asked whether to ship on #148's three terms, the project owner answered "Yes, agree" (2026-12-26). The three terms: the PSF's `crtlicense.txt` (3.13.17) in full plus a sentence for numpy's `msvcp140`; the UCRT left out of the executable; GPL v3. So in week 10 C replaces the Windows "TO BE CHECKED" note with that text, excludes the UCRT, and checks the bootloader's imports. A `release=true` run must then pass on Windows;
   - after the merges, update `WEB_VIEWER_PLAN.md` from `briefs/week-09/architecture-status-draft.md` (the brief said not yet).
 - **Corrections to my own earlier claims this week**, so the log holds them:
   - the overlay doesn't use `readOutline` (it reads through the cache);
