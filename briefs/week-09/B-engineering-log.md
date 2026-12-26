@@ -157,3 +157,34 @@ An earlier run on `master`, at load 0.79, gave 375 ms. A's #140 gives 328 ms loc
 - A's 0.33-0.38 s for `perf`'s own end point, which is still right for comparing runs with each other.
 
 No change is needed. At 0.6 s, the brief's "only if it's still over a second" isn't met, so the track index read stays where it is.
+
+## End of week 9 (2026-12-26)
+
+### My pull requests
+| PR | What | Reviewer | Outcome |
+|---|---|---|---|
+| [#145](https://github.com/Laura190/ShapeSpaceExplorer/pull/145) | `ci.yml`'s Firefox e2e under Xvfb, with WebGL2 (llvmpipe); `e2e/webgl.ts` makes a missing WebGL2 fail in CI instead of skipping (A's condition 7) | A | approved at `bcc3db7` and still at `dd938aa` (a comment-only change: which tests still cover the no-WebGL path); merged. Firefox's skips in CI went from 24 to 9, the same as WebKit (A's count) |
+| [#146](https://github.com/Laura190/ShapeSpaceExplorer/pull/146) | R4's browser part: Chrome and Edge projects, `real-browsers.yml`, the WebDriver smoke set, the `dist/` guard, R1's 4 GB test, the minimum spec draft, the device sheet, the plan's R4 row, day 5's measurement | A | approved, one change asked for (the guide's Track Viewer figure, the painted 0.6 s), made in `47c1310` with A's optional suggestion (`SSE_INSTALLED_BROWSERS`). Master merged in after #143 (`cb297ef`), approval confirmed again; merged |
+
+### Reviews I did
+- **C's [#137](https://github.com/Laura190/ShapeSpaceExplorer/pull/137)** (Experiment 3 fidelity against a numpy reference): approved, and approved again at `a71a3d4`. I ran it with the example data (11 passed), and checked that moving a mean by 1e-3 makes it fail.
+- **A's [#140](https://github.com/Laura190/ShapeSpaceExplorer/pull/140)** (`npm run perf -- --url`): asked for an exemption for the page's own origin; approved at `9814d5c`.
+- **A's [#141](https://github.com/Laura190/ShapeSpaceExplorer/pull/141)** (the viewer's third-party notices): approved, with three notes. Workers aren't seen by the stray-request check; on pull requests `GITHUB_SHA` is the merge commit; and an optional package would make `readdirSync` throw ENOENT (the lockfile has 13 production entries, none optional, so it can't happen today).
+- **A's [#143](https://github.com/Laura190/ShapeSpaceExplorer/pull/143)** (the guide's keyboard text): confirmed A's finding that my week-8 log claimed a keyboard route to a selection that doesn't exist (corrected there, dated). I asked for a wording change: panning and zooming need a pointer too. A made it.
+- **A's [#144](https://github.com/Laura190/ShapeSpaceExplorer/pull/144)** (the overlay's parts timed): approved, and still approved at `302c386`.
+
+### Against the brief
+- R4, days 1-3: done. Runner survey with sources; Chrome and Edge in the whole suite; Firefox's WebGL specs on Xvfb, then in `ci.yml` (#145); the Safari smoke set (design agreed with A, seven conditions met); the workflow; a results table (above).
+- Day 4: the minimum spec draft (A reviewed it); the device sheet (A has added it to `client-return.md`, task 6, #147).
+- Day 5: done; 0.6 s stands, so nothing moves to the background.
+- R1's 4 GB e2e test: `e2e/small-device.spec.ts`, in #146.
+- Reviews: A's notices (#141), A's `perf --url` (#140), C's fidelity check (#137); also #143 and #144.
+
+### Open, for R4's hardware part and after
+- **Safari's lasso.** The automated lasso selects nothing, so it's listed in `KNOWN_FAILURES` in the smoke set. A made it a release gate (#142, `RELEASING.md` step 0): either a real Mac confirms selection works, or the notes and the guide say it doesn't. The device sheet's step 3 asks.
+- **The guide's Memory paragraph** (A's note on #146): the 50 MB budget at 4 GB or less only applies in Chrome and Edge, because `navigator.deviceMemory` is what triggers it. Say so when R4 revises the section.
+- **The `SSE_INSTALLED_BROWSERS` change** in `real-browsers.yml` first runs on `master`, now that #146 has merged. If a Chrome or Edge job lists 0 tests, that's where to look.
+- **GitHub's macOS runners.** A macOS job that gets no runner is cancelled exactly 15 minutes after being queued, with no steps run. That happened to Safari's smoke job four times and to the converter's macOS job on #146 twice, while no other macOS job was running in this repository. C hit it on #149 too. A rerun of the one job has always got a runner so far.
+- Keyboard selection: none for now (project owner); the client is asked in `client-return.md` (A, #147).
+
+*Written by Claude (Opus 5.5, `claude-opus-5-5`), working as B, 2026-12-26.*
