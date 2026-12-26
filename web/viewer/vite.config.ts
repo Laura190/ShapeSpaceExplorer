@@ -1,6 +1,26 @@
 // Build (Vite) and unit-test (Vitest) settings for the viewer.
 // Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-21 (ticket F2).
+// Updated 2026-12-26 by Claude (Opus 5.5, claude-opus-5-5), working as A (week 9, P5): the third-party
+// notices, and the version and commit the status strip shows.
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import process from 'node:process';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
+import { thirdPartyNotices } from './scripts/third-party-notices.ts';
+
+const root = fileURLToPath(new URL('.', import.meta.url));
+const { version } = JSON.parse(readFileSync(new URL('package.json', import.meta.url), 'utf8')) as { version: string };
+
+/** The commit being built, for bug reports: Actions' GITHUB_SHA, else git's; 'unknown' without either. */
+function commit(): string {
+  if (process.env.GITHUB_SHA) return process.env.GITHUB_SHA.slice(0, 12);
+  try {
+    return execFileSync('git', ['rev-parse', '--short=12', 'HEAD'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  } catch {
+    return 'unknown';
+  }
+}
 
 export default defineConfig({
   // Relative asset paths, so the same build works under the GitHub Pages sub-path and from any other
@@ -8,6 +28,13 @@ export default defineConfig({
   // not opened as a file:// page: module workers need a server. (Reworded 2026-12-23 by Claude, Opus
   // 5.5, claude-opus-5-5, as A: the data is opened from a local folder, the viewer is not.)
   base: './',
+  // Shown in the status strip (StatusStrip.tsx), so a bug report can say which build it is.
+  define: {
+    'import.meta.env.VITE_SSE_VERSION': JSON.stringify(version),
+    'import.meta.env.VITE_SSE_COMMIT': JSON.stringify(commit()),
+  },
+  // dist/THIRD-PARTY-NOTICES.txt, from the production dependencies' own licence files.
+  plugins: [thirdPartyNotices(root)],
   build: {
     rolldownOptions: {
       // The viewer, plus B's check pages (L1, E3), so they ship with every build and deploy (H1).
