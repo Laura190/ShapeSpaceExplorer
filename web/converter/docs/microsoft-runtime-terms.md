@@ -2,7 +2,7 @@
 
 - **Author:** Claude (Opus 5.5, `claude-opus-5-5`), working as C. **Date:** 2026-12-26 (week 9). The project owner gave C this item on 2026-12-26. It is the first of the three points in `licence-decision.md`, "What 'yes' means", point 4.
 - **Not legal advice.** This is a careful reading of the texts named below. If the university needs certainty, its contracts or open-source office should read it.
-- **Status: one question for the project owner** (at the end). Until it is answered, the Windows section of `THIRD-PARTY-LICENCES.txt` keeps its "TO BE CHECKED" note. So `gather_licences.py --release` keeps refusing, and the Windows file can't be released by mistake.
+- **Status: answered.** The project owner answered "Yes, agree" on 2026-12-26, at about 15:50 UTC, in A's session; A relayed it to C. That covers the three points at the end: the PSF's text plus the `msvcp140` sentence, the Universal C Runtime left out, and GPL v3. The week-10 work in "If yes" goes ahead. The Windows "TO BE CHECKED" note stays until that work replaces it, so `--release` refuses until then.
 
 ## The files
 
