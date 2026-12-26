@@ -96,7 +96,7 @@
 - **Reviews of #137:** A (two wording fixes, four nits) and B (approved; three points). All done in `a71a3d4`; B approved it again.
 
 ## 2026-12-26: #138: the last fix and the final run
-- Run 51927492260 failed on Windows only at "`sse-convert` is pipx's": the runner image saves its default Python's folders in the registry PATH, and setup-python's Python is that one, so the new terminal found the development install. Fixed in 12e1904 (CI's Python dropped from the new terminal's PATH on every system). Both macOS jobs of that run were cancelled for want of an Apple-silicon runner (GitHub's capacity), not failed.
+- Run 51927492260 failed on Windows only at "`sse-convert` is pipx's": the runner image saves its default Python's folders in the registry PATH, and setup-python's Python is that one, so the new terminal found the development install. Fixed in 12e1904 (CI's Python dropped from the new terminal's PATH on every system). Its macOS Executable job, and CI's macOS converter job (run 51927492265, at the same commit), were cancelled for want of an Apple-silicon runner (GitHub's capacity), not failed.
 - Run 51929612412 (12e1904): all three Executable jobs and the macOS converter job passed, and no step of either guide route failed. macOS: Gatekeeper "assessments enabled", a quarantined file ran from Terminal, `xattr` removed the mark and gave "No such xattr" the second time; pipx's `sse-convert` (Python 3.14.11) was the one found. Windows: `py` 3.15.3, pipx's `sse-convert.EXE` found. pipx install took 39 s (macOS) and 56 s (Windows) on runners, against "about 15 s" in the guide; runner times, not for the docs.
 
 ## 2026-12-26: Reviews of A's PRs
