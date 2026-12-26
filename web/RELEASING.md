@@ -23,14 +23,17 @@ repository's root.
 - [ ] **Nothing is waiting to merge for this release:** `gh pr list` shows no pull request marked
       for it.
 - [ ] **The licence texts are complete:** `python web/converter/packaging/gather_licences.py --release`
-      passes (it fails while any note says "TO BE CHECKED", such as Microsoft's runtime). Run it on each
-      system: in the release's executables run, or locally with `--system windows` and the
-      other two.
+      passes (it fails while any note says "TO BE CHECKED", such as Microsoft's runtime). Step 3's
+      run checks this on each system: started with `-f release=true`, every job writes its
+      licence file with `--release`, and the Windows job fails while Microsoft's terms are still
+      to be checked (#139). To know before step 1, run it locally with `--system windows`,
+      `--system macos` and `--system linux`.
 - [ ] **The executables' library list is current:** `web/converter/docs/executable-licences.md`
       relisted for the Python 3.13 builds (C, week 10, from #139), so every native library inside
       each executable has its licence in `THIRD-PARTY-LICENCES.txt`.
-- [ ] **Microsoft's runtime terms are checked** (the Windows executable carries its DLLs); until
-      then `gather_licences.py --release` fails on Windows, and the Windows file can't be released.
+- [ ] **Microsoft's runtime terms are checked** (the Windows executable carries its DLLs). Until
+      then `--release` fails on Windows, and so does step 3's Windows job: the Windows file can't
+      be released.
 - [ ] **The executables build with the release's Python** (3.13.17 on all three systems,
       pinned as `EXECUTABLE_PYTHON` in `executables.yml`, #139; A's decision, confirmed by the
       project owner 2026-12-26). Each job's smoke test fails if `--version` names another patch.
@@ -84,10 +87,11 @@ new build: View source, and the `main-….js` name is the one in your local
 ## 3. Build the executables on the release commit
 
 The executables workflow runs on pull requests and by hand, not on `master` pushes. Start it by hand
-on `master`:
+on `master`, as a release build (`release=true`: each job writes its licence file with `--release`,
+so a "TO BE CHECKED" note fails the job instead of reaching the release):
 
 ```bash
-gh workflow run executables.yml --ref master
+gh workflow run executables.yml --ref master -f release=true
 gh run list --workflow executables.yml --limit 1 --json databaseId,headSha,status
 ```
 
@@ -95,8 +99,12 @@ Check that the run's `headSha` is the release commit. Wait for it (about 10 minu
 longer for a runner) and check all three jobs passed. Then:
 
 - read the three **version lines** in the run's summary (each job's smoke test writes one, for
-  example `sse-convert 1.0.0 (commit 1c3f946458ed; Python 3.13.x on Windows)`). Each must name
-  version X.Y.Z, the release commit's first 12 characters, and the same Python patch release;
+  example `sse-convert 1.0.0 (commit 1c3f946458ed; Python 3.13.17 on Windows)`). Each must name
+  version X.Y.Z, the release commit's first 12 characters, and Python 3.13.17 (the smoke test
+  already fails a job whose line names another patch than `EXECUTABLE_PYTHON`);
+- read the same summary's **guide check** (#138): the guide's commands, run as written on each
+  system, from the download and from pipx. It also fails if a zip's size in the guide's table is
+  more than 15% off, so a wrong size from step 1 shows up here;
 - download the files (the run keeps them for 14 days):
 
 ```bash

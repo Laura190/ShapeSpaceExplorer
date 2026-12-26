@@ -82,6 +82,8 @@ the client signs off (`web/RELEASING.md`).*
   hand (`--group NAME=STACKS`).
 - Optional calibration (pixel size, frame interval, image size), never guessed; without it the
   viewer shows pixels and frames.
+- `sse-convert check <bundle-folder>` reads a bundle again and makes sure its files are complete and
+  agree with each other: for example after copying it to another computer.
 - Converting into an existing bundle is safe: the old bundle stays until the new one is complete,
   and an interrupted run leaves it as it was.
 - One plain line for each user mistake (a wrong folder, a missing file, no permission, a full disk,
@@ -90,7 +92,8 @@ the client signs off (`web/RELEASING.md`).*
   runs on. The bundle records the same.
 - **Install:** a one-file program for Windows, macOS (Apple silicon) and Linux, downloaded from the
   release, with the licences of everything inside it (`THIRD-PARTY-LICENCES.txt`); or
-  `pipx install` from the repository for people who use Python (3.12 to 3.14). Intel Macs use pipx.
+  `pipx install` from the repository, which needs Python 3.12, 3.13 or 3.14 on the computer
+  (Ubuntu 22.04 and Debian 12 come with older ones: use the download there). Intel Macs use pipx.
 
 ### Added: documentation
 - The user guide on the project's docs site: *Web Viewer Converter* (install, convert, when
