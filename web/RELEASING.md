@@ -31,9 +31,15 @@ repository's root.
 - [ ] **The executables' library list is current:** `web/converter/docs/executable-licences.md`
       relisted for the Python 3.13 builds (C, week 10, from #139), so every native library inside
       each executable has its licence in `THIRD-PARTY-LICENCES.txt`.
-- [ ] **Microsoft's runtime terms are checked** (the Windows executable carries its DLLs). Until
-      then `--release` fails on Windows, and so does step 3's Windows job: the Windows file can't
-      be released.
+- [ ] **What Microsoft's runtime terms ask is done** (the Windows executable carries its DLLs).
+      The terms were read by C, `web/converter/docs/microsoft-runtime-terms.md` (#148). The project
+      owner agreed to its three terms on 2026-12-26:
+      - the PSF's `crtlicense.txt` (3.13.17) goes in the licence file, with a sentence for numpy's
+        `msvcp140`;
+      - the Universal C Runtime is left out of the executable;
+      - GPL v3.
+      C does this in week 10. Until the Windows "TO BE CHECKED" note is replaced, `--release` fails
+      on Windows, and so does step 3's Windows job: the Windows file can't be released.
 - [ ] **Selecting in Safari is settled** (A's decision on #146). In the *Real browsers* workflow,
       Safari's automated lasso selects nothing, and it is listed in `KNOWN_FAILURES` in
       `e2e/webdriver/smoke.mjs`. Before the release, one of these must be true:
