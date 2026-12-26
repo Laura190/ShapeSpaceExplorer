@@ -42,6 +42,8 @@ jobs:
     name: Executable (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    env:
+      EXECUTABLE_PYTHON: 3.13.17
     strategy:
       fail-fast: false
       matrix:
@@ -57,9 +59,17 @@ jobs:
           # The pull request's own commit, not the merge with its base that pull requests get by
           # default: the executable names its commit, which should be one that exists on a branch.
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      # P5 (week 9): Release 1's executables carry Python 3.13 (A, 2026-12-25; confirmed by the
+      # project owner 2026-12-26), the same patch on all three systems. So the patch is pinned here,
+      # not read from .python-version, which stays 3.12 for CI's tests (the oldest Python that
+      # requires-python accepts). 3.13.17, not 3.13.18: actions/python-versions has 3.13.18 for Linux
+      # only, and "3.13" would give Linux 3.13.18 and Windows and macOS 3.13.17, as "3.12" gave
+      # 3.12.16 and 3.12.10 (run #30). The smoke test checks each --version names this patch.
+      # Changing it needs packaging/licences/python-<patch>-license.rst too (gather_licences.py
+      # fails without it). Added by Claude (Opus 5.5, claude-opus-5-5), working as C, 2026-12-26.
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version-file: web/converter/.python-version
+          python-version: ${{ env.EXECUTABLE_PYTHON }}
           cache: pip
           cache-dependency-path: |
             web/converter/requirements-dev.txt
@@ -81,7 +91,15 @@ jobs:
           commit=$(git rev-parse HEAD)
           exe="$RUNNER_TEMP/dist/sse-convert"
           if [ "$RUNNER_OS" = Windows ]; then exe="$exe.exe"; fi
-          python packaging/smoke_test.py "$exe" --commit "$commit" --summary "$GITHUB_STEP_SUMMARY"
+          python packaging/smoke_test.py "$exe" --commit "$commit" --python "$EXECUTABLE_PYTHON" \
+            --summary "$GITHUB_STEP_SUMMARY"
+      # P5: the licence texts of what was just built, beside the executable in the artifact
+      # (packaging/gather_licences.py, from this build environment). Without --release: an
+      # artifact is not a release, and the Windows file still holds the Microsoft runtime's
+      # "TO BE CHECKED" note, which --release refuses. Added by Claude (Opus 5.5,
+      # claude-opus-5-5), working as C, 2026-12-26 (week 9).
+      - name: Write THIRD-PARTY-LICENCES.txt beside the executable
+        run: python packaging/gather_licences.py --out "$RUNNER_TEMP/dist/THIRD-PARTY-LICENCES.txt"
       # An artifact is a zip, which drops the executable bit on Linux and macOS: a user would have
       # to chmod +x first. A tar inside it keeps the bit. Windows needs no bit.
       - name: Keep the executable bit (Linux, macOS)

@@ -16,7 +16,7 @@ Release 1 offers the converter as a one-file executable for Windows, macOS and L
    - The source code stays GPL-2.0-or-later, and nothing changes for people who use the pipx route.
    - Users can use the executable for anything. The GPL only matters to someone who gives it to others or changes it.
    - PyInstaller's bootloader is GPL with an exception that allows exactly this kind of embedding.
-2. **We ship the licence texts with each executable.** A drafted file for each system is in `licence-drafts/` (from run #30). It holds the full texts for Python, numpy, SciPy, h5py with HDF5, OpenBLAS, the GCC runtime, libquadmath, libaec, bzip2, liblzma and PyInstaller.
+2. **We ship the licence texts with each executable.** A drafted file for each system was in `licence-drafts/` (from run #30); since week 9 the executables workflow writes the file into each artifact (`THIRD-PARTY-LICENCES.txt`), and the drafts are deleted. It holds the full texts for Python, numpy, SciPy, h5py with HDF5, OpenBLAS, the GCC runtime, libquadmath, libaec, bzip2, liblzma and PyInstaller.
    - `packaging/gather_licences.py` makes the file from the build itself; P5 adds that step to the workflow.
    - The drafts are 5,300 to 6,600 lines each (270 to 335 KB), mostly the full GPL, LGPL and Apache texts, some of them repeated because each package ships its own copy.
 3. **We make the source available.** GPL v3 lets us do this by pointing to it. The release notes and the licence file name the git tag the executable was built from (P5 tags `viewer-v1.0.0`).

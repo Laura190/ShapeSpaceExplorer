@@ -11,7 +11,7 @@
   - PATCH: a fix, or a change that users only notice in its messages.
   - MINOR: a new option or command, a new field in the bundle, or a changed default.
   - MAJOR stays 0 until Release 1. P5 makes the first release `1.0.0`.
-- **The commit** says which build wrote something when two builds have the same version. It appears in `sse-convert --version` (for example `sse-convert 0.2.0 (commit ff1792da3dd5; Python 3.12.16 on Linux)`) and in a bundle's `manifest.json`, as `converter.commit`. It is found, in this order:
+- **The commit** says which build wrote something when two builds have the same version. It appears in `sse-convert --version` (for example `sse-convert 0.2.0 (commit ff1792da3dd5; Python 3.13.17 on Linux)`) and in a bundle's `manifest.json`, as `converter.commit`. It is found, in this order:
   1. In an executable, from the build: the Actions job writes it into `sse_convert/_build.py` before PyInstaller runs.
   2. From pip's record of a `git+https://…` install (PEP 610 `direct_url.json`).
   3. In a developer's editable install, from git. It is marked "with uncommitted changes" (`converter.uncommitted_changes: true`) when tracked files under `web/converter/` differ from the commit.

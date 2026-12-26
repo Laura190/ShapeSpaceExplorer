@@ -22,7 +22,15 @@ What each executable contains, and why each section is there:
 ``docs/executable-licences.md``. Shipping the file is P5's work; this script only writes it.
 Only the standard library is used.
 
-Exit status: 0 when the file is written, 1 when a text is missing.
+``--release`` also fails while any section still holds a note saying "TO BE CHECKED" (the
+Microsoft runtime's, on Windows), so a placeholder can't reach a release. The executables
+workflow runs without it, since its artifacts are not releases; P5's release job runs with it.
+
+Exit status: 0 when the file is written, 1 when a text is missing (or, with ``--release``, a
+note is still to be checked).
+
+*Updated 2026-12-26 by Claude (Opus 5.5, ``claude-opus-5-5``), working as C (week 9, P5):
+``--release``, and the workflow writes the file into each artifact.*
 """
 
 from __future__ import annotations
@@ -240,7 +248,7 @@ def section_text(
     :param section: the section.
     :param number: its number in the file.
     :param site_packages: where installed packages are.
-    :param python_version: the Python version the executable carries (``3.12.16``).
+    :param python_version: the Python version the executable carries (``3.13.17``).
     :returns: the section's text.
     :raises MissingText: if a text is missing.
     """
@@ -303,6 +311,11 @@ def main(argv: list[str] | None = None) -> int:
         help="where the packages are (repeatable); default: this Python's",
     )
     parser.add_argument("--python-version", default=platform.python_version())
+    parser.add_argument(
+        "--release",
+        action="store_true",
+        help='fail while a note still says "TO BE CHECKED" (for a release, not an artifact)',
+    )
     args = parser.parse_args(argv)
     site_packages = args.site_packages or [Path(sysconfig.get_paths()["purelib"])]
     try:
@@ -310,6 +323,19 @@ def main(argv: list[str] | None = None) -> int:
     except MissingText as error:
         print(f"ERROR {error}", file=sys.stderr)
         return 1
+    if args.release:
+        unchecked = [
+            s.title.split(",")[0]
+            for s in SECTIONS
+            if args.system in s.systems
+            and any(isinstance(n, Note) and "TO BE CHECKED" in n.text for n in s.sources)
+        ]
+        if unchecked:
+            print(
+                f"ERROR not ready for a release: still to be checked: {'; '.join(unchecked)}",
+                file=sys.stderr,
+            )
+            return 1
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(text, encoding="utf-8", newline="\n")
     print(f"wrote {args.out} ({len(text.splitlines())} lines)")
