@@ -1,0 +1,50 @@
+# R4 look-first probe (throwaway; only on branch b9-runner-probe).
+# Author: Claude (Opus 5.5, claude-opus-5-5), as B, 2026-12-26.
+name: Runner probe
+on:
+  push:
+    branches: [b9-runner-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/viewer/.nvmrc
+      - run: npm ci
+        working-directory: web/viewer
+      - run: npx playwright install chromium firefox webkit
+        working-directory: web/viewer
+        if: runner.os != 'Linux'
+      - run: npx playwright install --with-deps chromium firefox webkit
+        working-directory: web/viewer
+        if: runner.os == 'Linux'
+      - name: Enable safaridriver
+        if: runner.os == 'macOS'
+        run: sudo safaridriver --enable
+      - name: Installed browsers
+        shell: bash
+        run: |
+          echo "image: $ImageOS $ImageVersion"
+          case "$RUNNER_OS" in
+            Linux) google-chrome --version; microsoft-edge --version; firefox --version; geckodriver --version | head -1 ;;
+            Windows) powershell -c "(Get-Item 'C:\Program Files\Google\Chrome\Application\chrome.exe').VersionInfo.ProductVersion; (Get-Item 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe').VersionInfo.ProductVersion; (Get-Item 'C:\Program Files\Mozilla Firefox\firefox.exe').VersionInfo.ProductVersion"; "$GECKOWEBDRIVER/geckodriver.exe" --version | head -1 ;;
+            macOS) "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --version; "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" --version || true; /Applications/Firefox.app/Contents/MacOS/firefox --version; geckodriver --version | head -1; safaridriver --version; sw_vers ;;
+          esac
+      - name: Probe
+        run: node .github/probe/probe.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: probe-${{ matrix.os }}
+          path: probe-*.json
