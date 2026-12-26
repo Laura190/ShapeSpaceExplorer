@@ -19,14 +19,14 @@ I listed the three executables of **run #30** (run 51721711300, `master` at `866
 
 So nothing else came in: no pytest, Pillow, readline or setuptools. Versions of the system libraries were read from the libraries themselves (their version strings). The Linux executable is built on **ubuntu-22.04** (`executables.yml`), so its system libraries are Ubuntu 22.04's.
 
-The texts each component needs are gathered into one file per system by `packaging/gather_licences.py`. Drafts made from run #30's environment are in `licence-drafts/`, and the texts that aren't in the build environment are kept in `packaging/licences/`, whose README says where each was fetched. The project owner's decision is in `licence-decision.md`.
+The texts each component needs are gathered into one file per system by `packaging/gather_licences.py`. Since week 9 (P5) the executables workflow writes that file into each artifact, as `THIRD-PARTY-LICENCES.txt`, from the build that made the executable (the run #30 drafts that were in `licence-drafts/` are deleted; they are in git history). The texts that aren't in the build environment are kept in `packaging/licences/`, whose README says where each was fetched. The project owner's decision is in `licence-decision.md`.
 
 ## The list
 
 | Component | In | Licence | Text in the shipped file comes from |
 |---|---|---|---|
 | `sse_convert`, the converter | all | GPL-2.0-or-later | the repository's `LICENSE` |
-| Python (`libpython3.12.so.1.0`, `python312.dll`, `Python.framework`) and its standard library: **3.12.16 on Linux, 3.12.10 on Windows and macOS** (run #30's `--version` lines; setup-python resolves `.python-version`'s `3.12` to the newest binary it has for each system, and python.org's Windows and macOS binaries of 3.12 stop at 3.12.10) | all | PSF-2.0 | `packaging/licences/python-<version>-license.rst` (CPython's `Doc/license.rst` at that tag; the two texts are identical). *Corrected 2026-12-25 (C, records):* this row first said 3.12.16 everywhere, and that Windows' Python was built from source. It isn't: it is python.org's 3.12.10 |
+| Python (`libpython3.12.so.1.0`, `python312.dll`, `Python.framework`) and its standard library. *Since week 9 (P5): **3.13.17 on all three systems**, pinned in `executables.yml`; the text is `python-3.13.17-license.rst`. The rest of this row is run #30's:* **3.12.16 on Linux, 3.12.10 on Windows and macOS** (run #30's `--version` lines; setup-python resolves `.python-version`'s `3.12` to the newest binary it has for each system, and python.org's Windows and macOS binaries of 3.12 stop at 3.12.10) | all | PSF-2.0 | `packaging/licences/python-<version>-license.rst` (CPython's `Doc/license.rst` at that tag; the two texts are identical). *Corrected 2026-12-25 (C, records):* this row first said 3.12.16 everywhere, and that Windows' Python was built from source. It isn't: it is python.org's 3.12.10 |
 | Built into Python: **expat** (`pyexpat`), **libmpdec** (`_decimal`), and the smaller pieces `Doc/license.rst` lists | all | MIT; BSD-2-Clause; others | the same file. *New:* expat and libmpdec were not in the first list |
 | OpenSSL 3.0 (`libssl`, `libcrypto`) | all: 3.0.2 (Ubuntu 22.04) on Linux, 3.0.16 on Windows and macOS | Apache-2.0 | the same file (its OpenSSL section is the Apache 2.0 text) |
 | libffi (`libffi.so.8`, `libffi-8.dll`) | Linux, Windows | MIT | the same file |
@@ -56,7 +56,7 @@ The texts each component needs are gathered into one file per system by `packagi
 ## For P5
 
 - Put the texts beside each executable in the release, for example as `THIRD-PARTY-LICENCES.txt` in the same zip, gathered by the executables workflow from the places in the table, so that they always match what was built.
-  *Done 2026-12-25 (C, week 8), except the workflow step:* `packaging/gather_licences.py` writes that file. In the workflow, after the build: `python packaging/gather_licences.py --out dist/THIRD-PARTY-LICENCES.txt`. It fails if a text is missing, for example after a Python pin changes (`licences/python-<version>-license.rst`).
+  *Workflow step done 2026-12-26 (C, week 9): every artifact holds the file beside the executable.* *Done 2026-12-25 (C, week 8), except the workflow step:* `packaging/gather_licences.py` writes that file. In the workflow, after the build: `python packaging/gather_licences.py --out dist/THIRD-PARTY-LICENCES.txt`. It fails if a text is missing, for example after a Python pin changes (`licences/python-<version>-license.rst`).
 - The texts that are not in the build environment (libaec, zlib, OpenSSL and the rest on Linux and macOS, GCC, Microsoft's runtime) need fetching once and keeping in the repository, with their versions.
   *Done 2026-12-25 (C, week 8):* they are in `packaging/licences/`, with a README giving each one's version and source. zlib, OpenSSL and libffi are covered by CPython's `Doc/license.rst`. Microsoft's runtime has no text; P5 must check its terms.
 - A check that fails when the archive viewer lists a native library that the list doesn't name would stop this list going stale. That matters because new versions of numpy, SciPy or h5py can bring new libraries.
@@ -64,9 +64,9 @@ The texts each component needs are gathered into one file per system by `packagi
   *Also found 2026-12-24 (C, week 7):* the Linux build carried **pytest** and what it imports (`_pytest`, `pygments`, `iniconfig`, `packaging`, `py`), 438 modules that the table didn't name. They came in through SciPy's `scipy._lib._array_api` and `_testutils`, which import pytest only inside functions the converter never calls. **Left out since then** (project owner: yes): `build_executable.py` excludes `pytest`, `_pytest`, `pygments`, `iniconfig` and `py`, and the check fails if they come back. `packaging` went with them, since only `_pytest` imported it. A local Linux build went from 64.0 MB to 61.2 MB, and from 1735 archive entries to 1285. On CI (run 51632479231, commit `59c2e5e`): Windows 54.0 MB (was 56.9), macOS 30.6 MB (33.4), Linux 72.3 MB (75.3). So the table needs no rows for them.
 - ~~Once the PyInstaller entries are accepted, `licence_policy.toml`'s SciPy note ("we do not redistribute SciPy") must change: the executables do redistribute it (C's week-5 log, task 2).~~ *Done 2026-12-25 (C), with the project owner's yes.*
 - *From A's review of #128 (2026-12-25), for P5:*
-  - a `--release` flag for `gather_licences.py` that fails while any `Note` still says "TO BE CHECKED", used by the release job, so the Microsoft placeholder can't reach a release;
+  - a `--release` flag for `gather_licences.py` that fails while any `Note` still says "TO BE CHECKED", used by the release job, so the Microsoft placeholder can't reach a release; *done 2026-12-26 (C, week 9); the workflow's artifacts are built without it, the release job must use it;*
   - in the libquadmath section, a few lines on how to replace the library: its name inside the executable, and that the pipx route lets users choose their own SciPy build;
-  - delete `licence-drafts/` once the workflow writes the file;
+  - delete `licence-drafts/` once the workflow writes the file; *done 2026-12-26 (C, week 9);*
   - `find_dist_info` takes the lowest version if two of a package are installed; comment on it or refuse it;
   - the viewer's own MIT notices: A, week 9 (a notices file built with the viewer).
 - *Python for Release 1, decided by A 2026-12-25 (A's comment on #133, A's week-8 log; the project owner can overrule it before the release builds):* run #30 (Python 3.12.16 on Linux, 3.12.10 on Windows and macOS) stays as the week-9 hand-over build. After the hand-over (P1/P5):
@@ -74,3 +74,5 @@ The texts each component needs are gathered into one file per system by `packagi
   - add a workflow check that fails if the three `--version` lines report different Python patch releases;
   - fetch `python-3.13.x-license.rst` for the patch the build gets (`gather_licences.py` fails until it exists);
   - leave `requires-python` unchanged.
+
+  *Done 2026-12-26 (C, week 9; the project owner confirmed 3.13 on 2026-12-26), before the hand-over, since the client has no date yet and the hand-over rebuilds from `master` anyway:* `executables.yml` pins **3.13.17** (not `.python-version`, which stays 3.12 so CI keeps testing 3.12), the smoke test fails unless each `--version` names it, and `python-3.13.17-license.rst` replaces the 3.12 texts. 3.13.17, not 3.13.18: GitHub's builds of 3.13.18 are Linux-only. **Still to do (week 10):** list the 3.13 executables' native libraries again for the table above (OpenSSL and the others may have changed with Python).

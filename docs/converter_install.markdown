@@ -36,6 +36,8 @@ You receive a zip file. Pick the one for your system:
 | macOS (Apple silicon) | `sse-convert-macOS-ARM64.zip` | `sse-convert.tar.gz`, which holds `sse-convert` | 31 MB |
 | Linux | `sse-convert-Linux-X64.zip` | `sse-convert.tar.gz`, which holds `sse-convert` | 72 MB |
 
+Each zip also holds `THIRD-PARTY-LICENCES.txt`: the licences of the software the converter is built from (Python, NumPy, SciPy, h5py and others). You don't need it to run the converter, but keep it with the program if you pass the program on.
+
 On an **Intel Mac** (bought before 2021; Apple menu → About This Mac shows "Intel"), the download
 doesn't run yet: use [pipx](#install-with-pipx) instead. On **Linux**, the file needs glibc 2.35
 or later: Ubuntu 22.04, Debian 12, Fedora 36, or newer.
@@ -66,7 +68,7 @@ or later: Ubuntu 22.04, Debian 12, Fedora 36, or newer.
    line, like this:
 
    ```text
-   sse-convert 0.2.0 (commit 1c3f946458ed; Python 3.12.16 on Windows)
+   sse-convert 0.2.0 (commit 1c3f946458ed; Python 3.13.17 on Windows)
    ```
 
 Double-clicking `sse-convert.exe` opens a window that closes at once. That is expected: the
@@ -110,7 +112,7 @@ converter needs a command, so always start it from PowerShell.
    ./sse-convert --version
    ```
 
-   It prints one line, like `sse-convert 0.2.0 (commit 1c3f946458ed; Python 3.12.16 on Darwin)`,
+   It prints one line, like `sse-convert 0.2.0 (commit 1c3f946458ed; Python 3.13.17 on Darwin)`,
    after a pause of under a second.
 
 ### Linux
@@ -123,7 +125,7 @@ tar -xzf sse-convert.tar.gz
 ./sse-convert --version
 ```
 
-It prints one line, like `sse-convert 0.2.0 (commit 1c3f946458ed; Python 3.12.16 on Linux)`,
+It prints one line, like `sse-convert 0.2.0 (commit 1c3f946458ed; Python 3.13.17 on Linux)`,
 after a pause of about 1.5 seconds. You may move `sse-convert` to a folder on your `PATH`, such
 as `~/.local/bin`, and then run it as `sse-convert` from anywhere.
 
@@ -174,7 +176,7 @@ sse-convert --version
 ```
 
 The install takes about 15 seconds. The second command prints one line, like
-`sse-convert 0.2.0 (commit 1c3f946458ed; Python 3.12.16 on Linux)`. In the commands on the
+`sse-convert 0.2.0 (commit 1c3f946458ed; Python 3.13.17 on Linux)`. In the commands on the
 next page, type `sse-convert` where they say `.\sse-convert.exe` or `./sse-convert`.
 
 If pipx picked a Python that is too new, name one: for example
@@ -199,3 +201,5 @@ draft of the converter pages (plan ticket P3), from the guide outline in
 *Revised 2026-12-24 by Claude (Opus 5.5, `claude-opus-5-5`) as C, after A's review of the
 guide on master: unblock the zip before extracting; `No such xattr`; upgrading on Windows;
 `py -m pipx`.*
+
+*Updated 2026-12-26 by Claude (Opus 5.5, `claude-opus-5-5`) as C (week 9, P5): the executables carry Python 3.13.17, and each zip holds `THIRD-PARTY-LICENCES.txt`.*
