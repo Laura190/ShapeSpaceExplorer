@@ -15,7 +15,7 @@ export interface Diagnostics {
   /** What the open bundle's sha256 check has hashed, or `null` (no bundle, or nothing is checked). */
   checksums(): ChecksumStats | null;
   /** The outline cache's bytes kept now and its budget, or `null` (no engine yet). */
-  outlineCache(): { bytes: number; budgetBytes: number; outlines: number } | null;
+  outlineCache(): { bytes: number; budgetBytes: number; outlines: number; slotReads: number; chunkReads: number; bytesRead: number } | null;
 }
 
 /** Puts {@link Diagnostics} on `window.sseViewer`. */
@@ -27,7 +27,9 @@ export function exposeDiagnostics(win: Window & { sseViewer?: Diagnostics } = wi
     },
     outlineCache() {
       const outlines = engine.peek()?.outlines;
-      return outlines === undefined ? null : { bytes: outlines.bytes, budgetBytes: outlines.budgetBytes, outlines: outlines.size };
+      if (outlines === undefined) return null;
+      const { slotReads, chunkReads, bytesRead } = outlines.stats;
+      return { bytes: outlines.bytes, budgetBytes: outlines.budgetBytes, outlines: outlines.size, slotReads, chunkReads, bytesRead };
     },
   };
 }

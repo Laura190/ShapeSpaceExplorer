@@ -139,7 +139,10 @@ export async function overlayOutlines(
 ): Promise<Overlay> {
   const max = options.max ?? OVERLAY_MAX;
   const shapes = indices.length > max ? sampleIndices(indices, max, DEFAULT_SAMPLE_SEED) : indices;
+  // Timed for `npm run perf` (week 9): the read and the alignment, as performance measures.
+  const started = performance.now();
   const read = await cache.get(shapes, options.signal);
+  const readEnd = performance.now();
   const ref = bamFields(reference);
   const n = reference.re.length;
   const scratch = { re: new Float64Array(n), im: new Float64Array(n) };
@@ -160,6 +163,9 @@ export async function overlayOutlines(
     const own = bamFields({ re, im });
     outlines.push(applyAlignment({ re, im }, bam(own.sum, ref.sum, own.fftConj, ref.fftFlip, scratch)));
   }
+  const alignEnd = performance.now();
+  performance.measure('sse:overlay-read', { start: started, end: readEnd });
+  performance.measure('sse:overlay-align', { start: readEnd, end: alignEnd });
   return {
     outlines,
     shapes,
