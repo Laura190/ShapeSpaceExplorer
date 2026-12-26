@@ -119,14 +119,15 @@ From `web/viewer`:
 | `npm run typecheck` | TypeScript strict check of `src/` and of the Node-side files |
 | `npm run build` | Production build into `dist/` |
 | `npm run dev` | Development server with live reload; open the address it prints |
-| `npm run test:e2e` | Browser tests (Playwright) against the production build: Chromium, Firefox and WebKit, and the installed Chrome and Edge (projects `chrome`, `msedge`) |
+| `npm run test:e2e` | Browser tests (Playwright) against the production build: Chromium, Firefox and WebKit; with `SSE_INSTALLED_BROWSERS=1`, also the installed Chrome and Edge (projects `chrome`, `msedge`) |
 
 The browser tests need the browsers once: `npx playwright install chromium firefox webkit`
 (about 1.4 GB, in `~/.cache/ms-playwright` on Linux). WebKit on Linux also needs system libraries;
 `npx playwright install-deps webkit` lists them and installs them with `sudo`. To run one browser:
 `npm run test:e2e -- --project=chromium`. The projects `chrome` and `msedge` use the Google Chrome and
-Microsoft Edge installed on the machine (Playwright's `channel`), so a bare `npm run test:e2e`
-fails for any browser that isn't there; name the projects you have.
+Microsoft Edge installed on the machine (Playwright's `channel`). They're listed only when
+`SSE_INSTALLED_BROWSERS` is set, so a bare `npm run test:e2e` runs just the three engines:
+`SSE_INSTALLED_BROWSERS=1 npm run test:e2e -- --project=chrome`.
 
 **Real Safari and the installed Firefox** (R4), which Playwright can't drive, have a smoke set run
 over WebDriver by our own small client: `npm run build`, then

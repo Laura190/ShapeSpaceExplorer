@@ -64,6 +64,8 @@ jobs:
         shell: bash
         run: node -e "const {chromium}=require('@playwright/test');chromium.launch({channel:'${{ matrix.browser }}'}).then(async b=>{console.log('${{ matrix.browser }}',b.version(),'on',process.env.ImageOS,process.env.ImageVersion);await b.close()})" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Browser tests
+        env:
+          SSE_INSTALLED_BROWSERS: '1' # lists the chrome and msedge projects (playwright.config.ts)
         run: npm run test:e2e -- --project=${{ matrix.browser }}
       - name: Keep the Playwright report
         if: ${{ !cancelled() }}

@@ -89,7 +89,8 @@ nothing else running (load under 1), `briefs/week-08/exp3-performance.md`:
 - the average of all 37,818 shapes takes about **4 s** the first time (the first time also checks
   every file);
 - the Space Slicer at 5 × 5 takes about **1.5 s**;
-- the Track Viewer shows its first track in about **0.4 s**.
+- the Track Viewer shows its first track, drawn on screen, in about **0.6 s** from the click on its tab
+  (`briefs/week-09/B-engineering-log.md`, "The Track Viewer's first showing, measured again").
 
 Times on laptops are *to be measured on the client's laptop (R4)*.
 
