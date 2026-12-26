@@ -8,8 +8,10 @@
  * `golden_exp1.json`, which MATLAB averaged by the Explorer's rule (reference = medoid of `SCORE(:,1:2)`,
  * then `shapemean`). Each set is written as the Explorer's CSV, and its golden reference and mean in
  * `average_selection.m`'s format. Only `average_selection.m` itself is not exercised.
+ * Updated 2026-12-26 by Claude (Opus 5.5, claude-opus-5-5), working as C (week 9): Experiment 3 against
+ * `exp3_reference.py`, five selections.
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -106,5 +108,38 @@ describe.skipIf(!haveData)('npm run validate -- --selection, against MATLAB (gol
       expect(code, `${set.name}:\n${log.join('\n')}`).toBe(0);
       expect(log.join('\n')).toMatch(/4 passed, 0 failed, 0 skipped/);
     }
+  });
+});
+
+// Week 9 (C): Experiment 3 against the numpy port of `average_selection.m`
+// (`web/converter/scripts/exp3_reference.py`), which reads the .mat files with the converter's
+// readers and writes a selection CSV and a JSON in `average_selection.m`'s format for each of five
+// selections into `golden/exp3_reference/`. It proves that the viewer and the port agree on
+// Experiment 3; the port matches MATLAB on Experiment 1 only. Added 2026-12-26 by Claude (Opus 5.5,
+// claude-opus-5-5), working as C.
+const EXP3 = DATA === undefined ? '' : join(DATA, 'bundles', 'exp3');
+const EXP3_REF = DATA === undefined ? '' : join(DATA, 'golden', 'exp3_reference');
+const EXP3_SETS = ['all', 'random_500_seed_42', 'chunk_36'];
+const haveExp3 = DATA !== undefined && existsSync(join(EXP3, 'manifest.json')) && existsSync(join(EXP3_REF, 'all.json'));
+
+describe.skipIf(!haveExp3)('npm run validate -- --selection, Experiment 3 against exp3_reference.py', () => {
+  const names = haveExp3
+    ? readdirSync(EXP3_REF)
+        .filter((f) => f.endsWith('.json'))
+        .map((f) => f.slice(0, -'.json'.length))
+        .sort()
+    : [];
+
+  it('has the five selections', () => {
+    expect(names).toHaveLength(5);
+    for (const name of EXP3_SETS) expect(names).toContain(name);
+  });
+
+  it.each(names)('passes every case on %s', { timeout: 120_000 }, async (name) => {
+    const log: string[] = [];
+    const args = ['--bundle', EXP3, '--selection', join(EXP3_REF, `${name}.csv`), '--matlab', join(EXP3_REF, `${name}.json`)];
+    const code = await main(args, (l) => log.push(l));
+    expect(code, `${name}:\n${log.join('\n')}`).toBe(0);
+    expect(log.join('\n')).toMatch(/4 passed, 0 failed, 0 skipped/);
   });
 });
