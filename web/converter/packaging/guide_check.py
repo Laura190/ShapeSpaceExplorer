@@ -398,15 +398,25 @@ def clean_env() -> dict[str, str]:
     """
     # PIPX_*: GitHub's images preinstall pipx with its own folders; a user's computer has none.
     env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTHON", "PIPX_"))}
-    ci_python = os.environ.get("pythonLocation")
-    if ci_python:
-        keep = [
-            p
-            for p in env.get("PATH", "").split(os.pathsep)
-            if not os.path.normcase(p).startswith(os.path.normcase(ci_python))
-        ]
-        env["PATH"] = os.pathsep.join(keep)
+    env["PATH"] = without_ci_python(env.get("PATH", ""))
     return env
+
+
+def without_ci_python(path: str) -> str:
+    """``path`` without the folders of CI's Python (``pythonLocation``).
+
+    :param path: a ``PATH`` value.
+    :returns: the same, less any entry inside ``pythonLocation``.
+    """
+    ci_python = os.environ.get("pythonLocation")
+    if not ci_python:
+        return path
+    keep = [
+        p
+        for p in path.split(os.pathsep)
+        if not os.path.normcase(p).startswith(os.path.normcase(ci_python))
+    ]
+    return os.pathsep.join(keep)
 
 
 def new_terminal_env() -> dict[str, str]:
@@ -430,7 +440,10 @@ def new_terminal_env() -> dict[str, str]:
             text=True,
             check=True,
         ).stdout.strip()
-        env["PATH"] = out
+        # The runner image saves its default Python's folders in the registry's PATH, and
+        # setup-python's Python is that one, so the development install is there too (seen on
+        # Windows in run 51927492260). A user's computer has no such install.
+        env["PATH"] = without_ci_python(out)
     else:
         shell = (
             ["/bin/zsh", "-l", "-i", "-c"]
@@ -445,7 +458,8 @@ def new_terminal_env() -> dict[str, str]:
             stdin=subprocess.DEVNULL,
             check=True,
         ).stdout
-        env["PATH"] = out.strip().splitlines()[-1] if out.strip() else env["PATH"]
+        if out.strip():
+            env["PATH"] = without_ci_python(out.strip().splitlines()[-1])
     return env
 
 
