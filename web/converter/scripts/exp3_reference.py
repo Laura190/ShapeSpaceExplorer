@@ -25,7 +25,16 @@ For each selection it writes, into ``OUT``:
 
 - ``<name>.csv``: the selection in the viewer's format (``selectionCsv``, 1-based);
 - ``<name>.json``: ``average_selection.m``'s output format (``sse-matlab-selection``, version 1),
-  with ``meta.script`` naming this script.
+  with ``meta.script`` naming this script. Its ``reference_outline`` is kept for that format;
+  with ``--bundle``, the script itself checks it against the bundle's stored outline.
+
+Of ``validate``'s four cases, ``selection.indices`` and ``selection.dataset`` only confirm that
+the files were paired correctly: this script writes both sides of each. The evidence is
+``selection.reference`` and ``selection.mean``. The mean's difference includes the bundle's
+Float32 rounding, since this script averages the ``.mat`` file's doubles.
+
+*Updated 2026-12-26 by Claude (Opus 5.5, ``claude-opus-5-5``) as C, after A's review of #137:
+point and set SCORE must agree, and each reference outline is checked against the bundle's.*
 
 Then compare each with::
 
@@ -51,7 +60,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from bam_reference import POINTS
+from bam_reference import POINTS, read_bundle_outlines
 
 from sse_convert.hilbert import hilbert_order
 from sse_convert.model import build_model
@@ -153,6 +162,15 @@ def shapemean_blocks(
         shifted = rotated[rows[:, None], (cols[None, :] + r[:, None]) % POINTS]
         total += shifted.sum(axis=0)
     return total / idx.size, smallest_gap
+
+
+def to_pairs32(outline: np.ndarray) -> np.ndarray:
+    """An outline as the bundle stores it: (real, imaginary) pairs in Float32.
+
+    :param outline: 512 complex128 values.
+    :returns: 512 x 2 float32.
+    """
+    return np.stack([outline.real, outline.imag], axis=-1).astype(np.float32)
 
 
 def selection_csv(
@@ -280,6 +298,10 @@ def main(argv: list[str] | None = None) -> int:
     print(f"read {n} shapes in {time.perf_counter() - started:.0f} s; model: {model.n_shapes}")
     same = np.array_equal(point_score, set_score)
     print(f"point(i).SCORE equals set.SCORE: {same}")
+    # The medoid here uses point(i).SCORE, as getScoreFrom does; the viewer uses score.f64, the
+    # converter's set.SCORE. If they ever differed, the reference case could fail for that alone
+    # (A's review of #137).
+    failures += not same
     chunk_of = np.empty(n, dtype=np.int64)
     order = hilbert_order(set_score, (0, 1))
     for cid, start in enumerate(range(0, n, CHUNK_SIZE)):
@@ -304,6 +326,9 @@ def main(argv: list[str] | None = None) -> int:
         for what, ok in checks.items():
             print(f"bundle: {what}: {ok}")
             failures += not ok
+        # Each reference shape's outline is checked against the bundle's below: the converter's
+        # Float32 write, shape by shape (A's review of #137).
+        stored = read_bundle_outlines(args.bundle)
 
     args.out.mkdir(parents=True, exist_ok=True)
     for sel in selections(n, model.stack, model.track, chunk_of):
@@ -314,6 +339,10 @@ def main(argv: list[str] | None = None) -> int:
         sel.reference = int(sel.indices[pos])
         sel.mean, sel.smallest_bam_gap = shapemean_blocks(outlines, sel.indices, sel.reference)
         sel.seconds = time.perf_counter() - t0
+        if args.bundle:
+            ok = np.array_equal(stored[sel.reference], to_pairs32(outlines[sel.reference]))
+            print(f"bundle: the reference shape's outline is the .mat's in Float32: {ok}")
+            failures += not ok
         csv_name = f"{sel.name}.csv"
         (args.out / csv_name).write_text(
             selection_csv(sel, model.stack, model.track, model.frame, dataset), encoding="utf-8"

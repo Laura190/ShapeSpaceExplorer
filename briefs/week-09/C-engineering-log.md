@@ -5,7 +5,9 @@
 
 ## 2026-12-26: Experiment 3 fidelity (branch `c25-exp3-fidelity`)
 
-**Result: the viewer agrees with the numpy port of `average_selection.m` on Experiment 3, on all five selections, to 5.0e-9 at most** (gate 1e-5, plan §7.2). The reference shape is the same every time.
+**Result: on all five selections, the viewer picks the same reference shape as the numpy port of `average_selection.m`, and its mean is within 5.0e-9** (gate 1e-5, plan §7.2).
+- **Of `validate`'s four cases, two are the evidence:** `selection.reference` and `selection.mean`. `selection.indices` and `selection.dataset` only confirm the files were paired correctly, because the script writes both sides of each (A's review of #137).
+- **The 5.0e-9 includes Float32 storage.** The reference averages the `.mat` file's doubles; the viewer averages the bundle's Float32 outlines. That is the intended end-to-end check, and it is why the smallest selection, track 244 (181 shapes), shows the largest difference: less averaging-out of the rounding.
 
 | Selection | Shapes | Reference (1-based) | Medoid runner-up gap (relative) | Smallest BAM gap | `npm run validate` | Largest difference |
 |---|---|---|---|---|---|---|
@@ -24,13 +26,13 @@
   - `stack.u16` equals the model's stacks;
   - `chunk.u16` equals the Hilbert chunks.
 
-  Also `point(i).SCORE` equals `set.SCORE` (all 37,818 rows).
+  Also `point(i).SCORE` equals `set.SCORE` (all 37,818 rows), and each reference shape's outline in the bundle is the `.mat`'s rounded to Float32. *After A's review:* both count as failures (exit 1), not only printed. Run again: the same results, every check true.
 - **The outputs** are on the development machine, not in git: `$SSE_EXAMPLE_DATA/golden/exp3_reference/`, a CSV (the viewer's `selectionCsv` format, 1-based) and a JSON (`average_selection.m`'s format, `meta.script` naming this script) per selection. 1.2 MB in all.
 - **Run time:** 58 s and 1.1 GB peak memory for all five (load average 0.8 at the start), of which 36 s is reading the `.mat` files and 21 s the all-shape medoid and average. No timing here goes into a doc.
-- **The two gaps.** The smallest medoid gap (9.2e-7 relative, stacks 58-67) is far above what summation order can change (about 1e-13: numpy sums each row pairwise, MATLAB in order). The smallest BAM gap (5.9e-10 in `all`) is a near-tie between two shifts of one shape; the viewer, on Float32 outlines, picked the same shift, or the difference would show at about 1/37,818 of a shape. The viewer's `validate` prints its runner-up gap **absolute**, in SCORE units (`medoid.ts`), mine is relative; they are the same gaps.
+- **The two gaps.** The smallest medoid gap (9.2e-7 relative, stacks 58-67) is far above what summation order can change (about 1e-13: numpy sums each row pairwise, MATLAB in order). The smallest BAM gap (5.9e-10 in `all`) is a near-tie between two shifts of one shape. The viewer, on Float32 outlines, picked the same shift: one shift wrong by one step of a 512-point outline would move the mean by about 3e-7 relative (one step / 37,818; A's figure), about 1,000 times the 3.4e-10 measured. The viewer's `validate` prints its runner-up gap **absolute**, in SCORE units (`medoid.ts`), mine is relative; they are the same gaps. B's review noted chunk_36's 1.21e-7 (absolute): relative to its distance sum it is 7.2e-4, comfortable. The nearest is stacks 58-67 (9.2e-7 relative, 8.6e-10 absolute). If `selection.reference` ever fails on another machine, that gap is where to look first; the data test's comment says so.
 - **Tests:**
   - `web/converter/tests/test_exp3_reference.py`: the block average equals `bam_reference.shapemean` to 1e-12; the block medoid equals `getCenterCoordinate`'s double loop, first of a tie; with `SSE_EXAMPLE_DATA`, the script on `random_500_seed_42` passes its cross-checks (37 s).
-  - `web/viewer/src/validate/selection.node.test.ts`: with `SSE_EXAMPLE_DATA` and the outputs present, `validate --selection` passes all four cases on each of the five. 11 tests passed with the data.
+  - `web/viewer/src/validate/selection.node.test.ts`: with `SSE_EXAMPLE_DATA` and the outputs present, `validate --selection` passes on each of the five, named in the test (after B's and A's reviews; at first it read the folder and named three). 11 tests passed with the data.
 - **Plan:** §7.2 and §8 line 8 now record this.
 - `node_modules` in this worktree is a link to A's `a-week8` worktree (same `package-lock.json`): 2.7 GB of disk free, so no second copy.
 

@@ -11,7 +11,7 @@
  * Updated 2026-12-26 by Claude (Opus 5.5, claude-opus-5-5), working as C (week 9): Experiment 3 against
  * `exp3_reference.py`, five selections.
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -117,25 +117,26 @@ describe.skipIf(!haveData)('npm run validate -- --selection, against MATLAB (gol
 // selections into `golden/exp3_reference/`. It proves that the viewer and the port agree on
 // Experiment 3; the port matches MATLAB on Experiment 1 only. Added 2026-12-26 by Claude (Opus 5.5,
 // claude-opus-5-5), working as C.
+// The script writes both sides of `selection.indices` and `selection.dataset`, so those only confirm the
+// files were paired correctly; the evidence is `selection.reference` and `selection.mean`, whose
+// difference includes the bundle's Float32 rounding. If `selection.reference` fails on another machine,
+// look first at the medoid's runner-up gap: the smallest, relative to the distance sum, is stacks 58-67's
+// (9.2e-7; validate prints it absolute, in SCORE units, so chunk_36's 1.2e-7 is a relative 7.2e-4).
+// Names listed, not read from the folder (B's and A's reviews of #137).
 const EXP3 = DATA === undefined ? '' : join(DATA, 'bundles', 'exp3');
 const EXP3_REF = DATA === undefined ? '' : join(DATA, 'golden', 'exp3_reference');
-const EXP3_SETS = ['all', 'random_500_seed_42', 'chunk_36'];
+const EXP3_SETS = ['all', 'stacks_58_67', 'random_500_seed_42', 'track_244', 'chunk_36'];
 const haveExp3 = DATA !== undefined && existsSync(join(EXP3, 'manifest.json')) && existsSync(join(EXP3_REF, 'all.json'));
 
 describe.skipIf(!haveExp3)('npm run validate -- --selection, Experiment 3 against exp3_reference.py', () => {
-  const names = haveExp3
-    ? readdirSync(EXP3_REF)
-        .filter((f) => f.endsWith('.json'))
-        .map((f) => f.slice(0, -'.json'.length))
-        .sort()
-    : [];
-
   it('has the five selections', () => {
-    expect(names).toHaveLength(5);
-    for (const name of EXP3_SETS) expect(names).toContain(name);
+    for (const name of EXP3_SETS) {
+      expect(existsSync(join(EXP3_REF, `${name}.csv`)), `${name}.csv`).toBe(true);
+      expect(existsSync(join(EXP3_REF, `${name}.json`)), `${name}.json`).toBe(true);
+    }
   });
 
-  it.each(names)('passes every case on %s', { timeout: 120_000 }, async (name) => {
+  it.each(EXP3_SETS)('passes every case on %s', { timeout: 120_000 }, async (name) => {
     const log: string[] = [];
     const args = ['--bundle', EXP3, '--selection', join(EXP3_REF, `${name}.csv`), '--matlab', join(EXP3_REF, `${name}.json`)];
     const code = await main(args, (l) => log.push(l));
