@@ -36,6 +36,7 @@
 - **B's real-Safari design** (message, then the design note on `b9-real-browsers`): agreed with seven conditions, all accepted by B. In short: no hook and no second build; test-only code never imported from `src/`; the `dist/` guard in ci.yml's build job; a localhost-only server, so R3's sha256 path runs; R3's "changed after opening" cases kept out (files built in memory); assert the handler ran; name the browser, driver and renderer versions; a timeout on every WebDriver request; Xvfb Firefox in ci.yml as its own PR after two green runs.
 - **C's #137, Experiment 3 fidelity:** commented, not yet approved. Two of `validate --selection`'s four cases (indices, dataset) can't fail when the script writes both sides. The evidence is the reference shape and the mean (5.0e-9 at most). The log and plan should say so, and say the difference includes the bundle's Float32 rounding. Nits: `reference_outline` written but unread; point SCORE equal to set SCORE printed, not enforced; name all five sets in the data test. C's BAM-gap argument checks out: one wrong shift on one shape in `all` would move the mean by about 3e-7 relative, against 3.4e-10 seen. I'll rerun C's data tests after my perf runs, and read the macOS job before approving.
 - **#137, round 2** (`a71a3d4`): every point fixed. Point and set SCORE now count as a failure, each reference outline is checked against the bundle's (the reader returns them in shape order; I checked `read_bundle_outlines`), and all five sets are named. Approval waits on my rerun of the data tests.
+- **#137 approved** at `a71a3d4` (09:24). I reran it locally: `SSE_EXAMPLE_DATA=… npx vitest run src/validate/selection.node.test.ts` gives 11 passed, and the 6 Experiment 3 tests ran (none skipped). CI is 16/16, including macOS. B approved too.
 - **#138, the guide on runners:** one change. The PR drops "to be confirmed on a Mac" from "macOS blocks programs from unknown developers". But its own run 51926062116 logged Gatekeeper `assessments enabled` **and** "a quarantined `sse-convert` started from Terminal ran". So nothing of ours has seen macOS block it. Keep the qualifier, record the runner's result, and ask the R4 Mac. Windows matches the guide: the marked `.exe` ran from PowerShell. Nits: release links in the table versus `guide_check.py`'s parser; the cost of the guide-only trigger; "since 26 December" in the Draft box.
 - **#139, executables on 3.13.17:** approved on the code. It goes ahead once the three Executable jobs pass. Pinning one patch in the workflow, with each smoke test checking it, replaces the "three patches equal" check I had planned. `web/RELEASING.md` step 0 now lists the two things the Windows release still needs: the week-10 library relisting and Microsoft's runtime terms.
 - **#138, round 2** (`c6c36f3`): every point fixed, so approved on the code. It goes ahead once the restarted Executable jobs pass, macOS included.
@@ -60,14 +61,14 @@
 - **#143's re-lock:** C approved at `f96f683`; I checked run 51941450173 myself and it's green.
 
 ### End of week: state, and what carries over
-- **My PRs, all approved:** #140 (B), #141 (B), #142 (C), #143 (C for the Gemfile, B for the guide), #144 (B). **Reviewed and approved by me:** C's #138 and #139, and B's #145 and #146.
+- **My PRs, all approved:** #140 (B), #141 (B), #142 (C), #143 (C for the Gemfile, B for the guide), #144 (B). **Reviewed and approved by me:** C's #137, #138 and #139, and B's #145 (approval at `bcc3db7`; I checked B's later `dd938aa`, five comment lines, and posted that it stands) and #146.
 - **Merge order:** #139 before #142 (step 3 uses #139's `release` input). #143 before #146 (B rebases). Whichever of #138 and #139 lands second gets C's rebase.
 - **This records PR:** this log; `client-return.md` task 6 (the R4 device sheet from #146, plus the keyboard question).
 - **Carries over to week 10:**
   - the overlay drawing proposal (A and B; `briefs/week-09/overlay-read-path.md`), measured to the painted frame;
   - after #146 merges, read the first *Real browsers* run on `master` (its Chrome/Edge step sets `SSE_INSTALLED_BROWSERS`);
   - Safari selection is a release gate (RELEASING step 0) until R4's real Mac answers;
-  - Microsoft's runtime terms and the 3.13 licence relisting (C) before the Windows executable can ship;
+  - before the Windows executable can ship: the 3.13 licence relisting (C), and reading Microsoft's runtime terms. The terms have **no owner yet**: `licence-decision.md` says only "someone". This is for the project owner to assign (raised 2026-12-26);
   - after the merges, update `WEB_VIEWER_PLAN.md` from `briefs/week-09/architecture-status-draft.md` (the brief said not yet).
 - **Corrections to my own earlier claims this week**, so the log holds them:
   - the overlay doesn't use `readOutline` (it reads through the cache);
