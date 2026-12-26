@@ -72,7 +72,12 @@ try {
   if (!options.bundle) throw new Error('--bundle <folder> is required');
   if (!['webkit', 'chromium', 'firefox'].includes(options.browser)) throw new Error('--browser must be webkit, chromium or firefox');
   if (options.url !== undefined) {
-    const parsed = new URL(options.url); // throws on a malformed address
+    let parsed;
+    try {
+      parsed = new URL(options.url);
+    } catch {
+      throw new Error(`--url: "${options.url}" is not a web address`);
+    }
     if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('--url must be an http or https address');
     if (options['no-build']) throw new Error('--url and --no-build both say what to serve; give one');
   }
@@ -176,6 +181,7 @@ if (url === undefined) {
   server = await preview({ root, preview: { port: 4175, strictPort: false }, logLevel: 'warn' });
   url = server.resolvedUrls.local[0];
 }
+const appOrigin = new URL(url).origin;
 const target = options.url === undefined ? `local production build (${url})` : url;
 console.log(`perf: timing ${target}`);
 
@@ -189,14 +195,19 @@ const page = await context.newPage();
 const pageErrors = [];
 page.on('pageerror', (e) => pageErrors.push(e.message));
 // Plan §8: no request may carry bundle data off the machine. Every request after the app has loaded is
-// recorded, except the app's own built scripts (the engine's worker, fetched when a bundle opens).
+// recorded, except the app's own built scripts from the app's own origin (the engine's worker, fetched
+// when a bundle opens). The origin matters with --url (B's review of #140): a script on another host
+// with the same path shape is recorded.
 const requests = [];
 /** The requests made while the app loads, before the folder is opened: the app's own files. */
 const loadRequests = [];
 let recordRequests = false;
 page.on('request', (r) => {
   if (!recordRequests) loadRequests.push(`${r.method()} ${r.url()}`);
-  else if (!/\/assets\/[^/]+\.js$/.test(new URL(r.url()).pathname)) requests.push(`${r.method()} ${r.url()}`);
+  else {
+    const u = new URL(r.url());
+    if (u.origin !== appOrigin || !/\/assets\/[^/]+\.js$/.test(u.pathname)) requests.push(`${r.method()} ${r.url()}`);
+  }
 });
 
 let sampling = true;
