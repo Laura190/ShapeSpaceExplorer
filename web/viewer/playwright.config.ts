@@ -2,6 +2,9 @@
 // Firefox and WebKit (the engine behind Safari).
 // Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-21 (ticket F2).
 // Updated by Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-23: one worker in CI.
+// Updated by Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-26 (R4): the installed Google
+// Chrome and Microsoft Edge as projects `chrome` and `msedge` (Playwright's `channel`). They are run by
+// `.github/workflows/real-browsers.yml`, on runners that have them; `ci.yml` runs only the three engines.
 import { defineConfig, devices } from '@playwright/test';
 
 const inCI = Boolean(process.env.CI);
@@ -24,6 +27,8 @@ export default defineConfig({
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
     { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
     { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+    { name: 'chrome', use: { ...devices['Desktop Chrome'], channel: 'chrome' } },
+    { name: 'msedge', use: { ...devices['Desktop Edge'], channel: 'msedge' } },
   ],
   webServer: {
     command: `npm run build && npm run preview -- --port ${port} --strictPort`,
