@@ -28,6 +28,7 @@
   - `open-bundle.spec.ts`'s Experiment 3 test (`SSE_EXP3_BUNDLE`, development machine only);
   - the Pages deployment builds the same `dist/` on every `master` push.
 - **Today:** yes, on the local production build. Not yet scripted against the Pages URL itself.
+- *Shown 2026-12-26 (A, week 9):* `npm run perf -- --url https://laura190.github.io/ShapeSpaceExplorer/viewer/`, three runs on `master` `6f51c64`: Experiment 3 opens in 0.43 s (median), every step within the noise of the local build's, and no request after the app loads (`exp3-performance.md`, "Week 9: the Pages deployment").
 - **Missing:**
   - **A:** let `npm run perf` take `--url` (the Pages site), and run it once against the deployment before P4. A small change; week 9.
   - "(R1)" refers to the limits dialog, which is B's and is under way this week. Loading the point table whole needs no R1 work: it already does.

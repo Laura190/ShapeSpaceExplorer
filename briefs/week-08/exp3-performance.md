@@ -57,6 +57,35 @@ Kept for comparison. Every step is slower by a similar factor (1.4-2.5×), so th
 | Space Slicer, 3 × 3 then back to 5 × 5 | 2.23 s | 2.04-2.30 s | Averaged in 1.62-2.00 s |
 | Track Viewer, first showing (the first track's contour drawn) | **575 ms** | 488-593 ms | B measured 1.25-1.52 s on #112. See "Slow steps" |
 
+## Week 9: the Pages deployment (§8 line 1)
+*Added 2026-12-26 by Claude (Opus 5.5, `claude-opus-5-5`) as A (week 9), with `npm run perf -- --url`.*
+
+The same script, driving `https://laura190.github.io/ShapeSpaceExplorer/viewer/` (Pages run 51924415414, `master` at `6f51c64`; the same asset names as a local build of that commit) instead of a local `vite preview`. Three runs against Pages and three against the local build, alternating, same machine and browser (WebKit 27.2, headless), each started with the 1-minute load **below 0.8** (0.71-0.78) and 60 s after the run before. Other sessions were testing on the machine during the runs (load peaked at 1.9-3.7 during them), and about 1 GB of memory was free with 1.7 GB of swap in use, so the ranges are wider than week 8's. Compare the medians.
+
+| Step | Pages: median | Pages: range | Local: median | Local: range |
+|---|---:|---:|---:|---:|
+| The app loads (Playwright's clock, to the `load` event; not a step below) | 0.42 s | 0.36-0.43 s | 0.11 s | 0.11-0.12 s |
+| Open the bundle until the points are drawn | **0.43 s** | 0.42-0.43 s | **0.52 s** | 0.42-0.53 s |
+| Frame rate, panning for 3 s | 23.5 fps | 14.1-23.8 | 23.7 fps | 22.6-24.9 |
+| Average of all 37,818 shapes, first time (with the sha256 check) | **3.73 s** | 3.66-4.32 s | **3.71 s** | 3.67-4.14 s |
+| …the overlay drawn after it | 4.48 s | 4.42-5.47 s | 4.48 s | 4.41-5.16 s |
+| Average of all shapes, second time | **3.44 s** | 3.38-3.94 s | **3.40 s** | 3.39-3.90 s |
+| …the overlay drawn after it | 3.93 s | 3.86-4.66 s | 3.89 s | 3.88-4.41 s |
+| Choose a feature (Area), first time | 80 ms | 71-111 ms | 89 ms | 75-94 ms |
+| Space Slicer, first showing: strips at 5 × 5 | 1.31 s | 1.28-1.86 s | 1.35 s | 1.27-1.95 s |
+| Track Viewer, first showing | 330 ms | 309-603 ms | 328 ms | 319-366 ms |
+| Page process memory: opened / peak | 451-460 / 938-995 MiB | | 449-456 / 976-1,022 MiB | |
+| Outline cache, peak | 3.9 of 64 MiB | | 3.9 of 64 MiB | |
+
+- **No difference beyond the noise,** as expected: once the app's files are loaded, everything runs on the machine, and the bundle is read from the local disk either way. The only step that differs is loading the app itself (about 0.3 s more over the network, before any folder is chosen). The slowest of each set (Pages run 3, local run 2) had the highest load during it (3.7 and 2.7): other work started mid-run.
+- **Requests:** while the app loaded, 11, all its own files on `laura190.github.io` (the page, nine scripts and one stylesheet, listed in the output). **After it loaded: none,** in any of the six runs, through the open, both averages, the features, the Slicer and the Track Viewer. §8 line 7 holds on the deployment as well.
+- So **§8 line 1 is shown on the Pages deployment itself:** Experiment 3 opens from a local folder in the app served by Pages, with the whole point table, in 0.43 s.
+
+```bash
+cd web/viewer
+npm run perf -- --bundle "$SSE_EXAMPLE_DATA/bundles/exp3" --url https://laura190.github.io/ShapeSpaceExplorer/viewer/
+```
+
 ## Memory: §8's line
 **WebKit can't report its heap to the page,** so the script reads the resident memory (RSS) of WebKit's page process (`WPEWebProcess`) from `/proc` every 100 ms. That process holds the page, its workers and the buffers they hold off the JS heap. So this is a superset of the heap, as E5's Chromium profile was. No Chromium install was needed.
 
