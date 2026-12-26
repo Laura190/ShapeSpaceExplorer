@@ -6,6 +6,7 @@
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { checkWebGL2 } from './webgl';
 
 const FIXTURE = join(import.meta.dirname, '..', '..', 'fixtures', 'exp1-subset');
 
@@ -90,7 +91,7 @@ test('sliders and number boxes work from the keyboard', async ({ page }) => {
 test('the group editor: focus moves in, Escape closes it, focus comes back, and the palette can be Okabe-Ito', async ({ page }) => {
   const errors = await openFixture(page);
   // A selection first: Escape in the dialog must not clear it (regl-scatterplot deselects on Escape's keyup).
-  const webgl2 = await page.evaluate<boolean>("document.createElement('canvas').getContext('webgl2') !== null");
+  const webgl2 = await checkWebGL2(page);
   if (webgl2) {
     await expect(page.getByRole('status').first()).toContainText(/drawn in \d+ ms/, { timeout: 15_000 });
     await lassoAlmostAll(page);
@@ -159,7 +160,7 @@ test('axe-core finds no critical issue with the group editor open', async ({ pag
 test("axe-core finds no critical issue with R1's cost dialog open", async ({ page }, info) => {
   await page.addInitScript('window.__SSE_LIMITS__ = { seconds: 0 }');
   const errors = await openFixture(page);
-  test.skip(!(await page.evaluate<boolean>("document.createElement('canvas').getContext('webgl2') !== null")), 'no WebGL2 in this browser here');
+  test.skip(!(await checkWebGL2(page)), 'no WebGL2 in this browser here (CI fails instead: e2e/webgl.ts)');
   await expect(page.getByRole('status').first()).toContainText(/drawn in \d+ ms/, { timeout: 15_000 });
   await lassoAlmostAll(page);
   await expect(page.getByTestId('cost-dialog')).toBeVisible();

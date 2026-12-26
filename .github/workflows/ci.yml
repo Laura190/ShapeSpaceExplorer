@@ -324,9 +324,13 @@ jobs:
             sleep 10
           done
           exit 1
+      # Firefox has WebGL2 only with a display: under Xvfb it gets Mesa's llvmpipe, so the plot's specs
+      # (lasso, rectangle, R1's dialog, the Explorer's axe check) run in Firefox too. Shown green twice in
+      # real-browsers.yml first (A's condition; B's week-9 log). e2e/webgl.ts fails, not skips, any spec
+      # that finds no WebGL2 in CI. (Claude, Opus 5.5, claude-opus-5-5, as B, 2026-12-26.)
       - name: Browser tests
         if: env.CODE == 'true'
-        run: npm run test:e2e -- --project=${{ matrix.browser }}
+        run: ${{ matrix.browser == 'firefox' && 'xvfb-run -a ' || '' }}npm run test:e2e -- --project=${{ matrix.browser }}
       - name: Keep the Playwright report if the tests failed
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

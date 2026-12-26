@@ -9,6 +9,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { parseSelectionCsv } from '../src/explorer/export';
+import { checkWebGL2 } from './webgl';
 
 const FIXTURE = join(import.meta.dirname, '..', '..', 'fixtures', 'exp1-subset');
 const LOADED = '132 shapes in 12 stacks, 18 tracks';
@@ -22,7 +23,7 @@ async function openFixture(page: Page, path = '/') {
   return errors;
 }
 
-const hasWebGL2 = (page: Page) => page.evaluate<boolean>("document.createElement('canvas').getContext('webgl2') !== null");
+const hasWebGL2 = (page: Page) => checkWebGL2(page);
 
 /** Shift-drags a lasso round almost the whole box, paced (regl-scatterplot keeps one point per 10 ms; see app-shell.spec.ts). */
 async function lasso(page: Page, box: { x: number; y: number; width: number; height: number }) {
@@ -76,7 +77,7 @@ test('nothing selected: the panel shows a hint, not an error', async ({ page }) 
 
 test('a lasso, then the average and its reference appear, and the CSV round-trips', async ({ page }) => {
   const errors = await openFixture(page);
-  test.skip(!(await hasWebGL2(page)), 'no WebGL2 in this browser here');
+  test.skip(!(await hasWebGL2(page)), 'no WebGL2 in this browser here (CI fails instead: e2e/webgl.ts)');
   await expect(page.getByRole('status')).toContainText(/drawn in \d+ ms/);
   const box = (await page.locator('.scatter canvas').boundingBox())!;
   await lasso(page, box);
@@ -110,7 +111,7 @@ test('a lasso, then the average and its reference appear, and the CSV round-trip
 
 test('a rectangle selection selects exactly the shapes inside it, and the tool is kept in the URL hash', async ({ page }) => {
   const errors = await openFixture(page);
-  test.skip(!(await hasWebGL2(page)), 'no WebGL2 in this browser here');
+  test.skip(!(await hasWebGL2(page)), 'no WebGL2 in this browser here (CI fails instead: e2e/webgl.ts)');
   await expect(page.getByRole('status')).toContainText(/drawn in \d+ ms/);
   await page.getByRole('radio', { name: 'Rectangle' }).check();
   await expect(page).toHaveURL(/[#&]sel=rect(&|$)/);
@@ -146,7 +147,7 @@ test('a rectangle selection selects exactly the shapes inside it, and the tool i
 
 test('the camera goes into the URL hash, and reopening the saved URL restores it', async ({ page }) => {
   await openFixture(page);
-  test.skip(!(await hasWebGL2(page)), 'no WebGL2 in this browser here');
+  test.skip(!(await hasWebGL2(page)), 'no WebGL2 in this browser here (CI fails instead: e2e/webgl.ts)');
   await expect(page.getByRole('status')).toContainText(/drawn in \d+ ms/);
   const box = (await page.locator('.scatter canvas').boundingBox())!;
   await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.4);
