@@ -108,7 +108,7 @@ async function step(name, fn) {
     console.log(`ok   ${name} (${Date.now() - start} ms) ${note}`);
   } catch (e) {
     failed = true;
-    const note = String(e instanceof Error ? e.message : e).replace(/\s+/g, ' ').slice(0, 400);
+    const note = String(e instanceof Error ? e.message : e).replace(/\s+/g, ' ').slice(0, 1200);
     results.push({ name, ok: false, ms: Date.now() - start, note });
     console.log(`FAIL ${name}: ${note}`);
   }
@@ -205,7 +205,7 @@ try {
       { type: 'pointer', id: 'mouse', parameters: { pointerType: 'mouse' }, actions: [...pointer, { type: 'pause', duration: 0 }] },
     ]);
     const selected = await session.until(`const t = document.querySelector('[data-testid=selection-status]')?.textContent ?? ''; return /\\d+ selected/.test(t) ? t : '';`, 'a selection').catch(async (e) => {
-      const seen = await session.execute(`const c = {}; for (const e of window.__wdEvents) c[e] = (c[e] ?? 0) + 1; return JSON.stringify({ events: c, ...window.__wdInfo });`);
+      const seen = await session.execute(`const c = {}; for (const e of window.__wdEvents) c[e] = (c[e] ?? 0) + 1; const i = window.__wdInfo; const at = document.elementFromPoint(${x0}, ${y0}); return JSON.stringify({ mousedownOn: i.mousedownOn, atStart: at ? at.tagName + (at.className ? '.' + at.className : '') : null, pointerdownCancelled: i.pointerdownCancelled, canvas: i.canvas, x: i.x, y: i.y, events: c });`);
       throw new Error(`${e.message}; what the page received: ${seen}`);
     });
     const state = await session.until(`const s = document.querySelector('[data-testid=average-panel]')?.dataset.state; return ['asking', 'done', 'error'].includes(s) ? s : '';`, 'the average', 30_000);
