@@ -14,16 +14,15 @@
  *
  * @packageDocumentation
  * Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-23 (ticket U1).
- * Updated 2026-12-26 by Claude (Opus 5.5, claude-opus-5-5), working as A (B's review of #130): what `'brush'` means.
+ * Updated 2026-12-26 by Claude (Opus 5.5, claude-opus-5-5), working as A (#130): `'rectangle'`, for the Explorer's rectangle selection.
  */
 
 /**
- * Where a selection came from. `'brush'` is the Explorer's rectangle (MATLAB's data brush selects a
- * rectangle), not regl-scatterplot's `lassoType: 'brush'`, which paints a stroke. A plain click on the
- * plot is stored with the current tool's origin, because the plot's select event doesn't tell a click
- * from a drag.
+ * Where a selection came from: `'lasso'` and `'rectangle'` are the Explorer's two selection tools.
+ * A plain click on the plot is stored with the current tool's origin, because the plot's select event
+ * doesn't tell a click from a drag.
  */
-export type SelectionOrigin = 'none' | 'lasso' | 'brush' | 'slicer' | 'track' | 'list';
+export type SelectionOrigin = 'none' | 'lasso' | 'rectangle' | 'slicer' | 'track' | 'list';
 
 /** One selection. Never mutate it, nor its `indices`. */
 export interface Selection {

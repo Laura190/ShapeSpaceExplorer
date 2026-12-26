@@ -30,7 +30,7 @@
  * Updated 2026-12-25 by Claude (Opus 5.5, claude-opus-5-5), working as A (ticket R3): a bundle without
  * features says so in the colour-by menu.
  * Updated 2026-12-25 by Claude (Opus 5.5, claude-opus-5-5), working as A (week 8, §8 line 2): the
- * Explorer's selection tool, a lasso or a rectangle (the brush), both a shift-drag.
+ * Explorer's selection tool, a lasso or a rectangle, both a shift-drag.
  */
 import { useSignal } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
@@ -360,8 +360,8 @@ export function colourFromValue(value: string): ColourBy {
 }
 
 /**
- * The Explorer's selection tool: a shift-drag draws a lasso or a rectangle. The rectangle is §8's
- * "brush" (MATLAB's data brush selects a rectangle), so its selections have origin `'brush'`.
+ * The Explorer's selection tool: a shift-drag draws a lasso or a rectangle. A rectangle's selections
+ * have origin `'rectangle'`.
  */
 function SelectToolPicker() {
   const tool = settings.value.explorer.tool;
@@ -424,7 +424,7 @@ function ExplorerPanel({ onDrawn, onDrawError, onRestored }: { onDrawn: (ms: num
           colouring={pointColouring.value ?? undefined}
           colourLabel={colourBy.kind === 'feature' ? colourBy.name : colourBy.kind}
           selectTool={settings.value.explorer.tool}
-          onSelect={(indices) => (indices.length === 0 ? clearSelection() : select(indices, settings.value.explorer.tool === 'rectangle' ? 'brush' : 'lasso'))}
+          onSelect={(indices) => (indices.length === 0 ? clearSelection() : select(indices, settings.value.explorer.tool))}
           onDrawn={onDrawn}
           onError={onDrawError}
           onContextLost={() => onDrawError('The graphics (WebGL) context was lost; redrawing…')}

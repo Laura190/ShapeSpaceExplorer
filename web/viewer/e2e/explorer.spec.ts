@@ -3,7 +3,7 @@
 // URL hash and restored from it.
 // Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-24 (ticket U2).
 // Updated 2026-12-25 by Claude (Opus 5.5, claude-opus-5-5), working as A (week 8, §8 line 2): the
-// rectangle (brush) selects exactly the shapes inside a rectangle, and the tool is kept in the hash.
+// rectangle selection selects exactly the shapes inside a rectangle, and the tool is kept in the hash.
 // Updated 2026-12-26 (B's review of #130): the score's dimensions come from the fixture's manifest.
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -108,7 +108,7 @@ test('a lasso, then the average and its reference appear, and the CSV round-trip
   expect(errors).toEqual([]);
 });
 
-test('the rectangle (brush) selects exactly the shapes inside it, and the tool is kept in the URL hash', async ({ page }) => {
+test('a rectangle selection selects exactly the shapes inside it, and the tool is kept in the URL hash', async ({ page }) => {
   const errors = await openFixture(page);
   test.skip(!(await hasWebGL2(page)), 'no WebGL2 in this browser here');
   await expect(page.getByRole('status')).toContainText(/drawn in \d+ ms/);
