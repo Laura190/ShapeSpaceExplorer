@@ -108,13 +108,20 @@ Expected [871, 518], received [871, 519]   (canvas width, height in device pixel
 | Microsoft Edge | 159.0.4402.55 | `windows-latest` | the whole suite | 66 passed, 9 skipped |
 | Playwright's Firefox, WebGL2 (llvmpipe) | 162.0.1 | `ubuntu-24.04`, `xvfb-run` | the whole suite | first run: 65 passed, 1 failed (above), 9 skipped; after the fix: **66 passed, 9 skipped** |
 | Installed Firefox | 161.0, geckodriver 0.37.1 | `ubuntu-24.04`, `xvfb-run` | WebDriver smoke set, 10 steps, axe on 3 tabs | **10 of 10 passed**, axe: no violations |
-| Safari | *waiting for a macOS runner* | `macos-latest` | WebDriver smoke set | |
+| Safari | 27.2, safaridriver 21625.2.8.18.4 | `macos-latest` (macos26 20261215.0569.1) | WebDriver smoke set | **9 of 10**: the lasso gives no selection (below); axe: no violations |
 
 About the skips:
 - Windows skips one more test than Ubuntu: R3's unreadable-file case, which skips there because `chmod` can't remove read permission (`r3-errors.spec.ts:107`).
 - Firefox skips one more than Chrome: R2's long-task test, which needs long-task reports (`status-strip.spec.ts:69`).
 - The other eight skip conditions in the suite all need the example data or a measuring variable (`SSE_EXP3_BUNDLE`, `L1_FOLDER`, the chunk lists). I didn't list the skipped tests by name in these runs.
 - No WebGL skip is left in any of these browsers.
+
+**Safari: the lasso (open).**
+- Runs that completed: job [160544570200](https://github.com/Laura190/ShapeSpaceExplorer/actions/runs/51927936931/job/160544570200), then job 160566229946 (run [51933051471](https://github.com/Laura190/ShapeSpaceExplorer/actions/runs/51933051471), `68960c8`). The other nine steps pass in both runs, including opening the folder by injection, colour by a feature, the Slicer, the Track Viewer and axe on all three tabs.
+- The second run recorded what the page receives during the gesture: `keydown+shift` ×1, `pointermove+shift:mouse:0` ×1, `pointerdown+shift:mouse:1` ×1, `pointermove+shift:mouse:1` ×24, `pointerup+shift:mouse:0` ×1, `keyup` ×1. So Shift, the button and the moves all arrive as pointer events.
+- regl-scatterplot's lasso doesn't listen for pointer events. It listens for `mousedown` on its canvas (it needs `buttons === 1` and Shift), and for `mousemove` and `mouseup` on window (`regl-scatterplot.esm.js`, lines 6376-6510). The next run also records mouse events, the element `mousedown` hits, whether `pointerdown` was cancelled (if it was, the browser sends no mouse events), and the path's span against the canvas.
+- Not yet known: whether a person's real lasso works in Safari. Synthetic WebDriver input can differ from a real mouse. R4's devices (the device sheet, step 3) are where a real Safari lasso gets checked.
+- **Runners:** GitHub cancelled the Safari job three times (jobs 160550121843, 160555520951, 160560790962), each exactly 15 minutes after queueing it, with no macOS runner assigned. No other macOS job was running or queued in this repository then; that limit is GitHub's.
 
 The smoke set also passed locally on the installed Firefox 161.0 (snap, with this machine's GPU; it reports a masked "GeForce 8800 GTX, or similar"). It had to run outside the sandbox, because snap can't start inside it.
 

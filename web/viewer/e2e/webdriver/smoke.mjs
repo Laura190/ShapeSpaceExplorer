@@ -184,15 +184,29 @@ try {
     const pointer = [{ type: 'pointerMove', duration: 0, origin: 'viewport', x: x0, y: y0 }, { type: 'pointerDown', button: 0 }, ...moves, { type: 'pointerUp', button: 0 }];
     // Shift is held for the whole drag: the key source's ticks line up with the pointer's.
     const keys = [{ type: 'keyDown', value: '' }, ...pointer.slice(1).map(() => ({ type: 'pause', duration: 0 })), { type: 'keyUp', value: '' }];
-    // What the page receives, reported if no selection follows: WebDriver's actions differ by driver.
-    await session.execute(`window.__wdEvents = []; for (const t of ['pointerdown', 'pointermove', 'pointerup', 'keydown', 'keyup']) document.addEventListener(t, (e) => window.__wdEvents.push(t + (e.shiftKey ? '+shift' : '') + (e.pointerType ? ':' + e.pointerType + ':' + e.buttons : '')), true);`);
+    // What the page receives. regl-scatterplot's lasso listens for mouse events (mousedown on its canvas
+    // with buttons === 1 and Shift; mousemove and mouseup on window), so both kinds are recorded, with
+    // the element mousedown hit, whether pointerdown was cancelled (no mouse events follow then), and
+    // the span of the path against the canvas. Reported if no selection follows: WebDriver's actions differ by driver.
+    await session.execute(`window.__wdEvents = []; window.__wdInfo = { x: [Infinity, -Infinity], y: [Infinity, -Infinity] };
+      const label = (t, e) => t + (e.shiftKey ? '+shift' : '') + (e.pointerType ? ':' + e.pointerType : '') + ':' + e.buttons;
+      for (const t of ['pointerdown', 'pointermove', 'pointerup', 'mousedown', 'mousemove', 'mouseup', 'keydown', 'keyup']) {
+        document.addEventListener(t, (e) => {
+          window.__wdEvents.push(label(t, e));
+          if (t === 'mousedown') window.__wdInfo.mousedownOn = e.target.tagName + (e.target.className ? '.' + e.target.className : '');
+          if (t.endsWith('move')) { const i = window.__wdInfo; i.x = [Math.min(i.x[0], e.clientX), Math.max(i.x[1], e.clientX)]; i.y = [Math.min(i.y[0], e.clientY), Math.max(i.y[1], e.clientY)]; }
+        }, true);
+      }
+      window.addEventListener('pointerdown', (e) => { window.__wdInfo.pointerdownCancelled = e.defaultPrevented; });
+      const r = document.querySelector('.scatter canvas')?.getBoundingClientRect();
+      window.__wdInfo.canvas = r ? [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)] : null;`);
     await session.perform([
       { type: 'key', id: 'keyboard', actions: keys },
       { type: 'pointer', id: 'mouse', parameters: { pointerType: 'mouse' }, actions: [...pointer, { type: 'pause', duration: 0 }] },
     ]);
     const selected = await session.until(`const t = document.querySelector('[data-testid=selection-status]')?.textContent ?? ''; return /\\d+ selected/.test(t) ? t : '';`, 'a selection').catch(async (e) => {
-      const seen = await session.execute(`const c = {}; for (const e of window.__wdEvents) c[e] = (c[e] ?? 0) + 1; return JSON.stringify(c);`);
-      throw new Error(`${e.message}; events the page received: ${seen}`);
+      const seen = await session.execute(`const c = {}; for (const e of window.__wdEvents) c[e] = (c[e] ?? 0) + 1; return JSON.stringify({ events: c, ...window.__wdInfo });`);
+      throw new Error(`${e.message}; what the page received: ${seen}`);
     });
     const state = await session.until(`const s = document.querySelector('[data-testid=average-panel]')?.dataset.state; return ['asking', 'done', 'error'].includes(s) ? s : '';`, 'the average', 30_000);
     if (state === 'asking') {

@@ -50,6 +50,7 @@ You need: the converted **Experiment 1** folder (the bundle folder, with `manife
 
 | | Your answer |
 |---|---|
+| Did the loop select the dots? (Yes if they change colour and an average shape appears, or the box below appears.) If not, try once more, more slowly, and say what happened | |
 | Did the "Average … shapes?" box appear? If so, its **Time** line | |
 | …and its **Memory** line | |
 | Seconds until the average shape was drawn | |
@@ -93,5 +94,6 @@ Anything that looked wrong, was slow, or surprised you. A few lines is plenty.
 
 - The "read in / drawn in" times, the box's projected time against the stopwatch, and the Slicer's times go into the minimum spec in `docs/viewer_browsers.markdown`, as the R4 measurements on that machine. The projected-against-measured pair also checks R1's projection on a slower machine.
 - The text from the bottom bar's tooltip comes from A's capability check: renderer, software or not, largest texture, cores, and memory where the browser reports it (Chromium only).
+- **On a Mac in Safari**, the first row of step 3 answers an open question: in CI, real Safari driven by WebDriver gets every event of the gesture, but the lasso selects nothing (`briefs/week-09/B-engineering-log.md`, "Safari: the lasso"). A person's mouse or trackpad is the real test.
 - The fps and "slow rendering" come from R2's frame-time monitor; a stopwatch can't measure those.
 - On the 8 GB machine, compare the box's Memory line, and any slowdown, with `briefs/week-08/exp3-performance.md`: the page peaked at about 1 GB on the development machine.
