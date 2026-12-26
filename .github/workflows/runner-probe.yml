@@ -34,15 +34,19 @@ jobs:
         run: sudo safaridriver --enable
       - name: Installed browsers
         shell: bash
+        continue-on-error: true
         run: |
           echo "image: $ImageOS $ImageVersion"
           case "$RUNNER_OS" in
             Linux) google-chrome --version; microsoft-edge --version; firefox --version; geckodriver --version | head -1 ;;
-            Windows) powershell -c "(Get-Item 'C:\Program Files\Google\Chrome\Application\chrome.exe').VersionInfo.ProductVersion; (Get-Item 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe').VersionInfo.ProductVersion; (Get-Item 'C:\Program Files\Mozilla Firefox\firefox.exe').VersionInfo.ProductVersion"; "$GECKOWEBDRIVER/geckodriver.exe" --version | head -1 ;;
+            Windows) powershell -c "(Get-Item 'C:\Program Files\Google\Chrome\Application\chrome.exe').VersionInfo.ProductVersion; (Get-Item 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe').VersionInfo.ProductVersion; (Get-Item 'C:\Program Files\Mozilla Firefox\firefox.exe').VersionInfo.ProductVersion"; "C:/SeleniumWebDrivers/GeckoDriver/geckodriver.exe" --version | head -1; env | grep -i webdriver ;;
             macOS) "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --version; "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" --version || true; /Applications/Firefox.app/Contents/MacOS/firefox --version; geckodriver --version | head -1; safaridriver --version; sw_vers ;;
           esac
       - name: Probe
         run: node .github/probe/probe.mjs
+      - name: Probe again, headed under Xvfb
+        if: runner.os == 'Linux'
+        run: xvfb-run -a node .github/probe/probe.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

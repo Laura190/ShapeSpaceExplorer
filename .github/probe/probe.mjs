@@ -41,7 +41,7 @@ const targets = [
   ['chromium', {}], ['chromium', { channel: 'chrome' }], ['chromium', { channel: 'msedge' }],
   ['firefox', {}], ['webkit', {}],
 ];
-const modes = os === 'linux' ? [true] : [true, false];
+const modes = os === 'linux' && !process.env.DISPLAY ? [true] : [true, false];
 for (const [engine, opts] of targets) for (const headless of modes) {
   const name = `playwright ${engine}${opts.channel ? ' channel=' + opts.channel : ''} headless=${headless}`;
   try {
@@ -94,6 +94,6 @@ log({ image: `${process.env.ImageOS} ${process.env.ImageVersion}`, os: sh(os ===
   safari: os === 'darwin' ? sh('defaults read /Applications/Safari.app/Contents/Info CFBundleShortVersionString') : null,
   safaridriver: os === 'darwin' ? sh('safaridriver --version') : null, cores: (await import('node:os')).cpus().length,
   memGB: Math.round((await import('node:os')).totalmem() / 2 ** 30) });
-writeFileSync(`probe-${os}.json`, JSON.stringify(out, null, 2));
+writeFileSync(`probe-${os}${process.env.DISPLAY ? '-xvfb' : ''}.json`, JSON.stringify(out, null, 2));
 server.close();
 process.exit(0);
