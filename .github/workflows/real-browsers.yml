@@ -122,3 +122,50 @@ jobs:
           name: playwright-report-firefox-xvfb
           path: web/viewer/playwright-report/
           retention-days: 14
+
+  webdriver:
+    # Real Safari and the installed Firefox, which Playwright can't drive: our own WebDriver client
+    # (e2e/webdriver/), with the smoke set agreed with A (B's week-9 log, "Design note"). The fixture is
+    # handed to the app's folder input from outside it; nothing is added to the build.
+    name: ${{ matrix.name }} (WebDriver)
+    runs-on: ${{ matrix.os }}
+    # macOS runners can take 15 minutes to start; the steps themselves take a few.
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Safari on macos-latest
+            os: macos-latest
+            browser: safari
+          - name: installed Firefox on ubuntu-24.04 (Xvfb)
+            os: ubuntu-24.04
+            browser: firefox
+    defaults:
+      run:
+        working-directory: web/viewer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/viewer/.nvmrc
+          cache: npm
+          cache-dependency-path: web/viewer/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - name: Allow remote automation in Safari
+        if: matrix.browser == 'safari'
+        run: |
+          sudo safaridriver --enable
+          echo "Safari $(defaults read /Applications/Safari.app/Contents/Info CFBundleShortVersionString), $(safaridriver --version), macOS $(sw_vers -productVersion)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Smoke set in Safari
+        if: matrix.browser == 'safari'
+        timeout-minutes: 15
+        run: node e2e/webdriver/smoke.mjs --browser safari --summary "$GITHUB_STEP_SUMMARY"
+      - name: Smoke set in the installed Firefox
+        if: matrix.browser == 'firefox'
+        timeout-minutes: 15
+        # The image's own Firefox and geckodriver ($GECKOWEBDRIVER); under Xvfb it has WebGL2.
+        run: xvfb-run -a node e2e/webdriver/smoke.mjs --browser firefox --summary "$GITHUB_STEP_SUMMARY"

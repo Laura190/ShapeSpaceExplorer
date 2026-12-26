@@ -149,8 +149,12 @@ test('a scatter created in a hidden tab is drawn at full size the first time it 
   const box = (await canvas.boundingBox())!;
   const ratio = await page.evaluate<number>('devicePixelRatio');
   const size = () => canvas.evaluate((c) => [(c as unknown as { width: number }).width, (c as unknown as { height: number }).height]);
-  // regl-scatterplot sizes the drawing buffer to the box times the pixel ratio.
-  await expect.poll(size).toEqual([Math.floor(box.width) * ratio, Math.floor(box.height) * ratio]);
+  // regl-scatterplot sizes the drawing buffer to the box times the pixel ratio, from its own measurement.
+  // Within 1 px: Firefox lays out in fractions of a pixel, and the library's reading and Playwright's can
+  // fall either side of a whole pixel (519 against floor(518.98) = 518 under Xvfb; B, week 9, R4). A
+  // hidden-tab 1 × 1 buffer, the bug this test is for, is hundreds of pixels off.
+  const near = ([w, h]: number[]) => Math.abs(w - Math.floor(box.width) * ratio) <= ratio && Math.abs(h - Math.floor(box.height) * ratio) <= ratio;
+  await expect.poll(async () => near(await size())).toBe(true);
   // The first picture equals the one after another round trip: drawn fully the first time.
   await page.mouse.move(0, 0);
   const first = await canvas.screenshot();
