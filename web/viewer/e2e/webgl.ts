@@ -6,6 +6,11 @@
 // again. Locally (headless Firefox has no WebGL2 without a display), it returns false, and each spec
 // skips or tests the "could not start WebGL" path as before.
 //
+// So in CI the specs' own no-WebGL branches no longer run. That path is still covered in CI, in every
+// browser, by status-strip.spec.ts ("without WebGL the header says the plot cannot be drawn", which
+// makes getContext return null for WebGL), and by the unit tests src/status/monitor.test.ts (the
+// capability notice) and src/check/frame-rate.test.ts ("says so when WebGL could not start").
+//
 // Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-26 (week 9, R4; A's condition 7).
 import type { Page } from '@playwright/test';
 
