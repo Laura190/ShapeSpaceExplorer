@@ -90,3 +90,23 @@ def test_a_zip_name_in_a_release_link_is_still_found(monkeypatch) -> None:
         ],
     )
     assert guide.artifact_zip() == ("sse-convert-Windows-X64.zip", 54.0)
+
+
+@pytest.mark.parametrize(("built", "note"), [(True, "this build has"), (False, "pipx's install")])
+def test_only_the_download_compares_python_with_the_example(built: bool, note: str) -> None:
+    """A pipx install runs on the Python pipx chose; only the executable's must match the guide.
+
+    Added 2026-12-26 by Claude (Opus 5.5, ``claude-opus-5-5``) as C: run 51968247455 noted the
+    pipx route's Python 3.12.10 against the download's 3.13.17 example.
+    """
+    from sse_convert import __version__
+
+    guide = gc.Guide("Linux")
+    commit = "0123456789ab" + "0" * 28
+    line = f"sse-convert {__version__} (commit {commit[:12]}; Python 3.11.2 on Linux)"
+    checks = gc.Checks("test")
+    gc.check_version_line(
+        checks, gc.Result("sse-convert --version", 0, line, 0.1), guide, commit, built=built
+    )
+    assert not checks.failures
+    assert len(checks.notes) == 1 and note in checks.notes[0]

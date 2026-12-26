@@ -522,13 +522,18 @@ class Checks:
         return "\n".join(out)
 
 
-def check_version_line(checks: Checks, result: Result, guide: Guide, commit: str) -> None:
+def check_version_line(
+    checks: Checks, result: Result, guide: Guide, commit: str, *, built: bool = True
+) -> None:
     """Check a ``--version`` run against the guide's example line.
 
     :param checks: where to record.
     :param result: the run.
     :param guide: the guide.
     :param commit: the commit the build must name.
+    :param built: True for the downloaded executable, whose Python the guide's example names.
+        False for a pipx install, which runs on whichever Python pipx chose, so a different
+        Python there is expected and is only noted as the one pipx used.
     """
     sys.path.insert(0, str(CONVERTER / "src"))
     from sse_convert import __version__
@@ -547,7 +552,9 @@ def check_version_line(checks: Checks, result: Result, guide: Guide, commit: str
             got["system"] == example["system"] == SYSTEMS[guide.system][1],
             f"it ends 'on {SYSTEMS[guide.system][1]}', as the guide's example does",
         )
-        if got["python"] != example["python"]:
+        if not built:
+            checks.note(f"pipx's install runs on Python {got['python']}")
+        elif got["python"] != example["python"]:
             checks.note(
                 f"the guide's example says Python {example['python']}; this build has "
                 f"Python {got['python']}"
@@ -830,7 +837,7 @@ def route_pipx(args: argparse.Namespace) -> int:
                 f"`{pipx} list` shows the folder `sse-convert.exe` is in",
                 listing.output,
             )
-        check_version_line(checks, version, guide, args.commit)
+        check_version_line(checks, version, guide, args.commit, built=False)
         if program == "sse-convert":
             # The command found must be pipx's, not another on PATH.
             bin_dir = term.run(f"{pipx} environment --value PIPX_BIN_DIR").output.strip()
