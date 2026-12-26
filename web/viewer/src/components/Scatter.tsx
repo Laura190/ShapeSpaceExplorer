@@ -36,7 +36,7 @@
  * Updated 2026-12-25 by Claude (Opus 5.5, claude-opus-5-5), working as B (ticket R5): `role="img"`, so its
  * label is allowed (axe-core's aria-prohibited-attr: a plain `div` can't be labelled).
  * Updated 2026-12-25 by Claude (Opus 5.5, claude-opus-5-5), working as A (week 8, §8 line 2): `selectTool`
- * makes the shift-drag draw a rectangle (MATLAB's data brush) instead of a lasso, with regl-scatterplot's
+ * makes the shift-drag draw a rectangle instead of a lasso, with regl-scatterplot's
  * own `lassoType: 'rectangle'`, so the points inside are found the same way as for a lasso.
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -341,8 +341,8 @@ export function Scatter({
 }
 
 /**
- * regl-scatterplot's option for a selection tool's shape. Version 1.16.0 reads `lassoType` (`'freeform'`,
- * `'rectangle'` or `'brush'`) in `createScatterplot` and `set`, but its `types.d.ts` doesn't list it, hence
+ * regl-scatterplot's option for a selection tool's shape. Version 1.16.0 reads `lassoType` (`'rectangle'`
+ * among others) in `createScatterplot` and `set`, but its `types.d.ts` doesn't list it, hence
  * the untyped object.
  */
 const lassoOption = (tool: SelectTool): object => ({ lassoType: tool === 'rectangle' ? 'rectangle' : 'freeform' });

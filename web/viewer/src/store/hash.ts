@@ -16,7 +16,7 @@
  *   It is not dataset-bound: percentiles mean the same for any bundle.
  * - `cam` and `ax` are reserved for U2 (A): parsed and written here, used there. `cam` is the centre in
  *   the scatter's normalised coordinates, with decimals that grow with the zoom, and the zoom.
- * - `sel` is the Explorer's selection tool: `rect` for the rectangle (brush); the lasso, the default,
+ * - `sel` is the Explorer's selection tool: `rect` for the rectangle; the lasso, the default,
  *   is left out. Not dataset-bound.
  *
  * @packageDocumentation
@@ -49,7 +49,7 @@ export interface Camera {
   zoom: number;
 }
 
-/** The Explorer's selection tool: a freehand lasso, or a rectangle (MATLAB's data brush). Both are a shift-drag. */
+/** The Explorer's selection tool: a freehand lasso, or a rectangle. Both are a shift-drag. */
 export type SelectTool = 'lasso' | 'rectangle';
 
 /** Every view setting the hash carries. */
