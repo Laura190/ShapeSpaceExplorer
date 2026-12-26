@@ -344,6 +344,9 @@ for (const run of ['first (sha256 checked)', 'second']) {
     const averageMs = done - start;
     phase = `overlay ${run}`;
     const overlayMs = (await pageUntil(`/^Showing/.test(${text('[data-testid=overlay-note]')})`)) - start;
+    // The condition is seen in a requestAnimationFrame callback, before that frame is painted. Two
+    // more frames give the time the overlay is on screen (B's week-9 finding for the Track Viewer).
+    const overlayPaintedMs = (await page.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(performance.now()))))')) - start;
     // The overlay's two parts (week 9): reading the outlines, and aligning them (selection-average.ts).
     const parts = await page.evaluate(`(() => { const last = (n) => performance.getEntriesByName(n).at(-1)?.duration ?? null;
       const at = (n) => performance.getEntriesByName(n).at(-1) ?? null;
@@ -358,6 +361,7 @@ for (const run of ['first (sha256 checked)', 'second']) {
     return {
       ms: averageMs,
       overlayMs,
+      overlayPaintedMs,
       overlayReadMs: parts.readMs,
       overlayAlignMs: parts.alignMs,
       overlaySvgMs: parts.svgMs,
@@ -371,7 +375,7 @@ for (const run of ['first (sha256 checked)', 'second']) {
       projected: asked?.projected ?? null,
       detail:
         `${selected.trim()}; average drawn ${Math.round(averageMs)} ms, overlay ${Math.round(overlayMs)} ms` +
-        (parts.readMs !== null ? ` (its read ${Math.round(parts.readMs)} ms, alignment ${Math.round(parts.alignMs)} ms, then drawn in ${Math.round(start + overlayMs - parts.alignedAt)} ms)` : '') +
+        (parts.readMs !== null ? ` (its read ${Math.round(parts.readMs)} ms, alignment ${Math.round(parts.alignMs)} ms, then drawn in ${Math.round(start + overlayMs - parts.alignedAt)} ms; painted by ${Math.round(overlayPaintedMs)} ms)` : '') +
         (asked ? ` (from "Run it"; R1 projected about ${asked.projected})` : '') +
         (hashed && hashed.files > 0 ? `; hashed ${hashed.files} files, ${hashed.mib.toFixed(1)} MiB in ${Math.round(hashed.hashMs)} ms` : ''),
     };

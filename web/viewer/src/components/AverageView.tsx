@@ -177,7 +177,10 @@ export function AverageView() {
   // Timed for `npm run perf` (week 9): making the figure's SVG text, the overlay's largest part.
   const t0 = performance.now();
   const svg = figureSvg(figure, SIZE);
-  if (figure.overlay.length > 0) performance.measure('sse:overlay-svg', { start: t0, end: performance.now() });
+  if (figure.overlay.length > 0) {
+    performance.clearMeasures('sse:overlay-svg'); // made on every render: keep only the latest
+    performance.measure('sse:overlay-svg', { start: t0, end: performance.now() });
+  }
   const { id, revision } = b.points.manifest.dataset;
   const base = average.sampled
     ? `${safe(id)}-r${safe(revision)}-${average.n}-of-${average.sampled.of}-shapes-approximate`

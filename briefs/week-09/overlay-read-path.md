@@ -44,6 +44,17 @@ The memory during the overlay, from the page's samples (the three as-built runs;
 | 2 | 752 → 964 | 743 → 964 |
 | 3 | 690 → 951 | 732 → 927 |
 
+## The paint after the note (added after B's finding)
+
+The "Showing" note is detected in a `requestAnimationFrame` callback. That is before WebKit paints the frame, so the times above stop short of the screen. B found the same for the Track Viewer (B's week-9 log, day 5). `perf.mjs` now also waits two more frames after the note (`overlayPaintedMs`). Two runs, as built, load 0.09 and 0.67 before:
+
+| Pass | Note shown (s) | Painted (s) | Paint after the note (ms) |
+|---|---|---|---|
+| First | 4.41-4.42 | 5.02-5.09 | 611-672 |
+| Second (run 2; run 1's second pass ran under load: average 4.10 s, alignment 144 ms) | 3.88 | 4.46 | 586 |
+
+So a person waits about 1.4 s after the average for the overlay the first time, and about 1.06 s after that. **WebKit's paint of the 1,000 paths, about 600 ms, is the largest single part.** Then come the SVG text (about 210 ms), the parse, the read (first time only) and the alignment. The week-10 proposal's target is therefore measured to the painted frame.
+
 ## What was tried, and why neither is kept
 
 - **Whole-chunk reads every time.** The first read is about 90 ms faster: 37 reads of 4 MiB each instead of 789 small ones. But it reads 148 MiB instead of 27 MiB, one of the two runs peaked at 1,100 MiB, and the setting applies to every user of the cache (the Track Viewer and the Slicer too). Saving 90 ms on the first overlay, which is 2% of it, doesn't pay for that.
@@ -53,7 +64,7 @@ The brief's rule was to keep a change only if it is faster or smaller with the s
 
 ## Where the time does go, and a proposal for week 10
 
-After alignment, the overlay takes about 415 ms to appear. `figureSvg` takes about 210 ms of that: one `toPrecision(6)` call per coordinate gives 1 million numbers as text, about 8 MiB. Preact then sets it as `innerHTML`, and WebKit parses and paints 1,000 paths in the remaining 200 ms. The same text is rebuilt on every render of the panel, for example when a checkbox is ticked.
+After alignment, the overlay takes about 415 ms to reach the page, and about 600 ms more to be painted. `figureSvg` takes about 210 ms of that: one `toPrecision(6)` call per coordinate gives 1 million numbers as text, about 8 MiB. Preact then sets it as `innerHTML`, and WebKit parses and paints 1,000 paths in the remaining 200 ms. The same text is rebuilt on every render of the panel, for example when a checkbox is ticked.
 
 **Proposal (owner A, week 10, with B for the figure; not started):**
 - Draw the on-screen overlay on a canvas.
@@ -61,4 +72,4 @@ After alignment, the overlay takes about 415 ms to appear. `figureSvg` takes abo
 - Or keep SVG and draw fewer points per faint overlay line (at 360 px, 512 points per outline is far more than the screen shows).
 - Either way, build the text once per overlay, not on every render.
 
-The aim would be the overlay within about 100 ms of the alignment and the 200 MiB gone. It needs its own before-and-after timing, by this same method.
+The aim would be the overlay painted within about 100 ms of the alignment ending (measured to the painted frame, `overlayPaintedMs`) and the 200 MiB gone. It needs its own before-and-after timing, by this same method.
