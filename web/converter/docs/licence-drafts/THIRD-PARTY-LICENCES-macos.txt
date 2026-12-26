@@ -1,5 +1,5 @@
 Third-party software in sse-convert, the ShapeSpaceExplorer converter
-(macos executable, Python 3.12.16)
+(macos executable, Python 3.12.10)
 
 This executable contains the converter and the software below. Each section gives
 the component, its licence, and the full licence texts that apply to it.
@@ -366,7 +366,7 @@ Public License instead of this License.
 Licence: PSF-2.0, plus each piece's own licence (OpenSSL 3: Apache-2.0)
 ==============================================================================
 
---- python-3.12.16-license.rst
+--- python-3.12.10-license.rst
 
 .. highlight:: none
 

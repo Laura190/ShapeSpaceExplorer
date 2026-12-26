@@ -70,7 +70,7 @@ Branch `c22-licence-texts`, stacked on `c21-format-spec-page` (#122) so that thi
 - **Versions read from the libraries** (extracted from the archive, then their version strings): OpenSSL 3.0.2, zlib 1.2.11, liblzma 5.2.5, bzip2 1.0.8 and libstdc++ `GLIBCXX_3.4.30` (GCC 12) on Linux. These are **Ubuntu 22.04's** libraries: `executables.yml` builds on ubuntu-22.04 for glibc reasons. libaec is 1.1.4 (its source path is in the library), OpenBLAS is 0.3.34, and HDF5 is 2.0.0. On Windows and macOS, OpenSSL is 3.0.16 and h5py's zlib is 1.3.2.
 - **Found:**
   - **expat and libmpdec** are built into Python on all three systems (`pyexpat`, `_decimal`), and the first list didn't name them. CPython's `Doc/license.rst` covers them.
-  - **python.org has no Windows build of 3.12.16** (NuGet's `python` package stops at 3.12.10, the last 3.12 release with Windows binaries). setup-python's 3.12.16 is built from source, so there is no official Windows `LICENSE.txt` to copy. I keep `Doc/license.rst` at `v3.12.16` instead, for every system. It holds the PSF licence and the incorporated software's licences (OpenSSL's Apache 2.0, expat, libffi, zlib, libmpdec).
+  - *Wrong, corrected in the records PR (see "Correction" below):* **python.org has no Windows build of 3.12.16** (NuGet's `python` package stops at 3.12.10, the last 3.12 release with Windows binaries). setup-python's 3.12.16 is built from source, so there is no official Windows `LICENSE.txt` to copy. I keep `Doc/license.rst` at `v3.12.16` instead, for every system. It holds the PSF licence and the incorporated software's licences (OpenSSL's Apache 2.0, expat, libffi, zlib, libmpdec).
   - **numpy's Windows wheel brings `msvcp140`.** That's one more Microsoft file, so Microsoft's terms apply through numpy as well as Python.
   - **SciPy's licence file names libquadmath's LGPL 2.1 without its text**, so the full text is kept from GCC (`COPYING.LIB`).
   - **The deployed viewer has no licence notices:** `main-*.js` on Pages (74 KB) contains none, yet it bundles preact, @preact/signals and regl-scatterplot (MIT). This isn't part of the executables; it's in the decision note as an either-way item for P5 or A.
@@ -91,3 +91,60 @@ Branch `c22-licence-texts`, stacked on `c21-format-spec-page` (#122) so that thi
   - plan §3 ("Licence check"): decided, with what P5 still owes;
   - `licence_policy.toml`: the two PyInstaller exceptions' `decided_by` and `date` (2026-12-25), and the SciPy note reworded ("we do not redistribute SciPy" was no longer true);
   - `licence-decision.md`'s "Decided" line, and `executable-licences.md`'s status.
+
+### Reviews
+- **#123, A's R3 (error paths); B was the named reviewer.** My brief asked whether the broken bundles the tests make are ones the converter could leave. I compared each with `writer.py`, which writes into `<out>.tmp` with the `.sse-convert-incomplete` marker, writes `manifest.json` last after the §11 checks, swaps the folder in by renames and deletes through `<out>.trash-*`.
+  - **All realistic.** A file deleted after opening matches converting again into the open folder, or moving it. A missing layer is exactly what `--layers points,shapes` writes. The same-size flipped byte can't come from the converter, because a stopped run never leaves a manifest beside its files. It comes from a copy or sync that stopped (Windows preallocates the size), and a single flipped byte is the strictest form of that.
+  - **Two states the converter does leave were missing:**
+    - (1) converting again while a bundle is open through a directory handle: the old paths then hold the new files, so the viewer called a good, newer bundle "damaged";
+    - (2) a run that was killed: `<out>.tmp` with the marker and no manifest got only "has no manifest.json".
+  - **Both fixed by A before the merge** (9391b81). A mismatch reads `manifest.json` again and gives "has changed since the bundle was opened … Open the bundle folder again". A folder with the marker or `points/score.f64` but no manifest is named as "a conversion that did not finish". WebKit's folder input drops hidden files, so the marker alone missed there. I read the commit and agreed. Merged as #123.
+- **#125, A's viewer guide pages: approved, with four small points.**
+  - I merged #125 with #122 in a scratch clone: clean. I built the combined site locally: the sidebar and the page style fit, and A's search fix gives 90 index entries (15 of them from "Bundle format") against `{}` on `master`.
+  - The points:
+    - format version 0 was never written by `sse-convert`;
+    - the "damaged" row's causes, which A's #123 fix then made right;
+    - the viewer has two no-manifest wordings;
+    - the footer notes would be out of date order. I fixed that one in #122 after #125 merged (09b3d48).
+- **A's review of my #128: approved**, with four points for P5, now in `executable-licences.md`'s "For P5" list:
+  - a `--release` flag that fails while a note says "TO BE CHECKED";
+  - a few lines on how to replace libquadmath;
+  - the viewer's MIT notices, which A took for week 9;
+  - deleting the drafts once the workflow writes the file.
+
+  A also noted that `find_dist_info` takes the lowest version if two are installed. That can't happen in a clean build environment; it's for P5 to comment on or handle.
+
+### Correction: Windows and macOS carry Python 3.12.10, not 3.12.16
+- **Found while checking task 4.** `week9-handover.md` records the Windows executable's version line as "Python 3.12.10 on Windows". Run #30's logs confirm it: `Successfully set up CPython (3.12.10)` on Windows and macOS, and 3.12.16 only on Ubuntu 22.04. setup-python resolves `.python-version`'s `3.12` to the newest binary `actions/python-versions` has for each system. For Windows and macOS that is 3.12.10, the last 3.12 release with python.org binaries.
+- **So #128 was wrong in two places:**
+  - it said 3.12.16 on every system;
+  - it said Windows' Python was built from source.
+
+  I had read `--version` on the Linux executable only, then reasoned from NuGet's missing 3.12.16 instead of checking the other two.
+- **Fixed in this PR:**
+  - `packaging/licences/python-3.12.10-license.rst` is kept as well (CPython's `Doc/license.rst` at `v3.12.10`). It is **identical** to 3.12.16's. One file per version stays, so a new pin fails until its text is fetched;
+  - the Windows and macOS drafts were made again with `--python-version 3.12.10`. Only their heading line and the Python file's name change; the Linux draft is unchanged;
+  - `licences/README.md`, `licence-drafts/README.md` and `executable-licences.md`'s Python row are corrected;
+  - the test now expects one Python text per version (`3.12.10`, `3.12.16`).
+  - `gather_licences.py` needs no change: it takes the running Python's version, so on the Windows runner it already looks for `python-3.12.10-license.rst`. Before this PR it would have failed there, as intended.
+- **For A, not decided here:** the three executables run different Python patch releases. 3.12.10 (April 2025) has none of 3.12's later security fixes, and its OpenSSL is 3.0.16. Release 1 could live with that, or set `.python-version` to an exact version that every system has. Pinning `3.12.10` would bring Linux back to it; there's no newer 3.12 binary for Windows and macOS. Moving to 3.13, which has current binaries everywhere, would need the converter and executables tested again.
+
+- **A's decision (2026-12-25, A's comment on #133):** the hand-over keeps run #30. Release 1's executables move to Python 3.13, with the same patch release on all three systems and a workflow check that they match. The steps are in `executable-licences.md`'s "For P5" list, for C after the hand-over. The project owner can overrule it before the release builds.
+
+### End of week 8
+| Brief item | State | Where |
+|---|---|---|
+| The format spec on the docs site, from the same file, with a Python example run on Experiment 1; CI fails on drift | **Done** | #122 (merged) |
+| The licence texts drafted from a current build; the decision note given to A; the project owner's answer recorded | **Done.** The project owner said **yes to the executables** (2026-12-25) | #128 (merged) |
+| Experiment 3 converted with the executable; the guide and C4 updated | **Done:** about 5 min, 541-572 MB, byte-identical to the development converter's bundle | #122 (merged) |
+| Reviews of A's R3 and viewer pages | **Done.** Both of my R3 points were fixed before the merge | #123, #125 |
+| The log, and one records PR at the end of the week | **This PR** | |
+| Task 4, the hand-over | **Nothing to do:** the date hasn't moved. `week9-handover.md`'s checklist already has the day-4 rebuild if the artifact expires (2027-01-08) | |
+
+- **Tests that ran with the real data:** #122, converter 370 passed, 4 skipped; #128, 380 passed, 4 skipped, with `SSE_EXAMPLE_DATA` set. CI was green on both, macOS included.
+- **Found on the way, and passed on:**
+  - the docs site's empty search (fixed by A in #125);
+  - expat and libmpdec missing from the executables' list (added in #128);
+  - **the executables carry two Python versions:** 3.12.16 on Linux and 3.12.10 on Windows and macOS (see "Correction");
+  - the viewer's missing MIT notices (A, week 9).
+- **Disk:** the executables, the Experiment 3 bundles, the unpacked wheels and the build folders were all deleted the same day. 3.0 GB free afterwards.
