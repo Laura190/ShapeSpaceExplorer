@@ -28,6 +28,11 @@ on:
       - web/tools/check_licences.py
       - web/tools/licence_policy.toml
       - .github/workflows/executables.yml
+      # The guide steps run the commands these pages give (P3, week 9). A change to either page
+      # alone therefore builds all three executables (about 5-10 runner minutes each, macOS's
+      # included): the price of a guide change that can't break a command unnoticed.
+      - docs/converter_install.markdown
+      - docs/converter_convert.markdown
   workflow_dispatch:
 
 permissions:
@@ -95,3 +100,33 @@ jobs:
           path: ${{ runner.temp }}/dist/
           if-no-files-found: error
           retention-days: 14
+      # P3, week 9: the converter guide's commands, read from its Markdown and run as written, in
+      # the shell the guide names (packaging/guide_check.py). First the "Download one file" route,
+      # on what was just uploaded (dist holds the artifact's files), zipped again under the
+      # guide's name; then the "Install with pipx" route, pinned to this commit. The example
+      # folders become real ones with a space in their path. What only a person can see
+      # (Windows' and macOS's warnings, dragging a folder into the terminal) is left to P1
+      # (web/converter/docs/week9-handover.md). In this job rather than one of its own, so that
+      # it needs no more runners, and Windows and Linux don't wait for a macOS runner.
+      # Added by Claude (Opus 5.5, claude-opus-5-5), working as C, 2026-12-26 (week 9).
+      - name: "The guide, as written: download one file"
+        run: >-
+          python packaging/guide_check.py exe "$RUNNER_TEMP/dist"
+          --artifact-name "sse-convert-$RUNNER_OS-$RUNNER_ARCH"
+          --commit "$(git rev-parse HEAD)" --summary "$GITHUB_STEP_SUMMARY"
+      # pipx (1.21) won't use a Python whose folders another group can change, other than macOS's
+      # "admin" group, which a python.org install on a user's Mac has. The runner's
+      # /Library/Frameworks/Python.framework is writable by group 0 (wheel), so `pipx upgrade`
+      # stopped there with "cannot trust the Python interpreter" (run 51925547554). A runner
+      # condition, not a user's: take the group's write permission away first.
+      - name: Make the runner's python.org Python look like a user's (macOS)
+        if: (success() || failure()) && runner.os == 'macOS'
+        run: |
+          if [ -d /Library/Frameworks/Python.framework ]; then
+            sudo chmod -R g-w /Library/Frameworks/Python.framework
+          fi
+      - name: "The guide, as written: install with pipx"
+        if: success() || failure()
+        run: >-
+          python packaging/guide_check.py pipx
+          --commit "$(git rev-parse HEAD)" --summary "$GITHUB_STEP_SUMMARY"
