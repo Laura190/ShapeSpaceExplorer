@@ -14,7 +14,7 @@
 // workflow, which has no Python step), and only the bundler knows which modules went into the app.
 //
 // Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-26 (week 9, P5 preparation).
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import type { Plugin } from 'vite';
 
@@ -29,6 +29,8 @@ export interface ProductionPackage {
   version: string;
   /** The licence the package declares (an SPDX expression), or `UNKNOWN`. */
   licence: string;
+  /** Marked `optional` in the lockfile (such as a platform binding): npm may skip it on some systems. */
+  optional: boolean;
 }
 
 /** The parts of `package-lock.json` read here. */
@@ -43,6 +45,7 @@ interface LockEntry {
   license?: string;
   dev?: boolean;
   link?: boolean;
+  optional?: boolean;
 }
 
 /**
@@ -58,7 +61,7 @@ export function productionPackages(lock: Lockfile): ProductionPackage[] {
   for (const [path, entry] of Object.entries(lock.packages ?? {})) {
     if (path === '' || entry.dev === true || entry.link === true) continue;
     const name = entry.name ?? path.slice(path.lastIndexOf('node_modules/') + 'node_modules/'.length);
-    out.push({ path, name, version: entry.version ?? '?', licence: entry.license?.trim() || 'UNKNOWN' });
+    out.push({ path, name, version: entry.version ?? '?', licence: entry.license?.trim() || 'UNKNOWN', optional: entry.optional === true });
   }
   return out.sort((a, b) => (a.name === b.name ? a.version.localeCompare(b.version) : a.name < b.name ? -1 : 1));
 }
@@ -129,11 +132,16 @@ export function packagePathOf(id: string): string | null {
  * a bundled module comes from a package that isn't installed for production, or a production package
  * has no licence file.
  *
+ * Vite builds workers in their own pass, with `worker.plugins`, and their output reaches the main
+ * bundle as assets this plugin can't look into. So `vite.config.ts` also runs it there with
+ * `checkOnly`, which does the bundled-package check and writes nothing (B's review of #141).
+ *
  * @param root - the viewer's folder (holding `package-lock.json` and `node_modules`).
+ * @param options - `checkOnly`: check the bundle's packages, but don't write the notices (for workers).
  */
-export function thirdPartyNotices(root: string): Plugin {
+export function thirdPartyNotices(root: string, options: { checkOnly?: boolean } = {}): Plugin {
   return {
-    name: 'sse-third-party-notices',
+    name: options.checkOnly ? 'sse-third-party-notices-check' : 'sse-third-party-notices',
     apply: 'build',
     generateBundle(_options, bundle) {
       const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8')) as Lockfile;
@@ -149,8 +157,14 @@ export function thirdPartyNotices(root: string): Plugin {
       }
       const strays = [...bundled].filter((p) => !known.has(p)).sort();
       if (strays.length > 0) this.error(`the app bundles code from packages not installed for production (development dependencies?): ${strays.join(', ')}`);
+      if (options.checkOnly) return;
+      // An optional package npm skipped on this system isn't installed, so it can't be bundled
+      // either: it is left out. Any other missing package means node_modules is incomplete.
+      const absent = packages.filter((p) => !existsSync(join(root, p.path)));
+      const notInstalled = absent.filter((p) => !p.optional).map((p) => `${p.name} ${p.version}`);
+      if (notInstalled.length > 0) this.error(`not installed here: ${notInstalled.join(', ')}. Run npm ci first`);
       const missing: string[] = [];
-      const withText = packages.map((p) => {
+      const withText = packages.filter((p) => !absent.includes(p)).map((p) => {
         const text = licenceText(join(root, p.path));
         if (text === null) missing.push(`${p.name} ${p.version}`);
         return { ...p, text: text ?? '' };

@@ -1,7 +1,7 @@
 // Tests for the third-party notices (scripts/third-party-notices.ts). The e2e test in
 // e2e/status-strip.spec.ts checks the file a real build writes.
 // Author: Claude (Opus 5.5, claude-opus-5-5), working as A, 2026-12-26 (week 9, P5 preparation).
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -65,8 +65,8 @@ describe('licenceText and noticesText', () => {
 
   it('names each package, its version and licence, with its text', () => {
     const text = noticesText([
-      { path: 'node_modules/a', name: 'a', version: '1.0.0', licence: 'MIT', text: 'MIT text of a' },
-      { path: 'node_modules/b', name: 'b', version: '2.0.0', licence: 'ISC', text: 'ISC text of b' },
+      { path: 'node_modules/a', name: 'a', version: '1.0.0', licence: 'MIT', optional: false, text: 'MIT text of a' },
+      { path: 'node_modules/b', name: 'b', version: '2.0.0', licence: 'ISC', optional: false, text: 'ISC text of b' },
     ]);
     expect(text).toContain('Packages: a 1.0.0, b 2.0.0.');
     expect(text).toContain('a 1.0.0 (MIT)\n');
@@ -77,8 +77,8 @@ describe('licenceText and noticesText', () => {
 
 describe('the build step', () => {
   /** Runs the plugin's generateBundle on a fake bundle; returns what it emitted, or throws its error. */
-  function run(moduleIds: string[]): string {
-    const plugin = thirdPartyNotices(root);
+  function run(moduleIds: string[], at = root, checkOnly = false): string {
+    const plugin = thirdPartyNotices(at, { checkOnly });
     let emitted = '';
     const context = {
       error: (message: string) => {
@@ -101,5 +101,36 @@ describe('the build step', () => {
 
   it('fails when the app bundles a development dependency', () => {
     expect(() => run([join(root, 'node_modules/ajv/dist/ajv.js')])).toThrow(/not installed for production.*node_modules\/ajv/);
+  });
+
+  it('checks a worker bundle the same way, and writes nothing for it', () => {
+    expect(() => run([join(root, 'node_modules/ajv/dist/ajv.js')], root, true)).toThrow(/not installed for production/);
+    expect(run([join(root, 'node_modules/preact/dist/preact.module.js')], root, true)).toBe('');
+  });
+
+  describe('packages missing from node_modules', () => {
+    /** A viewer folder with package `a` installed and `b` in the lockfile only. */
+    function fakeRoot(bOptional: boolean): string {
+      const dir = mkdtempSync(join(tmpdir(), 'notices-root-'));
+      mkdirSync(join(dir, 'node_modules', 'a'), { recursive: true });
+      writeFileSync(join(dir, 'node_modules', 'a', 'LICENSE'), 'MIT text of a');
+      const packages = {
+        '': { name: 'sse-viewer' },
+        'node_modules/a': { version: '1.0.0', license: 'MIT' },
+        'node_modules/b': { version: '2.0.0', license: 'MIT', ...(bOptional ? { optional: true } : {}) },
+      };
+      writeFileSync(join(dir, 'package-lock.json'), JSON.stringify({ lockfileVersion: 3, packages }));
+      return dir;
+    }
+
+    it('leaves out an optional package npm skipped on this system', () => {
+      const text = run([], fakeRoot(true));
+      expect(text).toContain('a 1.0.0 (MIT)');
+      expect(text).not.toContain('b 2.0.0');
+    });
+
+    it('fails clearly for any other package that is not installed', () => {
+      expect(() => run([], fakeRoot(false))).toThrow(/not installed here: b 2\.0\.0/);
+    });
   });
 });

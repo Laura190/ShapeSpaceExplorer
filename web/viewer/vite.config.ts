@@ -14,6 +14,9 @@ const { version } = JSON.parse(readFileSync(new URL('package.json', import.meta.
 
 /** The commit being built, for bug reports: Actions' GITHUB_SHA, else git's; 'unknown' without either. */
 function commit(): string {
+  // GITHUB_SHA is the pushed commit in the Pages workflow (pushes to master). In a pull request's CI
+  // it is GitHub's merge commit, which is on no branch, so a PR build's strip names that (B's review
+  // of #141).
   if (process.env.GITHUB_SHA) return process.env.GITHUB_SHA.slice(0, 12);
   try {
     return execFileSync('git', ['rev-parse', '--short=12', 'HEAD'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
@@ -35,6 +38,8 @@ export default defineConfig({
   },
   // dist/THIRD-PARTY-NOTICES.txt, from the production dependencies' own licence files.
   plugins: [thirdPartyNotices(root)],
+  // The workers are bundled in their own pass: the same check, with nothing written.
+  worker: { plugins: () => [thirdPartyNotices(root, { checkOnly: true })] },
   build: {
     rolldownOptions: {
       // The viewer, plus B's check pages (L1, E3), so they ship with every build and deploy (H1).
