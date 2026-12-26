@@ -298,8 +298,10 @@ class Guide:
             cells = [c.strip() for c in line.strip().strip("|").split("|")]
             if len(cells) == 4 and cells[0].startswith(word):
                 size = re.match(r"(\d+(?:\.\d+)?) MB", cells[3])
-                if size:
-                    return cells[1].strip("`"), float(size.group(1))
+                # The name alone, also when it is a link (a release page, P5): [`name`](url).
+                name = re.search(r"sse-convert-[\w-]+\.zip", cells[1])
+                if size and name:
+                    return name.group(0), float(size.group(1))
         raise LookupError(f"no row for {word} in the download table")
 
 

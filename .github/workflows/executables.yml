@@ -28,7 +28,9 @@ on:
       - web/tools/check_licences.py
       - web/tools/licence_policy.toml
       - .github/workflows/executables.yml
-      # The guide job runs the commands these pages give (P3, week 9).
+      # The guide steps run the commands these pages give (P3, week 9). A change to either page
+      # alone therefore builds all three executables (about 5-10 runner minutes each, macOS's
+      # included): the price of a guide change that can't break a command unnoticed.
       - docs/converter_install.markdown
       - docs/converter_convert.markdown
   workflow_dispatch:

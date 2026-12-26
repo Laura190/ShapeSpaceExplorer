@@ -89,7 +89,8 @@ converter needs a command, so always start it from PowerShell.
 2. Open **Terminal** (Applications → Utilities → Terminal).
 3. Go to the folder that holds `sse-convert`. Type `cd` and a space, drag the folder from Finder
    into the Terminal window, and press Return.
-4. macOS blocks programs from unknown developers until you allow them. The quickest way is this command, which removes the "downloaded" mark
+4. macOS blocks programs from unknown developers until you allow them (*expected; to be
+   confirmed on a Mac*). The quickest way is this command, which removes the "downloaded" mark
    from this one file:
 
    ```bash

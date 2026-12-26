@@ -10,7 +10,7 @@ has_children: true
 
 > **Draft.** Written for a first conversion by a user on Windows. **Tested so far:** every
 > command on these pages, typed as written, on Windows, macOS and Linux (GitHub's test machines,
-> both the download and pipx, since 26 December 2026). **Not yet tested:** what only a person
+> both the download and pipx). **Not yet tested:** what only a person
 > sees, such as the warnings Windows and macOS show, dragging a folder into a terminal, OneDrive
 > and Windows' controlled folder access. Steps marked *to be confirmed* wait for that run.
 

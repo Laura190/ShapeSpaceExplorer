@@ -74,3 +74,19 @@ def test_sections_find_indented_blocks(tmp_path: Path) -> None:
     page.write_text("## A\n\n## A\n", encoding="utf-8")
     with pytest.raises(LookupError, match="two headings"):
         gc.sections(page)
+
+
+def test_a_zip_name_in_a_release_link_is_still_found(monkeypatch) -> None:
+    """The table's zip name may become a link to a release page (A's review of #138)."""
+    guide = gc.Guide("Windows")
+    monkeypatch.setattr(
+        guide,
+        "download_table",
+        [
+            "| System | Zip file | Inside it | Size |",
+            "|---|---|---|---|",
+            "| Windows | [`sse-convert-Windows-X64.zip`](https://example.org/r/x.zip) "
+            "| `sse-convert.exe` | 54 MB |",
+        ],
+    )
+    assert guide.artifact_zip() == ("sse-convert-Windows-X64.zip", 54.0)
