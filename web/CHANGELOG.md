@@ -65,8 +65,8 @@ the client signs off (`web/RELEASING.md`).*
   your files, gaps and merged cells (such as `6+7`) included.
 
 **Everywhere**
-- Works with the keyboard, except for making a selection: shapes are selected only by drawing on
-  the plot with a mouse or trackpad. The Space Slicer and the Track Viewer need no selection. A
+- Works with the keyboard, except for the plot itself: selecting shapes (by drawing on the plot),
+  panning and zooming need a mouse or trackpad. The Space Slicer and the Track Viewer need no selection. A
   colour-blind-safe palette (Okabe-Ito) for groups. No accessibility violations found by axe-core in
   the engines of Chrome, Firefox and Safari.
 - A status line saying what the viewer is doing, its frame rate, and what it found out about your
