@@ -26,10 +26,10 @@ The shape space: one point per shape, on the first two shape-space dimensions.
   **Shift** and drag on the plot: round the shapes for a lasso, or from one corner to the opposite
   one for a rectangle. The line above the plot says how many are selected; **Clear** empties the
   selection. The page's address keeps which of the two you chose.
-- **With the keyboard:** everything except making a selection works with the keyboard (Tab, the
-  arrow keys, Enter, Escape). Selecting shapes needs a mouse or trackpad in this release: there is no
-  keyboard way to select points on the plot. The Space Slicer and the Track Viewer need no selection,
-  so they work fully from the keyboard.
+- **With the keyboard:** the controls work with the keyboard (Tab, the arrow keys, Enter,
+  Escape), but the plot itself needs a mouse or trackpad in this release: selecting shapes, panning
+  and zooming have no keyboard way. The Space Slicer and the Track Viewer need no selection, so they
+  work fully from the keyboard.
 - **The average shape** appears beside the plot: the average of every selected shape, and its
   reference shape (the medoid, as in MATLAB). Shape numbers start at 1, as in MATLAB. The average is
   always exact. For more than 40,000 shapes the reference is taken from a fixed sample, and labelled

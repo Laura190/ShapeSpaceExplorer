@@ -25,7 +25,7 @@ after R4*.
 Safari has been tested only through its engine (WebKit) so far, not on a real Mac. *To be confirmed
 after R4.*
 
-This release is for desktop browsers. Selecting needs a mouse or trackpad (Shift-drag), so phones
+This release is for desktop browsers. Selecting, panning and zooming the plot need a mouse or trackpad, so phones
 and tablets aren't covered.
 
 ## What your computer needs
@@ -57,7 +57,8 @@ and tablets aren't covered.
   viewer says how long it expects and how much memory it needs, and offers **Run it**, **Use a
   sample** (about 1 s's worth, chosen with a fixed seed and labelled approximate), or **Cancel**.
   *Times on other computers are to be confirmed after R4.*
-- **Selecting needs a mouse or trackpad.** Everything else works with the keyboard.
+- **The plot needs a mouse or trackpad** to select, pan and zoom. Everything else works with the
+  keyboard.
 
 ---
 
