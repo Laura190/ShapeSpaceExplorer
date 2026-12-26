@@ -24,6 +24,7 @@ Release 1 offers the converter as a one-file executable for Windows, macOS and L
    - The third-party libraries' sources are public. Their licence texts in the file say where.
 4. **Three points P5 must settle before the first release:**
    - **Microsoft's runtime DLLs** in the Windows executable (the Visual C++ runtime, and `msvcp140` from numpy's wheel) come under Microsoft's redistribution terms, not an open-source licence. Someone must read the terms that apply to these files and do what they ask. Numpy's and Python's own Windows builds ship them too.
+     *Read 2026-12-26 by C (week 9): `microsoft-runtime-terms.md`. No conflict found; one question for the project owner there. Until it is answered, `--release` keeps refusing on Windows.*
    - **libquadmath is LGPL 2.1** (in SciPy's Linux wheel). Besides its text, the LGPL asks that users can replace the library. A one-file executable unpacks its libraries into a temporary folder at start, so this is possible but awkward. SciPy's own wheels ship it the same way.
    - `licence_policy.toml`'s SciPy note ("we do not redistribute SciPy") becomes untrue and must be reworded.
 5. **The work:** about half a day in P5. That covers adding `gather_licences.py` to the workflow, zipping the file with each executable, the Microsoft check, and the policy wording.
