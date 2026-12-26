@@ -143,7 +143,9 @@ for other work. This way needs:
 
 - **Python 3.12, 3.13 or 3.14.** Not 3.15 yet: a library the converter uses has no version for
   it, and pip stops with "requires a different Python". To check which Python you have, run
-  `py --version` on Windows, or `python3 --version` on macOS and Linux.
+  `py --version` on Windows, or `python3 --version` on macOS and Linux. Ubuntu 22.04 and
+  Debian 12 come with an older Python (3.10 and 3.11): there, use the
+  [download](#download-one-file) instead, which needs no Python.
 - **Git**, because pipx fetches the converter from GitHub. Check with `git --version`. On
   Windows, get it from [git-scm.com](https://git-scm.com/download/win); on macOS, the first
   `git` command offers to install it.

@@ -255,6 +255,11 @@ class Guide:
         else:
             word = "macOS" if self.system == "Darwin" else "Linux"
             self.get_pipx = inline_code(get_pipx.paragraph(f"On **{word}**"))
+        word = "py --version" if windows else "python3 --version"
+        self.python_check = one(
+            [c for c in inline_code(install["Install with pipx"].prose()) if c == word],
+            f"`{word}`",
+        )
         self.pipx_fallback = [
             c for c in inline_code(get_pipx.prose()) if c.startswith("py -m pipx")
         ]
@@ -743,6 +748,25 @@ def route_pipx(args: argparse.Namespace) -> int:
 
         # "Close the terminal and open a new one."
         term = Terminal(root, new_terminal_env())
+
+        # "To check which Python you have, run …": below 3.12 the guide sends the user to the
+        # download, so the install must fail, and nothing after it applies (Ubuntu 22.04, whose
+        # Python is 3.10, in run 51926062116).
+        check_python = guide.python_check
+        found = re.search(r"Python (\d+)\.(\d+)", term.run(check_python).output)
+        checks.expect(found is not None, f"`{check_python}` names a Python version")
+        if found and (int(found[1]), int(found[2])) < (3, 12):
+            done = term.run(
+                guide.pipx_install[0].replace(GIT_URL, GIT_URL.replace("#", f"@{args.commit}#"))
+            )
+            checks.expect(
+                done.code != 0,
+                f"with Python {found[1]}.{found[2]}, `pipx install` stops, and the guide says to "
+                "use the download here",
+                done.output,
+            )
+            checks.note(f"this system's Python is {found[1]}.{found[2]}: the pipx route ends here")
+            return finish(checks, term, args)
         pipx = "pipx"
         if term.run("pipx --version").code != 0:
             fallback = [c for c in guide.pipx_fallback if c == "py -m pipx"]
@@ -841,6 +865,7 @@ def route_list(args: argparse.Namespace) -> int:
             "no_xattr_message",
             "version_example",
             "get_pipx",
+            "python_check",
             "pipx_fallback",
             "pipx_install",
             "pipx_upgrade",
