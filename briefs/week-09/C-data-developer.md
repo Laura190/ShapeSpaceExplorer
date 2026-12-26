@@ -75,7 +75,7 @@ MATLAB's reference results (`golden_exp1.json`) cover Experiment 1 only, so the 
 - Name B as reviewer for the `validate` side, and A for the whole.
 
 ## 3. The executables on Python 3.13 (P5, half a day; the rest moves to week 10)
-A decided on 2026-12-25 that Release 1's executables move to Python 3.13, the same patch on all three systems (the "For P5" list in `executable-licences.md`). A planned it for "after the hand-over". The client hasn't set a date, so do it now. The hand-over checklist already says to rebuild from `master` if the converter changes (`week9-handover.md`, day 4), so the client will get the 3.13 build. The project owner can still overrule 3.13 before the release builds.
+A decided on 2026-12-25 that Release 1's executables move to Python 3.13, the same patch on all three systems (the "For P5" list in `executable-licences.md`). A planned it for "after the hand-over". The client hasn't set a date, so do it now. The hand-over checklist already says to rebuild from `master` if the converter changes (`week9-handover.md`, day 4), so the client will get the 3.13 build. The project owner confirmed 3.13 on 2026-12-26.
 - **Careful: `.python-version` is read by CI's test jobs too,** not only `executables.yml`. Changing it to 3.13 would quietly stop CI testing Python 3.12, the oldest version `requires-python` accepts. Keep 3.12 tested: for example, give `executables.yml` its own version, or name 3.12 in CI's matrix. Don't rename any required check.
 - Rebuild the three executables; run the smoke test and the contract test on them.
 - Add a workflow check that fails if the three `--version` lines report different Python patch releases.

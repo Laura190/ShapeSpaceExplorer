@@ -58,17 +58,17 @@ Disk: **2.8 GB free.** Don't install browsers here: everything new this week run
    - The owner of a red result is whoever merged last, as for `ci.yml`.
 6. **Read every result.** A failure in a real browser is a bug until shown otherwise: fix it, or write it down with its output. Put a table in your log: each browser, its version, its runner, what ran, what passed.
 
-The R4 row in the plan gets a dated note: what CI now covers, and what's left for real hardware (the client's integrated-graphics laptop, a 4 GB machine, Safari on a real Mac with a screen and GPU).
+The R4 row in the plan gets a dated note: what CI now covers, and what's left for real hardware (the client's integrated-graphics laptop, an 8 GB machine, Safari on a real Mac with a screen and GPU).
 
 ## Day 4: the minimum spec draft and a device sheet
 - **A first draft of the minimum spec,** in `docs/viewer_browsers.markdown`, marked "*draft until R4's devices*". Base every line on a measurement and name it:
   - the browsers and versions that passed in CI;
-  - memory: the page process peaks at about 1 GB on Experiment 3 (`exp3-performance.md`), R1's budget is 50 MB at 4 GB or less, and what that means for a 4 GB machine;
+  - memory: **8 GB is the smallest machine we can test** (project owner, 2026-12-26), so the spec states 8 GB as tested. Below that, say "may work, not tested", with the evidence: the page process peaks at about 1 GB on Experiment 3 (`exp3-performance.md`), and R1's budget drops to 50 MB at 4 GB or less;
   - graphics: what A's capability check warns about (no WebGL2, missing extensions, software rendering);
   - processor and cores, from the timings, labelled with the machine.
 
   A reviews the page, since it's A's.
-- **`briefs/week-09/r4-device-sheet.md`:** what to do on the client's integrated-graphics laptop and on a 4 GB machine, so that R4's hardware part takes one sitting when it can happen.
+- **`briefs/week-09/r4-device-sheet.md`:** what to do on the client's integrated-graphics laptop and on an 8 GB machine (the smallest available), so that R4's hardware part takes one sitting when it can happen.
   - It's written for a non-developer: open the Pages viewer, open Experiment 1 (and Experiment 3 if they have it), do a short list of actions, and write down what the status strip and R1's dialog say (frame rate, "slow rendering", projected time and memory) and how long things take.
   - About 20 minutes.
   - A adds it to `client-return.md` as an optional task.
@@ -76,6 +76,9 @@ The R4 row in the plan gets a dated note: what CI now covers, and what's left fo
 ## Day 5: the Track Viewer's first showing, measured again
 - Your week-7 figure was 1.25-1.52 s; A's script measures 382-575 ms. Measure on `master` with A's method (the page's clock, from the tab's click to `current-contour`), on a quiet machine, three runs. Write down which figure stands and why they differed.
 - Only if it's still over a second: move the track index read to the background.
+
+## Also: R1's small-device path, without a small device
+No 4 GB machine can be tested (project owner, 2026-12-26). R1 still picks a 50 MB outline budget when `navigator.deviceMemory` reports 4 GB or less. Add an e2e test that fakes `deviceMemory` (an init script, Chromium-based browsers only, since only they report it) and checks the budget and R1's dialog figures. That is how that path is tested from now on.
 
 ## Reviews
 - **A's viewer licence notices** (they touch the build).
@@ -90,4 +93,5 @@ The R4 row in the plan gets a dated note: what CI now covers, and what's left fo
 - [ ] `real-browsers.yml`, its results read, and a table in your log.
 - [ ] The minimum spec draft in `docs/viewer_browsers.markdown`, and `r4-device-sheet.md`.
 - [ ] The Track Viewer's first showing measured again.
+- [ ] An e2e test of R1's 4 GB path with a faked `deviceMemory`.
 - [ ] The plan's R4 row updated; your log, and one records PR.

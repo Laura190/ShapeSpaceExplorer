@@ -32,10 +32,10 @@ The client's tasks are unchanged and still waiting: U2's three selections, U4's 
 | 3 | Space Slicer matches MATLAB on Experiment 1 | **Yes** |
 | 4 | Track Viewer; Experiment 3 labels 1-114 | **Yes** (#126); the behaviour check is the client's |
 | 5 | Colour by any scalar feature | **Yes** |
-| 6 | Outline memory within budget; warnings name their unit | **Yes** on this machine; the 4 GB machine is R4's |
+| 6 | Outline memory within budget; warnings name their unit | **Yes** on this machine; an 8 GB machine (the smallest available) is R4's |
 | 7 | No request carries bundle data off the machine | **Yes**: `npm run perf` fails on any request |
 | 8 | Golden validation passes | **Yes** for Experiment 1; MATLAB's side of U2 is the client's. **Experiment 3 has no reference** (C, week 9) |
-| 9 | Chrome, Edge, Firefox, Safari, the minimum spec | Playwright's three engines only. **Real browsers in CI** (B, week 9); the client's laptop and the 4 GB machine stay with R4 |
+| 9 | Chrome, Edge, Firefox, Safari, the minimum spec | Playwright's three engines only. **Real browsers in CI** (B, week 9); the client's laptop and an 8 GB machine stay with R4 |
 | 10 | A non-developer converts with the packaged converter | No: the client (P1) |
 
 ## Checked today, on `master` `ef6709d`
@@ -55,7 +55,7 @@ The client's tasks are unchanged and still waiting: U2's three selections, U4's 
    All three were caught by the team, which is good. The common cause is reasoning from one source when the others could be checked: the type file instead of the library's code, the Linux executable instead of all three logs, one run on a busy machine. **From week 9:** a claim about "all systems" or "all browsers" names each one checked; a claim that something is missing names where it was looked for.
 2. **Timings on this machine depend on who else is testing.** The same steps were 1.5-2.5× faster when the machine was quiet. `npm run perf` now records the load average and warns. **From week 9:** a timing that goes into a doc, the plan or the guide is taken with a load average under 1 and says so. A run under load is labelled as such, or done again.
 3. **CI's Firefox has no WebGL2.** So the Explorer's plot, the lasso, the rectangle and R1's dialog are tested only in Chromium and WebKit, and Firefox's axe run saw the Explorer without its plot. B's week-9 work on real browsers addresses this.
-4. **A decision reached A second-hand.** The PyInstaller "yes" is recorded in #128 as the project owner's, but A didn't hear it from them. It's in plan §3 and `licence_policy.toml`. **The project owner should confirm it** (in my message with these briefs). The same goes for A's decision to build Release 1's executables with Python 3.13, which the project owner can overrule.
+4. **A decision reached A second-hand.** The PyInstaller "yes" is recorded in #128 as the project owner's, but A didn't hear it from them. It's in plan §3 and `licence_policy.toml`. **The project owner should confirm it** (in my message with these briefs). The same goes for A's decision to build Release 1's executables with Python 3.13, which the project owner can overrule. *Both confirmed by the project owner, 2026-12-26.*
 5. **Dependabot: 8 open alerts on `master`** (B noticed them):
    - 7 in `activesupport` through `docs/Gemfile.lock`, 1 high. It's the docs site's Jekyll build, nothing that ships, but the lock file is in the repository;
    - 1 medium in `pillow` through `web/converter/requirements-dev.txt`, a development requirement, left out of the executables since #101.
@@ -74,5 +74,7 @@ The client is still away. With the project owner (2026-12-26), week 9 takes five
 5. **Experiment 3 fidelity** (C): the viewer's averages on Experiment 3 against the numpy port of `shapemean`, read straight from the `.mat` files.
 
 Not this week: the upstream dry run (P6). The project owner left it out.
+
+*Added 2026-12-26 (project owner):* **no 4 GB machine can be tested; the smallest is 8 GB.** R1's done-when and R4 now name 8 GB. The minimum spec states 8 GB as tested and anything smaller as untested. R1's 4 GB code path is tested by faking `deviceMemory` (B).
 
 The briefs are `A-tech-lead.md`, `B-frontend-developer.md` and `C-data-developer.md` in this folder. There is no client brief.
