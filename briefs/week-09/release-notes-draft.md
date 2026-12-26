@@ -59,6 +59,10 @@ Current desktop **Chrome**, **Edge**, **Firefox** and **Safari**. For large data
 Edge: they open the folder with a folder picker and remember it. The viewer needs WebGL, which every
 current desktop browser has. Phones and tablets aren't covered.
 
+*To settle before release (RELEASING.md step 0):* whether selecting works in Safari. If R4's real
+Mac doesn't confirm it, add: "In Safari, selecting shapes on the plot doesn't work yet: use Chrome,
+Edge or Firefox to select." 
+
 ## Known limits
 
 - Bundles open from your own disk only; opening one from a web address comes later.

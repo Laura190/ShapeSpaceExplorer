@@ -34,6 +34,13 @@ repository's root.
 - [ ] **Microsoft's runtime terms are checked** (the Windows executable carries its DLLs). Until
       then `--release` fails on Windows, and so does step 3's Windows job: the Windows file can't
       be released.
+- [ ] **Selecting in Safari is settled** (A's decision on #146). In the *Real browsers* workflow,
+      Safari's automated lasso selects nothing, and it is listed in `KNOWN_FAILURES` in
+      `e2e/webdriver/smoke.mjs`. Before the release, one of these must be true:
+      - a person's Shift-drag selects on a real Mac (R4's device sheet, step 3), and the guide's
+        Safari note in `docs/viewer_browsers.markdown` is removed;
+      - or the release notes and the guide say that selecting doesn't work in Safari in this
+        release, and to use Chrome, Edge or Firefox.
 - [ ] **The executables build with the release's Python** (3.13.17 on all three systems,
       pinned as `EXECUTABLE_PYTHON` in `executables.yml`, #139; A's decision, confirmed by the
       project owner 2026-12-26). Each job's smoke test fails if `--version` names another patch.
