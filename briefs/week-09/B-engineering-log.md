@@ -36,3 +36,48 @@ What this means:
 - **Chrome and Edge:** both are on the Linux and Windows images. Windows has the newer ones (159 against 158), so the job runs on both. WebGL2 comes from SwiftShader, a software renderer, so their frame rates mean nothing about real hardware.
 - **Firefox with WebGL2: Linux, under Xvfb.** Firefox needs a display to start its GL. Under `xvfb-run` it gets Mesa's llvmpipe, headless or not. Windows' Firefox has no WebGL2 at all; I assume its blocklist refuses the runner's basic display driver, but didn't check. So the specs that skip without WebGL2 can run in Playwright's Firefox on `ubuntu-24.04` under `xvfb-run`.
 - **The installed Firefox** can't be driven by Playwright, which only drives its own patched build. geckodriver refuses a folder for `webkitdirectory`, as Safari may. So the WebDriver way into the app, if it works, also covers the installed Firefox.
+
+### Design note: the WebDriver smoke set, and how it opens a folder (for A's agreement)
+**Problem.** WebDriver sets files with Element Send Keys. geckodriver 0.37.1 refuses a folder ("File not found", Linux and Windows, probe above). Whether safaridriver does is in the macOS probe, still waiting for a runner. Playwright can't drive real Safari or the installed Firefox.
+
+**Proposal: no test hook in the app.** The test does from outside what the browser does when a person picks a folder:
+1. The test serves two things from one local server of its own (`node:http`, in the test file): the production `dist/`, as `vite preview` does, and the fixture `web/fixtures/exp1-subset/` under a test-only path. Nothing is added to `dist/`.
+2. Through WebDriver's Execute Async Script, a script **in the test** (not in the app) runs these steps in the page:
+   - fetch the fixture's file list and files from that server;
+   - make a `File` for each, and give it an own `webkitRelativePath` property (`exp1-subset/manifest.json`, …), as `<input webkitdirectory>` gives;
+   - define an own `files` property on the app's folder input that returns those files;
+   - dispatch `change`.
+3. The app's own handler runs: `e.currentTarget.files`, then `folderFromFileList`, then `open`, the same code as a person's pick.
+
+Why this way:
+- **The production build is untouched,** so §8 line 7 (no bundle data over the network) can't be broken by it, and nothing has to be kept out of `dist/`. I'd still add a guard: a CI check that `dist/` contains none of the test's names, for example the fixture's path and the script's marker, in case someone later moves the helper into `src/`.
+- It needs no second build mode to maintain.
+- The same helper works for real Safari and for the installed Firefox.
+
+What it doesn't test:
+- the browser's own folder picker, and the `File` objects it makes (disk-backed, not in memory). Playwright's `setInputFiles` covers that path in all three engines in `ci.yml`, and real people cover it in R4's device sheet;
+- R3's "file vanished while open", which needs disk-backed files. It stays a Playwright test.
+
+**The client.** About 150 lines of our own `fetch`-based W3C WebDriver client: sessions, navigation, Find Element, Click, Execute Script, and Perform Actions for the lasso. It needs no dependency, so there's no licence question. Against it: we maintain it. The alternative is `selenium-webdriver`. It is Apache-2.0 as far as I know, but I haven't read its package file; Apache-2.0 is on `allowed` in `licence_policy.toml`, line 24. Against it: its many dependencies would all go through the licence report. Brief step 4 says "check the licence of the one you choose"; with our own client there's nothing to check.
+
+**axe-core** is already a development dependency (through `@axe-core/playwright`). Its `package.json` declares MPL-2.0, which is on `allowed` (line 27). The test reads `node_modules/axe-core/axe.min.js`, injects it with Execute Script, and runs `axe.run()`. It fails on any violation, as R5 does.
+
+**The set:**
+- open the fixture;
+- the three tabs;
+- a lasso with its average (a WebDriver pointer action with Shift held);
+- the Slicer at another slice count;
+- one Track Viewer step;
+- colour by a feature;
+- axe on each tab.
+
+**Where it runs:** real Safari on `macos-latest` (after `sudo safaridriver --enable`), and the installed Firefox on `ubuntu-24.04` under Xvfb, where it has WebGL2.
+
+**A agreed (2026-12-26, by message), with conditions:**
+1. Everything test-only (the WebDriver client, the injection, the server) lives under `e2e/` or `scripts/`, and is never imported from `src/`. The `dist/` guard checks for the injection's marker names and the client's file name, and runs in `ci.yml`'s build job, not only in `real-browsers.yml`.
+2. The server binds `127.0.0.1` only, so the page is a secure context, `crypto.subtle` is there, and R3's sha256 path runs as it does for users. The test says so.
+3. R3's "changed or vanished after opening" cases stay out of this set, with a comment saying why. They stay with Playwright.
+4. Assert that the app's handler really ran: the fixture's status line must show, so a silent no-op can't pass.
+5. Each run's summary names the browser and driver versions and the GPU renderer. Log it if `safaridriver --enable` or remote automation fails.
+6. Only the endpoints we use, and a timeout on every request.
+7. Firefox under Xvfb in `ci.yml`: its own small PR, once `real-browsers.yml` has shown it green twice. That PR also removes the Firefox WebGL skips and records the llvmpipe renderer.
