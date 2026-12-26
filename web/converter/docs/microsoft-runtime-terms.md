@@ -16,6 +16,10 @@ The Windows executable from the Python 3.12 build (`executable-licences.md`) hol
 
 The week-10 relisting for the Python 3.13 builds (C) confirms which of these the 3.13.17 executable still holds.
 
+**Also: PyInstaller's bootloader**, the outer `sse-convert.exe` that unpacks and starts the rest. PyInstaller's maintainers build it with Microsoft's compiler, so it holds Microsoft-linked C runtime code too (A's note on #148). The PSF's notice describes exactly this case: Distributable Code "embedded … as a result of running the code through a linker". Either way, it reaches us the same way as Python's and numpy's copies: as part of another developer's application, passed on unmodified. The week-10 relisting checks the bootloader's imports with `pefile`:
+- if it loads `VCRUNTIME140.dll`, it uses the copies listed above;
+- if it links the runtime statically, the shipped notice names the bootloader as well.
+
 ## What I read
 
 1. **Microsoft Visual Studio Community 2022 licence terms**, section 4, "Distributable Code". This is the `.docx` linked from `visualstudio.microsoft.com/license-terms/vs2022-ga-community/`, read 2026-12-26. Professional and Enterprise have the same section.
