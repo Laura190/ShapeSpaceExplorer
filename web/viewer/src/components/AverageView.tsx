@@ -174,7 +174,10 @@ export function AverageView() {
       : `Average of ${average.n} shapes; reference shape ${average.reference + 1}`,
     ...(approximate !== null ? { note: `Average ${approximate}, fixed seed ${average.sampled!.seed}` } : {}),
   };
+  // Timed for `npm run perf` (week 9): making the figure's SVG text, the overlay's largest part.
+  const t0 = performance.now();
   const svg = figureSvg(figure, SIZE);
+  if (figure.overlay.length > 0) performance.measure('sse:overlay-svg', { start: t0, end: performance.now() });
   const { id, revision } = b.points.manifest.dataset;
   const base = average.sampled
     ? `${safe(id)}-r${safe(revision)}-${average.n}-of-${average.sampled.of}-shapes-approximate`

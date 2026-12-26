@@ -6,7 +6,7 @@
 //   1. opening the bundle (folder input) until the points are drawn; the app's own read and draw times;
 //   2. the frame rate while panning the scatter (requestAnimationFrame in the page, and R2's strip);
 //   3. the average of every shape: a lasso round the whole plot, until the average is drawn, then until
-//      the overlay is drawn. Twice: the first run also checks every outline chunk's sha256 (R3). If R1's
+//      the overlay is drawn (week 9: its read, alignment, SVG text and draw are reported apart). Twice: the first run also checks every outline chunk's sha256 (R3). If R1's
 //      cost dialog asks first, "Run it" is chosen, its projected time is recorded beside the measured one,
 //      and the times are taken from that click;
 //   4. choosing a feature, the first time and again after another;
@@ -344,6 +344,13 @@ for (const run of ['first (sha256 checked)', 'second']) {
     const averageMs = done - start;
     phase = `overlay ${run}`;
     const overlayMs = (await pageUntil(`/^Showing/.test(${text('[data-testid=overlay-note]')})`)) - start;
+    // The overlay's two parts (week 9): reading the outlines, and aligning them (selection-average.ts).
+    const parts = await page.evaluate(`(() => { const last = (n) => performance.getEntriesByName(n).at(-1)?.duration ?? null;
+      const at = (n) => performance.getEntriesByName(n).at(-1) ?? null;
+      const read = at('sse:overlay-read'), align = at('sse:overlay-align');
+      return { readMs: read?.duration ?? null, alignMs: align?.duration ?? null,
+        svgMs: at('sse:overlay-svg')?.duration ?? null, startedAt: read?.startTime ?? null, alignedAt: align ? align.startTime + align.duration : null }; })()`);
+    const cache = await page.evaluate('window.sseViewer?.outlineCache() ?? null');
     const selected = await page.getByTestId('selection-status').textContent();
     const after = await page.evaluate('window.sseViewer.checksums()');
     const hashed = after && before ? { files: after.files - before.files, mib: (after.bytes - before.bytes) / MIB, hashMs: after.hashMs - before.hashMs } : null;
@@ -351,11 +358,20 @@ for (const run of ['first (sha256 checked)', 'second']) {
     return {
       ms: averageMs,
       overlayMs,
+      overlayReadMs: parts.readMs,
+      overlayAlignMs: parts.alignMs,
+      overlaySvgMs: parts.svgMs,
+      // Page times: from the average drawn to the overlay's read starting, and from its alignment
+      // ending to the note saying "Showing" (Preact's render and the plot's draw).
+      overlayWaitMs: parts.startedAt !== null ? parts.startedAt - done : null,
+      overlayDrawMs: parts.alignedAt !== null ? start + overlayMs - parts.alignedAt : null,
+      cacheStats: cache,
       selected,
       hashed,
       projected: asked?.projected ?? null,
       detail:
         `${selected.trim()}; average drawn ${Math.round(averageMs)} ms, overlay ${Math.round(overlayMs)} ms` +
+        (parts.readMs !== null ? ` (its read ${Math.round(parts.readMs)} ms, alignment ${Math.round(parts.alignMs)} ms, then drawn in ${Math.round(start + overlayMs - parts.alignedAt)} ms)` : '') +
         (asked ? ` (from "Run it"; R1 projected about ${asked.projected})` : '') +
         (hashed && hashed.files > 0 ? `; hashed ${hashed.files} files, ${hashed.mib.toFixed(1)} MiB in ${Math.round(hashed.hashMs)} ms` : ''),
     };
