@@ -55,7 +55,7 @@ try {
 }
 
 // --- The server: dist/ at /, the fixture at FIXTURE_PATH, its file list at FIXTURE_PATH + 'index.json'.
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.txt': 'text/plain; charset=utf-8' };
 
 /** Every file under `dir`, as paths relative to it with `/`. */
 async function walk(dir) {

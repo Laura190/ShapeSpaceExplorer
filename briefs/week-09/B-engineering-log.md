@@ -28,13 +28,19 @@ Every answer below comes from that output, unless it names another source.
 | | Microsoft Edge | 159.0.4402.55 | yes, headless and headed | SwiftShader | yes |
 | | Playwright's Firefox | 162.0.1 | **no**, headless or headed | — | yes |
 | | Installed Firefox (geckodriver 0.37.1) | 162.0 | **no**, headless or headed | — | **no** ("File not found") |
-| `macos-latest` | *waiting for a runner* | | | | |
+| `macos-latest` (macos26 20261215.0569.1, macOS 26.7.3, arm64; 3 cores, 7 GB) | **Safari** (safaridriver, "Included with Safari 27.2 (21625.2.8.18.4)") | 27.2 | yes | "Apple GPU" (masked) | **no**: Send Keys accepts the folder but the input gets **no files**, without an error (a single file works) |
+| | Google Chrome | 159.0.8154.59 | yes, headless and headed | Metal, "Apple Paravirtual device" | yes |
+| | Microsoft Edge | 159.0.4402.55 | yes | Metal, "Apple Paravirtual device" | yes |
+| | Playwright's Firefox | 162.0.1 | yes | "ANGLE Metal Renderer: Apple M1, or similar" | yes |
+| | Installed Firefox (geckodriver 0.37.1) | 162.0 | yes | the same | **no** ("File not found") |
+| | Playwright's Chromium (headless) | 161.0.8219.4 | yes | SwiftShader headless; Metal headed | yes |
 
-Every runner reported 4 cores and 16 GB. Chrome and Edge reported `deviceMemory` 16; the others don't report it.
+The Linux and Windows runners reported 4 cores and 16 GB; the macOS runner 3 cores and 7 GB (probe run 51925195855; the first run's macOS job was cancelled after waiting for a runner). Chrome and Edge reported `deviceMemory` 16; the others don't report it.
 
 What this means:
 - **Chrome and Edge:** both are on the Linux and Windows images. Windows has the newer ones (159 against 158), so the job runs on both. WebGL2 comes from SwiftShader, a software renderer, so their frame rates mean nothing about real hardware.
 - **Firefox with WebGL2: Linux, under Xvfb.** Firefox needs a display to start its GL. Under `xvfb-run` it gets Mesa's llvmpipe, headless or not. Windows' Firefox has no WebGL2 at all; I assume its blocklist refuses the runner's basic display driver, but didn't check. So the specs that skip without WebGL2 can run in Playwright's Firefox on `ubuntu-24.04` under `xvfb-run`.
+- **macOS has a GPU, of a kind:** a paravirtual Metal device, not software rendering. It is the only runner where the browsers draw on something like real graphics, though still not a laptop's.
 - **The installed Firefox** can't be driven by Playwright, which only drives its own patched build. geckodriver refuses a folder for `webkitdirectory`, as Safari may. So the WebDriver way into the app, if it works, also covers the installed Firefox.
 
 ### Design note: the WebDriver smoke set, and how it opens a folder (for A's agreement)
@@ -111,3 +117,31 @@ About the skips:
 - No WebGL skip is left in any of these browsers.
 
 The smoke set also passed locally on the installed Firefox 161.0 (snap, with this machine's GPU; it reports a masked "GeForce 8800 GTX, or similar"). It had to run outside the sandbox, because snap can't start inside it.
+
+### The Track Viewer's first showing, measured again (day 5)
+A's method: `npm run perf` (WebKit 27.2, Experiment 3, `$SSE_EXAMPLE_DATA/bundles/exp3`). It times on the page's clock from just before the tab's click until `[data-testid=current-contour]` exists, at the end of a full run. Each run started only once the 1-minute load average was under 0.8 (my script waited for that). The runs themselves raised the load to 1.4-4.0.
+
+| Tree | Run 1 | Run 2 | Run 3 | Load before each |
+|---|---:|---:|---:|---|
+| `master` `6f51c64` (canvas background, #126) | 392 ms | 383 ms | 412 ms | 0.73, 0.77, 0.74 |
+| `9dba5b6`, the commit before #126 merged (one SVG path) | 392 ms | 386 ms | 378 ms | 0.78, 0.66, 0.72 |
+
+An earlier run on `master`, at load 0.79, gave 375 ms. A's #140 gives 328 ms locally and 330 ms from Pages (medians).
+
+**Cold start, to a painted frame.** This tells the remaining differences apart. A scratch Playwright script (not committed) runs on the production build, served by Vite's `preview()` as `perf` does. It opens Experiment 3, then clicks the Track Viewer tab as soon as the points are drawn. The page's clock runs from the tab's own `click` event (a capture listener, so Playwright's checks before the click aren't counted). It records when `current-contour` first exists, and when the frame after both the path and the contour exist has been painted (two `requestAnimationFrame`s). WebKit 27.2, three runs per tree. Each started at load under 0.8; the load was 0.03-0.17 before each, so the machine was quiet.
+
+| From the tab's click | `master` (canvas background) | `9dba5b6` (one SVG path) |
+|---|---:|---:|
+| `current-contour` exists | 90, 86, 103 ms | 132, 142, 149 ms |
+| **First painted frame** | **609, 611, 625 ms** | **916, 924, 924 ms** |
+
+**What a person waits for today is about 0.6 s.**
+- **#126's canvas saved about 300 ms** of it: 0.92 s down to 0.61 s. My guess about the canvas was right after all. The `perf` runs above couldn't show it, because they stop at the element's existence, before the page paints.
+- **`perf`'s ~0.38 s is neither figure.** Its clock starts before Playwright's `click()`, which includes Playwright's own checks (`timed()` in `perf.mjs`), and it stops before the paint. The paint is about 0.5 s of the 0.6 s. *For A:* if `perf` should report what a person waits for, wait for a painted frame after the condition.
+- **My week-7 1.25-1.52 s is explained:** the SVG tree's ~0.92 s to a painted frame, slowed 1.4-1.6× by load. The week-8 review measured 1.5-2.5× from load on this machine, and week 7 had no load rule.
+
+**Which figure stands:**
+- 0.6 s from the click to the painted first track, on `master`, on this machine, quiet;
+- A's 0.33-0.38 s for `perf`'s own end point, which is still right for comparing runs with each other.
+
+No change is needed. At 0.6 s, the brief's "only if it's still over a second" isn't met, so the track index read stays where it is.
