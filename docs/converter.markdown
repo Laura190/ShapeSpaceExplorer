@@ -8,9 +8,11 @@ has_children: true
 
 # Converting your results for the web viewer
 
-> **Draft.** This is a first draft, written for a test run on Windows in week 9 of the web viewer
-> project. The Windows steps have not yet been tried on a Windows computer. Steps marked *to be
-> confirmed* will be checked then, with screenshots.
+> **Draft.** Written for a first conversion by a user on Windows. **Tested so far:** every
+> command on these pages, typed as written, on Windows, macOS and Linux (GitHub's test machines,
+> both the download and pipx, since 26 December 2026). **Not yet tested:** what only a person
+> sees, such as the warnings Windows and macOS show, dragging a folder into a terminal, OneDrive
+> and Windows' controlled folder access. Steps marked *to be confirmed* wait for that run.
 
 The web viewer shows ShapeSpaceExplorer's results in a web browser. It can't read MATLAB's
 `.mat` files directly, so a small program, the **converter** (`sse-convert`), turns an analysis
@@ -19,7 +21,7 @@ folder into a **bundle**: a folder of files that the viewer opens.
 - **Nothing is uploaded.** The converter runs on your computer, and the viewer opens the bundle
   from your own disk. But if your **Documents** folder is synced to OneDrive (common on
   Windows 11) or iCloud, a bundle written there gets uploaded by that service: write it
-  somewhere else, as the examples do (`C:\Users\you\SSE`). (*To be confirmed in week 9.*)
+  somewhere else, as the examples do (`C:\Users\you\SSE`). (*To be confirmed on Windows.*)
 - **Your `.mat` files are not changed.** The converter only reads them.
 - **Converting again is safe.** If you convert into a bundle that already exists, the old bundle
   stays until the new one is complete.
@@ -61,3 +63,5 @@ guide on master: OneDrive and iCloud upload a bundle written to a synced folder.
 
 *Updated 2026-12-25 by Claude (Opus 5.5, `claude-opus-5-5`) as C: the "For developers" section,
 linking to the bundle format page (P3).*
+
+*Updated 2026-12-26 by Claude (Opus 5.5, `claude-opus-5-5`) as C (week 9, P3): the Draft box says what has been tested, and where.*

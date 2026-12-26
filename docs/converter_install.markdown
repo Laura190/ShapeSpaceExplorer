@@ -43,7 +43,7 @@ or later: Ubuntu 22.04, Debian 12, Fedora 36, or newer.
 ### Windows
 
 1. Save the zip file, for example in your **Downloads** folder.
-2. *Expected; to be confirmed with screenshots in week 9:* Windows marks downloaded files, and
+2. *Expected; to be confirmed with screenshots on Windows:* Windows marks downloaded files, and
    passes the mark on to what you extract from them. So first, in File Explorer, right-click the
    zip file, choose **Properties**, tick **Unblock** at the bottom of the **General** tab, then
    click **OK**. If there is no **Unblock** box, the file is not marked, and you can go on.
@@ -53,8 +53,8 @@ or later: Ubuntu 22.04, Debian 12, Fedora 36, or newer.
 4. Open **PowerShell**: click Start, type `PowerShell`, and open **Windows PowerShell** (or
    **Terminal**).
 5. Go to the folder that holds `sse-convert.exe`. Type `cd` and a space, drag the folder from
-   File Explorer into the PowerShell window, and press Enter. (*To be confirmed in week 9:*
-   dragging pastes the folder's path.)
+   File Explorer into the PowerShell window, and press Enter. (*To be confirmed on
+   Windows:* dragging pastes the folder's path.)
 6. Check that the program runs:
 
    ```powershell
@@ -72,7 +72,7 @@ or later: Ubuntu 22.04, Debian 12, Fedora 36, or newer.
 Double-clicking `sse-convert.exe` opens a window that closes at once. That is expected: the
 converter needs a command, so always start it from PowerShell.
 
-**If Windows blocks the program** (*expected; to be confirmed with screenshots in week 9*):
+**If Windows blocks the program** (*expected; to be confirmed with screenshots on Windows*):
 - The browser may say the file "isn't commonly downloaded". Choose **Keep** (in Edge: **…**, then
   **Keep**, then **Keep anyway**).
 - If you start it from File Explorer, **Windows protected your PC** (SmartScreen) may appear.
@@ -89,8 +89,7 @@ converter needs a command, so always start it from PowerShell.
 2. Open **Terminal** (Applications → Utilities → Terminal).
 3. Go to the folder that holds `sse-convert`. Type `cd` and a space, drag the folder from Finder
    into the Terminal window, and press Return.
-4. macOS blocks programs from unknown developers until you allow them (*expected; to be
-   confirmed on a Mac*). The quickest way is this command, which removes the "downloaded" mark
+4. macOS blocks programs from unknown developers until you allow them. The quickest way is this command, which removes the "downloaded" mark
    from this one file:
 
    ```bash
@@ -100,7 +99,7 @@ converter needs a command, so always start it from PowerShell.
    If it says `No such xattr: com.apple.quarantine`, the file is not marked (for example, you
    downloaded it with `curl`), and you can go on.
 
-   Or, without it: run the next step, and when macOS says it could not verify "sse-convert",
+   Or, without it (*expected; to be confirmed on a Mac*): run the next step, and when macOS says it could not verify "sse-convert",
    click **Done** (not Move to Trash). Then open **System Settings → Privacy & Security**,
    scroll down to "sse-convert was blocked", click **Open Anyway**, and confirm with your
    password. Run the step again and click **Open**.
@@ -152,7 +151,7 @@ for other work. This way needs:
 
 ### Get pipx
 
-On **Windows** (*to be confirmed in week 9*), in PowerShell:
+On **Windows**, in PowerShell:
 
 ```powershell
 py -m pip install --user pipx
@@ -166,7 +165,7 @@ On **Linux**, from your package manager (`sudo apt install pipx` on Ubuntu and D
 Then **close the terminal and open a new one**, so that it finds the programs pipx installs.
 On Windows, if `pipx` is still not found, type `py -m pipx` wherever these pages say `pipx`: it
 works without changing `PATH`. If `sse-convert` is then not found either, `py -m pipx list` shows
-the folder it is in (*to be confirmed in week 9*).
+the folder it is in, on the line starting `apps are exposed on your $PATH at`.
 
 ### Install the converter
 
@@ -179,7 +178,9 @@ The install takes about 15 seconds. The second command prints one line, like
 `sse-convert 0.2.0 (commit 1c3f946458ed; Python 3.12.16 on Linux)`. In the commands on the
 next page, type `sse-convert` where they say `.\sse-convert.exe` or `./sse-convert`.
 
-If pipx picked a Python that is too new, name one: for example
+A recent pipx picks a Python the converter accepts by itself, even when your newest Python is
+too new: it says `This package needs Python <3.15,>=3.12, so pipx used …`. If an older pipx
+picked a Python that is too new, name one: for example
 `pipx install --python 3.13 "git+https://github.com/Laura190/ShapeSpaceExplorer#subdirectory=web/converter"`.
 
 ### Upgrade or remove the pipx install
@@ -201,3 +202,5 @@ draft of the converter pages (plan ticket P3), from the guide outline in
 *Revised 2026-12-24 by Claude (Opus 5.5, `claude-opus-5-5`) as C, after A's review of the
 guide on master: unblock the zip before extracting; `No such xattr`; upgrading on Windows;
 `py -m pipx`.*
+
+*Updated 2026-12-26 by Claude (Opus 5.5, `claude-opus-5-5`) as C (week 9, P3): the commands confirmed on GitHub's Windows, macOS and Linux runners lose their "to be confirmed" notes; what only a person sees keeps them. Ubuntu 22.04 and Debian 12 need the download; a recent pipx picks a suitable Python itself.*

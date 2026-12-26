@@ -394,7 +394,8 @@ def clean_env() -> dict[str, str]:
 
     :returns: the environment a user's terminal would have, near enough.
     """
-    env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
+    # PIPX_*: GitHub's images preinstall pipx with its own folders; a user's computer has none.
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTHON", "PIPX_"))}
     ci_python = os.environ.get("pythonLocation")
     if ci_python:
         keep = [
