@@ -5,12 +5,13 @@ Author: Claude (Opus 5.5, ``claude-opus-5-5``), working as developer C, 2026-12-
 Usage, from ``web/converter`` with the build environment (it writes the synthetic folder with
 ``tests/make_synthetic_folder.py``, which needs h5py, scipy and pytest)::
 
-    python packaging/smoke_test.py EXECUTABLE [--commit SHA] [--summary FILE]
+    python packaging/smoke_test.py EXECUTABLE [--commit SHA] [--python X.Y.Z] [--summary FILE]
 
 The executable runs in a temporary folder, outside the source tree, with no ``PYTHONPATH``, so
 it cannot use the development environment's code. The checks:
 
-1. ``--version`` exits 0 with one line naming the converter's version and the commit;
+1. ``--version`` exits 0 with one line naming the converter's version and the commit (and, with
+   ``--python``, that Python patch release: the workflow pins one for all three systems, P5);
 2. converting the synthetic folder with its ``groups.mat`` succeeds;
 3. ``check`` passes on that bundle;
 4. a user mistake (a folder that does not exist) gives exit 1 and one plain line, no traceback.
@@ -71,6 +72,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("exe", type=Path, help="the built executable")
     parser.add_argument("--commit", help="the commit --version must name (first 12 characters)")
+    parser.add_argument("--python", help="the Python version --version must name (X.Y.Z)")
     parser.add_argument("--summary", type=Path, help="append a Markdown table to this file")
     args = parser.parse_args(argv)
     exe = args.exe.resolve()
@@ -97,6 +99,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.commit:
             expect(f"commit {args.commit[:12]}" in line, f"names commit {args.commit[:12]}", out)
         expect("commit unknown" not in line, "the commit is known", out)
+        if args.python:
+            expect(f"; Python {args.python} on " in line, f"names Python {args.python}", out)
 
         # 2. convert the synthetic folder, with its groups.mat.
         subprocess.run(

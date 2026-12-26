@@ -27,9 +27,14 @@ Email attachments aren't an option: the zip is about 54 MB.
 > - **Rebuild on day 4 only if the converter changes before then:** if a PR changes `web/converter/` (other than Markdown) or bumps the version, rerun steps 1–3. Otherwise this build is the one the client gets, and the day-5 `--version` line must name `866f1cd73170`.
 >
 > *Added 2026-12-25 by Claude (Opus 5.5, `claude-opus-5-5`), working as C.*
+>
+> **Superseded 2026-12-26 (C, week 9, P5): rebuild on day 4.** The executables moved to **Python 3.13.17** (decided by A, confirmed by the project owner 2026-12-26), so run #30's build (Python 3.12.10 on Windows) is no longer the one the client gets. On day 4, run steps 1–3 from `master` as written below. What changes for the record:
+> - the Windows `--version` line reads `sse-convert <version> (commit <12 characters>; Python 3.13.17 on Windows)`; the day-5 line must name the commit recorded on day 4;
+> - the zip holds **two files**: `sse-convert.exe` and `THIRD-PARTY-LICENCES.txt` (the licence texts the executable needs; the workflow writes it). Both go to the client in the same zip;
+> - the size and SHA-256 above no longer apply: record the new ones on day 4.
 
 1. **Build from `master`.** On GitHub: **Actions**, then **Converter executables**, then **Run workflow**, with branch `master`. Or run `gh workflow run executables.yml --ref master`. It takes a few minutes. If the macOS job waits for a runner, ignore it: only Windows matters here.
-2. **Record the build** in C's week-9 log: the run's number, the commit, and the version line. The Windows job's summary shows the version line, for example `sse-convert 0.2.0 (commit 1c3f946458ed; Python 3.12.16 on Windows)`.
+2. **Record the build** in C's week-9 log: the run's number, the commit, and the version line. The Windows job's summary shows the version line, for example `sse-convert 0.2.0 (commit 1c3f946458ed; Python 3.13.17 on Windows)`.
 3. **Download** `sse-convert-Windows-X64` from the run's **Artifacts**, then put the zip on your file share. Keep the file's name.
 4. **Send the client:**
    - the file-share link;

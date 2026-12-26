@@ -84,7 +84,7 @@ who gave you the converter, or open an issue on
 [GitHub](https://github.com/Laura190/ShapeSpaceExplorer/issues). Send:
 
 1. **The whole line that `--version` prints**, for example
-   `sse-convert 0.2.0 (commit 1c3f946458ed; Python 3.12.16 on Windows)`. It says exactly which
+   `sse-convert 0.2.0 (commit 1c3f946458ed; Python 3.13.17 on Windows)`. It says exactly which
    build you have, so please copy all of it, not only the version number.
 2. The command you typed.
 3. Everything the converter printed, from the first line to the last. Copy it as text rather than
