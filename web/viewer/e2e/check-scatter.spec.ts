@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { makeTestBundle } from '../scripts/make-test-bundle.mjs';
+import { checkWebGL2 } from './webgl';
 
 let dir: string;
 test.beforeEach(async () => {
@@ -29,7 +30,7 @@ test('runs the pan test on request and reports frame rate and graphics, with no 
   await expect(start).toBeDisabled();
   await page.getByLabel('Folder upload button').setInputFiles(folder);
 
-  const webgl2 = Boolean(await page.evaluate("document.createElement('canvas').getContext('webgl2') !== null"));
+  const webgl2 = await checkWebGL2(page);
   const box = page.locator('#report');
   if (!webgl2) {
     // No plot to pan: the box still comes back, saying why.
@@ -58,8 +59,8 @@ test('compares the drawing settings: redraws with each, pans each, and gives one
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/check-scatter.html?seconds=0.5');
   await page.getByLabel('Folder upload button').setInputFiles(folder);
-  const webgl2 = Boolean(await page.evaluate("document.createElement('canvas').getContext('webgl2') !== null"));
-  test.skip(!webgl2, 'no WebGL2 in this browser here');
+  const webgl2 = await checkWebGL2(page);
+  test.skip(!webgl2, 'no WebGL2 in this browser here (CI fails instead: e2e/webgl.ts)');
 
   const compare = page.getByRole('button', { name: /^Compare drawing settings/ });
   await expect(compare).toBeEnabled({ timeout: 10_000 });
@@ -87,8 +88,8 @@ test('draws with the setting ?drawing= names, and says so in the box', async ({ 
   await makeTestBundle(folder, { points: 200, stacks: 4 });
   await page.goto('/check-scatter.html?seconds=0.5&drawing=squares-opaque');
   await page.getByLabel('Folder upload button').setInputFiles(folder);
-  const webgl2 = Boolean(await page.evaluate("document.createElement('canvas').getContext('webgl2') !== null"));
-  test.skip(!webgl2, 'no WebGL2 in this browser here');
+  const webgl2 = await checkWebGL2(page);
+  test.skip(!webgl2, 'no WebGL2 in this browser here (CI fails instead: e2e/webgl.ts)');
   const start = page.getByRole('button', { name: 'Start the 0.5-second test' });
   await expect(start).toBeEnabled({ timeout: 10_000 });
   await start.click();

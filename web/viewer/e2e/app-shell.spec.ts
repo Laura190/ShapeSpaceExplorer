@@ -5,6 +5,7 @@
 // Updated 2026-12-23 by Claude (Opus 5.5, claude-opus-5-5) as B: the lasso is paced (`lasso()`), as regl-scatterplot drops points closer than 10 ms.
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { checkWebGL2 } from './webgl';
 
 const FIXTURE = join(import.meta.dirname, '..', '..', 'fixtures', 'exp1-subset');
 const LOADED = '132 shapes in 12 stacks, 18 tracks';
@@ -30,7 +31,7 @@ async function openFixture(page: Page) {
 }
 
 /** Strings, because the e2e tsconfig has no DOM types (it runs in Node). */
-const hasWebGL2 = (page: Page) => page.evaluate<boolean>("document.createElement('canvas').getContext('webgl2') !== null");
+const hasWebGL2 = (page: Page) => checkWebGL2(page);
 
 const tab = (page: Page, name: string) => page.getByRole('tab', { name });
 
@@ -110,7 +111,7 @@ test('ignores a link made for another dataset, with a note', async ({ page }) =>
 test('switching tabs keeps the selection, and the scatter is drawn again at full size', async ({ page }) => {
   await openApp(page);
   await openFixture(page);
-  test.skip(!(await hasWebGL2(page)), 'no WebGL2 in this browser here');
+  test.skip(!(await hasWebGL2(page)), 'no WebGL2 in this browser here (CI fails instead: e2e/webgl.ts)');
   await expect(page.getByRole('status')).toContainText(/drawn in \d+ ms/);
   const canvas = page.locator('.scatter canvas');
   const box = (await canvas.boundingBox())!;
@@ -142,15 +143,19 @@ test('a scatter created in a hidden tab is drawn at full size the first time it 
   await openApp(page, '/#tab=slicer');
   await openFixture(page);
   await expect(tab(page, 'Space Slicer')).toHaveAttribute('aria-selected', 'true');
-  test.skip(!(await hasWebGL2(page)), 'no WebGL2 in this browser here');
+  test.skip(!(await hasWebGL2(page)), 'no WebGL2 in this browser here (CI fails instead: e2e/webgl.ts)');
   await tab(page, 'Explorer').click();
   const canvas = page.locator('.scatter canvas');
   await expect(canvas).toBeVisible();
   const box = (await canvas.boundingBox())!;
   const ratio = await page.evaluate<number>('devicePixelRatio');
   const size = () => canvas.evaluate((c) => [(c as unknown as { width: number }).width, (c as unknown as { height: number }).height]);
-  // regl-scatterplot sizes the drawing buffer to the box times the pixel ratio.
-  await expect.poll(size).toEqual([Math.floor(box.width) * ratio, Math.floor(box.height) * ratio]);
+  // regl-scatterplot sizes the drawing buffer to the box times the pixel ratio, from its own measurement.
+  // Within 1 px: Firefox lays out in fractions of a pixel, and the library's reading and Playwright's can
+  // fall either side of a whole pixel (519 against floor(518.98) = 518 under Xvfb; B, week 9, R4). A
+  // hidden-tab 1 × 1 buffer, the bug this test is for, is hundreds of pixels off.
+  const near = ([w, h]: number[]) => Math.abs(w - Math.floor(box.width) * ratio) <= ratio && Math.abs(h - Math.floor(box.height) * ratio) <= ratio;
+  await expect.poll(async () => near(await size())).toBe(true);
   // The first picture equals the one after another round trip: drawn fully the first time.
   await page.mouse.move(0, 0);
   const first = await canvas.screenshot();
