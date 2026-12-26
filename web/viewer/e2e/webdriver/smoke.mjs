@@ -99,18 +99,33 @@ const caps = session.capabilities;
 
 const results = [];
 let failed = false;
+/**
+ * Known failures, by browser and step name: still run and reported (with their diagnostics), but they
+ * don't fail the run. One that passes does fail it, so the entry is removed instead of going stale.
+ * Safari's lasso: every mouse event of the gesture reaches the canvas with Shift and the button held,
+ * yet nothing is selected; a person's lasso in Safari is checked on R4's devices
+ * (briefs/week-09/B-engineering-log.md, "Safari: the lasso"; r4-device-sheet.md, step 3).
+ */
+const KNOWN_FAILURES = { safari: ['a lasso round almost all the plot gives an average'] };
 /** Runs one step, records its outcome and time, and goes on after a failure. */
 async function step(name, fn) {
   const start = Date.now();
+  const known = (KNOWN_FAILURES[options.browser] ?? []).includes(name);
   try {
     const note = (await fn()) ?? '';
-    results.push({ name, ok: true, ms: Date.now() - start, note });
+    if (known) {
+      failed = true;
+      results.push({ name, result: '**passed, but listed as a known failure**: remove it from KNOWN_FAILURES', ms: Date.now() - start, note });
+      console.log(`FAIL ${name}: passed, but listed as a known failure (remove it from KNOWN_FAILURES) ${note}`);
+      return;
+    }
+    results.push({ name, result: 'passed', ms: Date.now() - start, note });
     console.log(`ok   ${name} (${Date.now() - start} ms) ${note}`);
   } catch (e) {
-    failed = true;
     const note = String(e instanceof Error ? e.message : e).replace(/\s+/g, ' ').slice(0, 1200);
-    results.push({ name, ok: false, ms: Date.now() - start, note });
-    console.log(`FAIL ${name}: ${note}`);
+    if (!known) failed = true;
+    results.push({ name, result: known ? 'known failure (see the engineering log)' : '**failed**', ms: Date.now() - start, note });
+    console.log(`${known ? 'KNOWN' : 'FAIL '} ${name}: ${note}`);
   }
 }
 
@@ -220,7 +235,7 @@ try {
     await session.click('option[value="feature:Solidity"]').catch(async () => {
       // If the driver can't click an <option>, choose it as a person's keyboard would not: say so.
       await session.execute(`const s = document.querySelector('option[value="feature:Solidity"]').parentElement; s.value = 'feature:Solidity'; s.dispatchEvent(new Event('change', { bubbles: true }));`);
-      results.push({ name: '(note) the driver could not click an <option>; the value was set by script', ok: true, ms: 0, note: '' });
+      results.push({ name: '(note) the driver could not click an <option>; the value was set by script', result: 'note', ms: 0, note: '' });
     });
     await session.until(`return document.querySelector('[data-testid=feature-legend]')?.dataset.state === 'ready';`, 'the feature legend');
   });
@@ -278,7 +293,7 @@ const lines = [
   '',
   '| Step | Result | Time | Note |',
   '|---|---|---:|---|',
-  ...results.map((r) => `| ${r.name} | ${r.ok ? 'passed' : '**failed**'} | ${r.ms} ms | ${r.note.replace(/\|/g, '\\|')} |`),
+  ...results.map((r) => `| ${r.name} | ${r.result} | ${r.ms} ms | ${r.note.replace(/\|/g, '\\|')} |`),
   '',
 ];
 console.log(lines.join('\n'));

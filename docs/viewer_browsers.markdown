@@ -23,8 +23,11 @@ and remember it under **Recent folders**. Firefox and Safari open it with **Open
 drag and drop, each time. Whether the browsers differ in speed on large bundles is *to be confirmed
 after R4*.
 
-Safari is tested in real Safari on GitHub's Macs, which have no graphics chip. It hasn't yet been
-tried on a Mac with a screen and graphics chip. *To be confirmed after R4.*
+Safari 27.2 is tested on GitHub's virtual Macs. Opening a folder, the averages, the Space Slicer,
+the Track Viewer and colouring by a feature all work there. **Selecting with Shift-drag isn't
+confirmed in Safari yet**: the automated drag selects nothing, though Safari receives the whole
+gesture. Whether a person's drag works is being checked on a real Mac. Until then, use Chrome or Edge
+to select. *To be confirmed after R4.*
 
 This release is for desktop browsers. Selecting needs a mouse or trackpad (Shift-drag), so phones
 and tablets aren't covered.
@@ -48,10 +51,10 @@ GitHub's runners, 2026-12-26:
 | Microsoft Edge | 159 | Windows Server 2025 | every browser test |
 | Firefox | 161 (the installed one) | Ubuntu 24.04 | a smoke set: open, the three tabs, an average, the Slicer, a Track Viewer step, colour by a feature, and an accessibility check (axe-core) on each tab |
 | Firefox | 162 (Playwright's build) | Ubuntu 24.04 | every browser test |
-| Safari | SAFARI_VERSION | macOS (GitHub's `macos-latest`) | the same smoke set as Firefox 161 |
+| Safari | 27.2 | macOS 26.7 (GitHub's `macos-latest`, a virtual Mac) | the same smoke set as Firefox 161; all of it passes except the lasso (above) |
 
-None of these machines has a graphics chip: they draw in software (SwiftShader, or Mesa's
-llvmpipe for Firefox). So these tests show that the viewer **works** in each browser, not how
+None of these machines has a real graphics chip: Ubuntu and Windows draw in software (SwiftShader,
+or Mesa's llvmpipe for Firefox), and the Mac is a virtual machine with a shared virtual graphics device. So these tests show that the viewer **works** in each browser, not how
 **fast** it draws.
 
 ### Memory
