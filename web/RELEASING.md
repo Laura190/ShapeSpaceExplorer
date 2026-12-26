@@ -5,7 +5,7 @@
 - **Dry run:** 2026-12-26, on `master` at `6f51c64`. What it found and what it could not try is at the end.
 
 The viewer and the converter are released together, under one tag, `viewer-vX.Y.Z`, with one
-version number (`web/CHANGELOG.md`). A release is:
+version number (`web/CHANGELOG.md`; project owner, 2026-12-26). A release is:
 - the tag, on a `master` commit whose CI run and Pages deployment are green;
 - a GitHub release on that tag, with the release notes and the three converter executables, each
   zipped with its `THIRD-PARTY-LICENCES.txt`;

@@ -8,7 +8,7 @@ This file lists what changed for the people who use the **web viewer** (`web/vie
 toolbox itself is not covered here.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The viewer and the
-converter are released together, under one tag, `viewer-vX.Y.Z`, and with the same version number.
+converter are released together, under one tag, `viewer-vX.Y.Z`, and with the same version number (project owner, 2026-12-26).
 The bundle format has its own number (`format_version`, `web/schema/BUNDLE_FORMAT.md` §10), which
 changes only when the files a bundle holds change.
 
