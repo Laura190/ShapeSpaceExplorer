@@ -31,7 +31,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: real-browsers-${{ github.ref }}
+  # The event is in the group, so a push to master doesn't cancel the weekly run, or the other way
+  # round; a newer push still cancels an older push's run (C's review of #146).
+  group: real-browsers-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
