@@ -6,6 +6,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { checkWebGL2 } from './webgl';
 
 const FIXTURE = join(import.meta.dirname, '..', '..', 'fixtures', 'exp1-subset');
 
@@ -16,8 +17,8 @@ async function openFixture(page: Page) {
   await page.addInitScript('window.__SSE_LIMITS__ = { seconds: 0 }');
   await page.goto('/');
   await page.getByLabel('Open bundle folder').setInputFiles(FIXTURE);
-  // No lasso without the scatter plot: CI's Firefox has no WebGL2 (as explorer.spec.ts).
-  test.skip(!(await page.evaluate<boolean>("document.createElement('canvas').getContext('webgl2') !== null")), 'no WebGL2 in this browser here');
+  // No lasso without the scatter plot: skipped locally without WebGL2, a failure in CI (e2e/webgl.ts).
+  test.skip(!(await checkWebGL2(page)), 'no WebGL2 in this browser here (CI fails instead: e2e/webgl.ts)');
   await expect(page.getByRole('status').first()).toContainText(/drawn in \d+ ms/, { timeout: 15_000 });
   return errors;
 }
@@ -45,11 +46,11 @@ async function lasso(page: Page) {
   return Number((await status.textContent())!.match(/([\d,]+) selected/)![1].replace(/,/g, ''));
 }
 
-const hasWebGL2 = (page: Page) => page.evaluate<boolean>("document.createElement('canvas').getContext('webgl2') !== null");
+const hasWebGL2 = (page: Page) => checkWebGL2(page);
 
 test('a costly selection asks first; Escape cancels; a sample is labelled approximate, in the exports too', async ({ page }) => {
   const errors = await openFixture(page);
-  test.skip(!(await hasWebGL2(page)), 'no WebGL2 in this browser here');
+  test.skip(!(await hasWebGL2(page)), 'no WebGL2 in this browser here (CI fails instead: e2e/webgl.ts)');
   const selected = await lasso(page);
   expect(selected).toBeGreaterThan(2);
 
@@ -99,7 +100,7 @@ test('a costly selection asks first; Escape cancels; a sample is labelled approx
 
 test('"Run it" averages every selected shape, with no label', async ({ page }) => {
   const errors = await openFixture(page);
-  test.skip(!(await hasWebGL2(page)), 'no WebGL2 in this browser here');
+  test.skip(!(await hasWebGL2(page)), 'no WebGL2 in this browser here (CI fails instead: e2e/webgl.ts)');
   const selected = await lasso(page);
   await page.getByRole('dialog').getByRole('button', { name: 'Run it' }).click();
   await expect(page.getByTestId('average-panel')).toHaveAttribute('data-state', 'done', { timeout: 15_000 });

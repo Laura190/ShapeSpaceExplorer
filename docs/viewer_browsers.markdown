@@ -29,7 +29,7 @@ confirmed in Safari yet**: the automated drag selects nothing, though Safari rec
 gesture. Whether a person's drag works is being checked on a real Mac. Until then, use Chrome or Edge
 to select. *To be confirmed after R4.*
 
-This release is for desktop browsers. Selecting needs a mouse or trackpad (Shift-drag), so phones
+This release is for desktop browsers. Selecting, panning and zooming the plot need a mouse or trackpad, so phones
 and tablets aren't covered.
 
 ## What your computer needs
@@ -54,8 +54,8 @@ GitHub's runners, 2026-12-26:
 | Safari | 27.2 | macOS 26.7 (GitHub's `macos-latest`, a virtual Mac) | the same smoke set as Firefox 161; all of it passes except the lasso (above) |
 
 None of these machines has a real graphics chip: Ubuntu and Windows draw in software (SwiftShader,
-or Mesa's llvmpipe for Firefox), and the Mac is a virtual machine with a shared virtual graphics device. So these tests show that the viewer **works** in each browser, not how
-**fast** it draws.
+or Mesa's llvmpipe for Firefox), and the Mac is a virtual machine with a shared virtual graphics device. So these tests show that
+the viewer **works** in each browser, not how **fast** it draws.
 
 ### Memory
 
@@ -107,9 +107,12 @@ Times on laptops are *to be measured on the client's laptop (R4)*.
 - **The overlay** draws at most 1,000 of the selected outlines (a fixed sample above that).
 - **The Space Slicer** takes 1 to 50 slices on each axis.
 - **Large selections take time:** about 4 s for every shape of Experiment 3 on a 2012 desktop. The
-  panel shows its progress meanwhile. When an average is projected to take over 3 s, the viewer asks
-  first. It gives the time in seconds and the memory in MB, and offers to run it, to use a fixed
-  sample of about 1 s labelled "approximate (N of M)", or to cancel (R1).
+  panel shows its progress meanwhile. Before an average projected to take more than about 3 s, the
+  viewer says how long it expects and how much memory it needs, and offers **Run it**, **Use a
+  sample** (about 1 s's worth, chosen with a fixed seed and labelled approximate), or **Cancel**.
+  *Times on other computers are to be confirmed after R4.*
+- **The plot needs a mouse or trackpad** to select, pan and zoom. Everything else works with the
+  keyboard.
 
 ---
 
@@ -117,3 +120,6 @@ Times on laptops are *to be measured on the client's laptop (R4)*.
 first draft (plan ticket P3). Figures from `briefs/week-08/exp3-performance.md`.*
 *Updated by Claude (Opus 5.5, `claude-opus-5-5`), working as B, 2026-12-26 (R4): "What your
 computer needs" is now the minimum spec's first draft, from the real-browser runs (B's week-9 log).*
+
+*Updated 2026-12-26 by Claude (Opus 5.5, `claude-opus-5-5`), working as A (week 9): 8 GB as the
+smallest tested memory (project owner, 2026-12-26), R1's warning (#129), selection by pointer only.*

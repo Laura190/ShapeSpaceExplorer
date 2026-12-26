@@ -3,6 +3,7 @@
 // the figures as JSON.
 // Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-25 (ticket R1).
 import { expect, test } from '@playwright/test';
+import { checkWebGL2 } from './webgl';
 
 const exp3 = process.env.SSE_EXP3_BUNDLE;
 
@@ -15,7 +16,7 @@ test.describe('R1 on Experiment 3', () => {
     await page.goto('/');
     await page.getByLabel('Open bundle folder').setInputFiles(exp3!);
     await expect(page.getByRole('status').first()).toContainText(/drawn in \d+ ms/, { timeout: 120_000 });
-    test.skip(!(await page.evaluate<boolean>("document.createElement('canvas').getContext('webgl2') !== null")), 'no WebGL2 here');
+    test.skip(!(await checkWebGL2(page)), 'no WebGL2 here');
     await page.getByTestId('average-panel').waitFor();
 
     // A lasso round the whole plot (paced, as explorer.spec.ts).

@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { checkWebGL2 } from './webgl';
 
 const FIXTURE = join(import.meta.dirname, '..', '..', 'fixtures', 'exp1-subset');
 
@@ -101,7 +102,7 @@ test('"Open its track": one point clicked in the Explorer opens its track at its
   await page.goto('/');
   await page.getByLabel('Open bundle folder').setInputFiles(FIXTURE);
   await expect(page.getByRole('status').first()).toContainText('18 tracks');
-  test.skip(!(await page.evaluate<boolean>("document.createElement('canvas').getContext('webgl2') !== null")), 'no WebGL2 in this browser here');
+  test.skip(!(await checkWebGL2(page)), 'no WebGL2 in this browser here (CI fails instead: e2e/webgl.ts)');
 
   // The camera centred on the most isolated point, zoomed so that its nearest neighbour is a quarter of
   // the view away: a click at the canvas's centre can pick only that point. `cam` is bound to the

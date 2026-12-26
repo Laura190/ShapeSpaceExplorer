@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { makeTestBundle } from '../scripts/make-test-bundle.mjs';
+import { checkWebGL2 } from './webgl';
 
 let dir: string;
 test.beforeEach(async () => {
@@ -25,7 +26,7 @@ test.afterEach(async () => {
 async function expectDrawnOrNoWebGL(page: Page, timeout = 10_000) {
   const status = page.getByRole('status');
   // A string, because the e2e tsconfig has no DOM types (it runs in Node).
-  const webgl2 = Boolean(await page.evaluate("document.createElement('canvas').getContext('webgl2') !== null"));
+  const webgl2 = await checkWebGL2(page);
   if (webgl2) {
     await expect(status).toContainText(/drawn in \d+ ms/, { timeout });
     await expect(page.locator('.scatter canvas')).toBeVisible();

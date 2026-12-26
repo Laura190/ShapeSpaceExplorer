@@ -42,10 +42,25 @@ Email attachments aren't an option: the zip is about 54 MB.
 
 - [ ] **Everything PowerShell printed:** the convert command as they typed it, its whole output, and the `check` output. A copy-paste is better than screenshots.
 - [ ] **The `--version` line.** It names the commit, so we know which build they ran.
-- [ ] **A screenshot of every warning Windows shows:** the browser's "isn't commonly downloaded", the **Unblock** box, SmartScreen's "Windows protected your PC", and Smart App Control. If no warning appeared, say so. These confirm (or correct) the guide's three "to be confirmed in week 9" notes.
+- [ ] **A screenshot of every warning Windows shows:** the browser's "isn't commonly downloaded", the **Unblock** box, SmartScreen's "Windows protected your PC", and Smart App Control. If no warning appeared, say so. These confirm (or correct) the guide's "to be confirmed with screenshots on Windows" notes.
+- [ ] **The person-only steps**, each a yes or no with a word on what happened. GitHub's runners can't confirm these (below):
+  - dragging the folder from File Explorer into PowerShell pasted its path (install, step 5);
+  - whether their **Documents** folder is synced to OneDrive (Settings, or the cloud icon on the folder). The guide writes the bundle to `C:\Users\you\SSE` for that reason;
+  - whether Windows Security showed anything about **controlled folder access** (Ransomware protection). Most computers have it off: then say "off" or "nothing shown".
+- [ ] **For whoever has a Mac** (not the client's Windows run; the project owner, or R4's check on the client's Mac): download `sse-convert-macOS-ARM64.zip` in a browser, unpack it, and run `./sse-convert --version` in Terminal **before** the `xattr` step. Did macOS block it ("could not verify…"), or did it run? A screenshot of any dialog. This settles install step 4's "to be confirmed on a Mac".
 - [ ] **Times:** the whole job, from opening the link to `check` passing; and the conversion alone.
 - [ ] **Where the guide was unclear or wrong,** with the page and the step.
 - [ ] Their **Windows version** (Settings, System, About: for example "Windows 11 Home 24H2").
+
+## What GitHub's runners already confirmed (P3, week 9)
+
+*Added 2026-12-26 by Claude (Opus 5.5, `claude-opus-5-5`), working as C.* Since week 9, the executables workflow runs the guide's own commands, read from its pages, on Windows (PowerShell 5.1), macOS (zsh) and Linux (bash), into folders with spaces in their paths (`packaging/guide_check.py`). Confirmed there:
+- the download route: unpacking, `--version`, the convert command and `check`, with the outputs the guide shows;
+- on Windows, a `sse-convert.exe` still carrying the "downloaded" mark runs from PowerShell;
+- the pipx route: the "Get pipx" commands, `py -m pipx list` showing the folder, install, upgrade and uninstall;
+- on macOS, the guide's `xattr` command and its "No such xattr" message. But **nothing has shown macOS blocking the program**: on the runner, a quarantined `sse-convert` ran from the terminal with Gatekeeper's assessments enabled (run 51926062116). So whether step 4 is needed at all stays open (A's review of #138).
+
+Left for a person, and so for this run: every dialog Windows or macOS shows, dragging a folder into the terminal, OneDrive and controlled folder access. A runner is a server with pipx preinstalled; it is not a user's Windows 11 laptop.
 
 ## What counts as done
 

@@ -12,6 +12,7 @@ import { chmod, cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { checkWebGL2 } from './webgl';
 
 const FIXTURE = join(import.meta.dirname, '..', '..', 'fixtures', 'exp1-subset');
 const LOADED = '132 shapes in 12 stacks';
@@ -62,7 +63,7 @@ async function openCopy(page: Page, loaded: string | RegExp = LOADED): Promise<s
   return errors;
 }
 
-const hasWebGL2 = (page: Page) => page.evaluate<boolean>("document.createElement('canvas').getContext('webgl2') !== null");
+const hasWebGL2 = (page: Page) => checkWebGL2(page);
 const colourBy = (page: Page) => page.getByLabel('Colour by');
 
 /** Shift-drags a lasso round almost the whole plot, paced (see app-shell.spec.ts). */
@@ -115,7 +116,7 @@ test.describe('a file that can no longer be read after the folder was opened', (
 
   test('deleted outline chunks: the average says which file, draws nothing, and the plot stays usable', async ({ page }) => {
     const errors = await openCopy(page);
-    test.skip(!(await hasWebGL2(page)), 'no WebGL2 in this browser here');
+    test.skip(!(await hasWebGL2(page)), 'no WebGL2 in this browser here (CI fails instead: e2e/webgl.ts)');
     await expect(page.getByRole('status')).toContainText(/drawn in \d+ ms/);
     for (const k of [0, 1, 2]) await rm(join(dir, 'shapes', `chunk-000${k}.f32`));
     await lassoAll(page);
@@ -208,7 +209,7 @@ test.describe('a damaged file caught by its sha256', () => {
     // Damaged far from the first slot: the whole chunk is checked, whatever part of it is read.
     await damage('shapes/chunk-0001.f32', 200_000);
     const errors = await openCopy(page);
-    test.skip(!(await hasWebGL2(page)), 'no WebGL2 in this browser here');
+    test.skip(!(await hasWebGL2(page)), 'no WebGL2 in this browser here (CI fails instead: e2e/webgl.ts)');
     await expect(page.getByRole('status')).toContainText(/drawn in \d+ ms/);
     await lassoAll(page);
     const panel = page.getByTestId('average-panel');
