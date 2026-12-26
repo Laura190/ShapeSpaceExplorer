@@ -28,6 +28,9 @@ on:
       - web/tools/check_licences.py
       - web/tools/licence_policy.toml
       - .github/workflows/executables.yml
+      # The guide job runs the commands these pages give (P3, week 9).
+      - docs/converter_install.markdown
+      - docs/converter_convert.markdown
   workflow_dispatch:
 
 permissions:
@@ -95,3 +98,53 @@ jobs:
           path: ${{ runner.temp }}/dist/
           if-no-files-found: error
           retention-days: 14
+
+  # P3, week 9: the converter guide's commands, read from its Markdown and run as written, on
+  # each system, in the shell the guide names (packaging/guide_check.py). First the "Download one
+  # file" route on the artifact the build job uploaded, zipped again under the guide's name; then
+  # the "Install with pipx" route, pinned to this commit. The example folders become real ones
+  # with a space in their path. What only a person can see (Windows' and macOS's warnings, dragging
+  # a folder into the terminal) is left to P1 (web/converter/docs/week9-handover.md).
+  # Linux runs on ubuntu-24.04, a newer system than the build's, as most users' will be.
+  # Added by Claude (Opus 5.5, claude-opus-5-5), working as C, 2026-12-26 (week 9).
+  guide:
+    name: Converter guide, as written (${{ matrix.os }})
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest, macos-latest]
+    defaults:
+      run:
+        shell: bash
+        working-directory: web/converter
+    env:
+      COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      # Only for the checker and the synthetic analysis folder; the routes use their own Python.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: web/converter/.python-version
+          cache: pip
+          cache-dependency-path: web/converter/requirements-dev.txt
+      - name: Install the checker's environment
+        run: python -m pip install -r requirements-dev.txt
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sse-convert-${{ runner.os }}-${{ runner.arch }}
+          path: ${{ runner.temp }}/artifact
+      - name: Download one file, as the guide says
+        run: >-
+          python packaging/guide_check.py exe "$RUNNER_TEMP/artifact"
+          --artifact-name "sse-convert-$RUNNER_OS-$RUNNER_ARCH"
+          --commit "$COMMIT" --summary "$GITHUB_STEP_SUMMARY"
+      - name: Install with pipx, as the guide says
+        if: success() || failure()
+        run: python packaging/guide_check.py pipx --commit "$COMMIT" --summary "$GITHUB_STEP_SUMMARY"
