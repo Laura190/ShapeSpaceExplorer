@@ -1,0 +1,172 @@
+# R4: the viewer in the browsers people really use, on GitHub's runners (plan §8 line 9).
+#
+# ci.yml runs Playwright's own builds of the three engines on every pull request. This workflow runs
+# the browsers a person installs: Google Chrome and Microsoft Edge (Playwright's `channel`), on Linux
+# and Windows, over the whole e2e suite. It is not a required check, and it doesn't run on pull
+# requests, so the required checks stay as fast as they are. It runs:
+#   - on pushes to master that change the viewer or this workflow;
+#   - once a week (Monday 05:17 UTC), because the runners' browsers update without a commit of ours;
+#   - by hand (Actions → Real browsers → Run workflow), on any branch.
+# A red result belongs to whoever merged last, as for ci.yml. Read which job failed first: a macOS job
+# that never got a runner is not a code failure.
+#
+# What each runner offers (versions, WebGL2, folder input), and why each job is set up as it is:
+# briefs/week-09/B-engineering-log.md, "What each runner offers".
+#
+# Author: Claude (Opus 5.5, claude-opus-5-5), working as B, 2026-12-26 (week 9, R4).
+name: Real browsers
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'web/viewer/**'
+      - 'web/fixtures/**'
+      - '.github/workflows/real-browsers.yml'
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: real-browsers-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  chromium-based:
+    name: ${{ matrix.browser }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    # Generous: a Windows runner can take minutes to start, and the suite runs one test at a time.
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+        browser: [chrome, msedge]
+    defaults:
+      run:
+        working-directory: web/viewer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/viewer/.nvmrc
+          cache: npm
+          cache-dependency-path: web/viewer/package-lock.json
+      - run: npm ci
+      # The runner image's own Chrome and Edge are used as they are: no `playwright install`, which
+      # would replace them with the newest stable release.
+      - name: Which browser
+        shell: bash
+        run: node -e "const {chromium}=require('@playwright/test');chromium.launch({channel:'${{ matrix.browser }}'}).then(async b=>{console.log('${{ matrix.browser }}',b.version(),'on',process.env.ImageOS,process.env.ImageVersion);await b.close()})" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Browser tests
+        env:
+          SSE_INSTALLED_BROWSERS: '1' # lists the chrome and msedge projects (playwright.config.ts)
+        run: npm run test:e2e -- --project=${{ matrix.browser }}
+      - name: Keep the Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-${{ matrix.browser }}-${{ matrix.os }}
+          path: web/viewer/playwright-report/
+          retention-days: 14
+
+  firefox-webgl:
+    # ci.yml's Firefox has no WebGL2, so the lasso, the rectangle, R1's dialog and the Explorer's axe
+    # check skip there. Under Xvfb, Firefox gets WebGL2 from Mesa's llvmpipe (probe, B's week-9 log),
+    # so here the whole suite runs, those specs included. Windows' Firefox has no WebGL2 at all.
+    name: Firefox with WebGL2 (Xvfb) on ubuntu-24.04
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: web/viewer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/viewer/.nvmrc
+          cache: npm
+          cache-dependency-path: web/viewer/package-lock.json
+      - run: npm ci
+      # As ci.yml: apt gives up on a stalled mirror, and the install is retried.
+      - name: Make apt give up on a stalled mirror
+        run: |
+          printf 'Acquire::http::Timeout "30";\nAcquire::https::Timeout "30";\nAcquire::Retries "3";\nDPkg::Lock::Timeout "120";\n' \
+            | sudo tee /etc/apt/apt.conf.d/99-ci-timeouts
+      - name: Install Firefox and its system libraries
+        timeout-minutes: 16
+        run: |
+          for attempt in 1 2 3; do
+            timeout 300 npx playwright install --with-deps firefox && exit 0
+            echo "::warning::Browser install attempt $attempt failed or took over 5 minutes; retrying"
+            sudo pkill -f 'apt-get' || true
+            sleep 10
+          done
+          exit 1
+      - name: Check that WebGL2 is there
+        shell: bash
+        run: |
+          xvfb-run -a node -e "const {firefox}=require('@playwright/test');firefox.launch().then(async b=>{const p=await b.newPage();const ok=await p.evaluate(\"document.createElement('canvas').getContext('webgl2')!==null\");console.log('Firefox',b.version(),'WebGL2',ok);await b.close();process.exit(ok?0:1)})" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Browser tests
+        run: xvfb-run -a npm run test:e2e -- --project=firefox
+      - name: Keep the Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-firefox-xvfb
+          path: web/viewer/playwright-report/
+          retention-days: 14
+
+  webdriver:
+    # Real Safari and the installed Firefox, which Playwright can't drive: our own WebDriver client
+    # (e2e/webdriver/), with the smoke set agreed with A (B's week-9 log, "Design note"). The fixture is
+    # handed to the app's folder input from outside it; nothing is added to the build.
+    name: ${{ matrix.name }} (WebDriver)
+    runs-on: ${{ matrix.os }}
+    # macOS runners can take 15 minutes to start; the steps themselves take a few.
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Safari on macos-latest
+            os: macos-latest
+            browser: safari
+          - name: installed Firefox on ubuntu-24.04 (Xvfb)
+            os: ubuntu-24.04
+            browser: firefox
+    defaults:
+      run:
+        working-directory: web/viewer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/viewer/.nvmrc
+          cache: npm
+          cache-dependency-path: web/viewer/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - name: Allow remote automation in Safari
+        if: matrix.browser == 'safari'
+        run: |
+          sudo safaridriver --enable
+          echo "Safari $(defaults read /Applications/Safari.app/Contents/Info CFBundleShortVersionString), $(safaridriver --version), macOS $(sw_vers -productVersion)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Smoke set in Safari
+        if: matrix.browser == 'safari'
+        timeout-minutes: 15
+        run: node e2e/webdriver/smoke.mjs --browser safari --summary "$GITHUB_STEP_SUMMARY"
+      - name: Smoke set in the installed Firefox
+        if: matrix.browser == 'firefox'
+        timeout-minutes: 15
+        # The image's own Firefox and geckodriver ($GECKOWEBDRIVER); under Xvfb it has WebGL2.
+        run: xvfb-run -a node e2e/webdriver/smoke.mjs --browser firefox --summary "$GITHUB_STEP_SUMMARY"
